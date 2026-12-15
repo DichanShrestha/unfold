@@ -89,3 +89,37 @@ export const publishedFlowsResponseSchema = z.object({
 export type PublishedFlowsResponse = z.infer<
   typeof publishedFlowsResponseSchema
 >;
+
+/**
+ * What the runtime reports back. Events are anonymous, narrow, and carry a
+ * client-generated `eventKey` so retries and reloads are idempotent.
+ */
+export const runtimeAnalyticsEventSchema = z.object({
+  eventKey: z.string().min(8).max(200),
+  name: runtimeEventNameSchema,
+  runId: z.string().min(1).max(200),
+  flowId: z.string().min(1).max(200),
+  flowVersion: z.number().int().positive(),
+  stepId: z.string().min(1).max(200).optional(),
+  anonymousId: z.string().min(8).max(200),
+  route: z.string().max(2048).optional(),
+  occurredAt: z.iso.datetime(),
+});
+export type RuntimeAnalyticsEvent = z.infer<typeof runtimeAnalyticsEventSchema>;
+
+export const ingestRuntimeEventsSchema = z.object({
+  projectKey: z.string().min(1).max(200),
+  events: z.array(runtimeAnalyticsEventSchema).min(1).max(50),
+});
+export type IngestRuntimeEventsRequest = z.infer<
+  typeof ingestRuntimeEventsSchema
+>;
+
+export const ingestRuntimeEventsResultSchema = z.object({
+  accepted: z.number().int().nonnegative(),
+  duplicates: z.number().int().nonnegative(),
+  rejected: z.number().int().nonnegative(),
+});
+export type IngestRuntimeEventsResult = z.infer<
+  typeof ingestRuntimeEventsResultSchema
+>;

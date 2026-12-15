@@ -57,7 +57,10 @@ history back.
 subscribing to a router. That is framework-agnostic and adequate for the demo,
 but a host app that changes routes without changing the path, or uses heavy
 view transitions, may pause at an awkward moment. A documented adapter hook is
-the likely follow-up.
+the likely follow-up. Runs are also not pinned to a version across reloads: a
+reload after a publish or rollback follows the active pointer, and only falls
+back by step id. Serving a run's original snapshot needs a per-run pin or a
+versioned delivery request.
 
 ### 4. Cross-origin journeys
 
@@ -191,3 +194,36 @@ cache so a shared cache cannot cross origins.
 **Unresolved.** If a customer ever puts sensitive copy in a tour (an internal
 URL, a promo code), a signed delivery token or a proxy is required. Do not
 describe the public key as secret in UI or docs.
+
+### 12. Analytics is best-effort and spoofable
+
+**Risk.** Events are sent from the browser with a public key and an `Origin`
+that a non-browser client can forge. A blocked beacon, an aggressive ad
+blocker, or a closed tab loses events. Funnel numbers can be inflated by anyone
+who knows the key, and they are not a billing or compliance record.
+
+**Mitigation.** Ingestion validates the environment, origin, flow, version and
+batch size, and is idempotent per `eventKey`/`runId`, so honest retries never
+double count. Runs are counted from `flow_runs` rather than a start event, so a
+lost start does not hide a run. Step counts are one-shot per run and version
+scoped. The UI says numbers can be incomplete instead of implying exactness.
+
+**Unresolved.** There is no retention or rollup policy yet: `flow_events` grows
+with every step view. Before volume matters, add a daily rollup (or a TTL) and a
+dashboard that reads it. If analytics ever needs to be trustworthy for billing,
+it needs a server-side token or an ingestion proxy.
+
+### 13. Event payloads must stay anonymous
+
+**Risk.** A future `identify` call, a custom property, or a debugging field
+could put an email, a form value, or page copy into `flow_events`, turning an
+anonymous stream into a PII store.
+
+**Mitigation.** The shared schema is a closed object with no free-form metadata
+on the wire, and ingestion writes only known columns. `end_users` keeps the
+anonymous id and an optional opaque external id; traits are opt-in and not
+collected by the runtime. The runtime never reads DOM text into an event.
+
+**Unresolved.** `FlowEvent.metadata` exists in the schema for a future
+server-side enrichment but is not written by ingestion today. Keep it that way
+until there is a documented purpose and a retention rule.

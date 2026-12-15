@@ -13,6 +13,7 @@ export {
 export type {
   DraftFlowSummary,
   DraftStepSummary,
+  FlowVersionSummary,
   ProjectDetail,
   ProjectSummary,
   Workspace,

@@ -4,12 +4,12 @@ A design-first platform for building interactive product onboarding: pick real
 elements in your app, attach steps, and publish flows that run inside your own
 product — no CSS or JavaScript required.
 
-**Status: Milestone 3 slice (runtime MVP).** Google sign-in through Supabase,
-workspace and project creation with three environment keys, an SDK-only picker
-that saves ranked selectors, and a published-flow runtime that runs inside the
-demo app: spotlight tooltips, two-route journeys, reload resume, pause on
-browser history, and an explicit Resume. The flow builder and analytics are
-next. See `docs/roadmap.md`.
+**Status: Milestone 4 (publishing and analytics).** Google sign-in through
+Supabase, workspace and project creation with three environment keys, an
+SDK-only picker that saves ranked selectors, a published-flow runtime (spotlight
+tooltips, two-route journeys, reload resume, pause on browser history), version
+history with rollback, and per-step analytics fed by an anonymous event stream.
+The flow builder is next. See `docs/roadmap.md`.
 
 ## Repository layout
 
@@ -60,7 +60,7 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run db:studio` | Open Prisma Studio |
 | `npm run verify:isolation` | Two-account tenant isolation check against the real DB |
 | `npm run verify:picker` | Picker session scope, expiry, single use and selector fallback |
-| `npm run verify:delivery` | Published-flow delivery, CORS/origin rules, snapshots and run-state guards |
+| `npm run verify:delivery` | Delivery/CORS, active-version rollback, event ingestion, funnel math and run-state guards |
 
 ## Verify the foundation
 
@@ -77,9 +77,14 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   30-minute, single-use picker session. Hover to highlight, click to save a
   draft step, then read it back under **Draft tour**. Both apps must be running.
 - Project page → **Publish** — snapshots the draft into an immutable
-  `flow_versions` row and marks the flow live. **Delivery and origins** edits
-  the exact origins the runtime may load from (`http://localhost:3001` for the
-  demo).
+  `flow_versions` row and points live traffic at it. **Make live** on an older
+  version rolls back by moving that pointer; it never rewrites history.
+  **Delivery and origins** edits the exact origins the runtime may load from
+  (`http://localhost:3001` for the demo).
+- The **Live funnel** card shows started/completed/dismissed runs and per-step
+  viewed/completed/skipped/missing for the version that is live, with a tab per
+  environment. Numbers are version- and environment-scoped and best-effort: a
+  blocked beacon loses events, it does not break the tour.
 - `http://localhost:3001` with a published flow and the demo's runtime key set
   shows the tour: Back/Next/Finish, cross-route steps, reload resume, pause on
   browser back, and a missing-target card. Open a picker session instead and the
@@ -100,7 +105,8 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 
 ## Documentation
 
-- `docs/architecture.md` — system shape, boundaries, data model, publishing.
+- `docs/architecture.md` — system shape, boundaries, data model, publishing,
+  delivery, ingestion and analytics.
 - `docs/roadmap.md` — milestones and acceptance criteria.
 - `docs/risks.md` — technical risks and open decisions.
 - `docs/database.md` — what is actually connected, and how to finish Supabase.
@@ -117,6 +123,9 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   the demo (`RuntimeBridge`).
 - Published flows are public content. The environment key selects a project and
   the origin allow-list keeps tours from running on other sites; neither is an
-  authentication secret (ADR 0009).
+  authentication secret (ADR 0009). The same key/origin pair may submit
+  anonymous events (ADR 0011); analytics is not a billing record.
+- `flows.active_version_id` is what customers receive. Rollback is a pointer
+  change, not a new snapshot (ADR 0010).
 - `packages/*` currently export TypeScript source directly. Publishable bundles
   and a measured KB budget are deferred until the runtime API stabilises.

@@ -107,15 +107,14 @@ and the pause/resume/completion guarantees.
 - Project page actions publish the oldest draft into a validated,
   append-only `flow_versions` snapshot and update the flow to `PUBLISHED`.
   Re-publishing creates the next version; earlier snapshots stay immutable,
-  and draft edits never alter them. A run that reloads after a re-publish
-  resumes against the latest snapshot because the runtime does not pin a
-  version yet (Milestone 4).
+  and draft edits never alter them. A loaded document keeps the definition it
+  started with; a reload follows the active version (ADR 0010).
 - Environment cards edit `allowed_origins` in place (add/remove chips). Origins
   are canonicalized to scheme/host/port.
 - `GET /api/sdk/flows?key=…` resolves the environment public key, requires the
-  request origin to be on that environment's allow-list, and serves the latest
+  request origin to be on that environment's allow-list, and serves the active
   valid snapshot of every published flow with `Vary: Origin` and no
-  credentials (ADR 0009). `OPTIONS` answers preflight for allowed origins only.
+  credentials (ADRs 0009 and 0010). `OPTIONS` answers preflight for allowed origins only.
 - `startRuntime({ projectKey, apiOrigin })` in `packages/runtime` fetches flows,
   matches `location.pathname`, and renders a spotlit target plus tooltip with
   Back/Next/Finish. It depends on no framework and no React.
@@ -151,16 +150,70 @@ and the pause/resume/completion guarantees.
 welcome-modal steps, version history/rollback, activation rules, event
 ingestion, and key rotation.
 
-## Milestone 4 — Publishing and analytics
+## Milestone 4 — Publishing and analytics ✅ Verified
 
-Version history, rollback, activation rules, and honest per-step analytics
-(viewed, completed, skipped, target missing).
+Version history, rollback, and honest per-step analytics (viewed, completed,
+skipped, target missing).
+
+**Delivered**
+
+- `flows.active_version_id` is the single source of truth for what customers
+  receive (ADR 0010). Publishing writes the snapshot and moves the pointer in
+  one transaction; rollback moves the pointer back. The migration backfilled
+  the pointer for flows published in Milestone 3.
+- The project page lists the newest 20 versions with **Make live**, and the
+  funnel is labelled with the version it describes so numbers from different
+  journeys are never mixed.
+- `POST /api/sdk/events?key=…` accepts a narrow, anonymous, idempotent event
+  batch from the same origin allow-list as delivery (ADR 0011). The runtime
+  queues, batches, retries, and sends a beacon on `pagehide`.
+- Ingestion upserts `flow_runs` (one row per visit, keyed by the client's run
+  id) and appends `flow_events` with a unique client-generated `event_key`.
+  Replays are counted as duplicates, not stored twice.
+- Events and runs are scoped to the environment and project; events for a
+  draft flow, an unpublished version, or a foreign snapshot are rejected.
+- `end_users.lastSeenAt` is touched for each anonymous visitor; no external
+  identity is attached yet.
+- The project page shows started/completed/dismissed runs, completion rate,
+  and per-step viewed/completed/skipped/missing counts for the live version,
+  scoped to one environment (development/staging/production tabs).
+- `npm run verify:delivery` now also covers event authorization over HTTP,
+  duplicate delivery, rejected snapshots, run upserts, funnel counts, and
+  version-scoped rollback.
 
 **Acceptance criteria**
 
-- Publishing creates an immutable version; rollback repoints traffic.
-- Editing a draft never alters a live run.
-- Funnel numbers match the event stream with no double counting.
+- ✅ Publishing creates an immutable version; **Make live** repoints traffic
+  without writing a new snapshot (browser: v2 published, v1 made live again).
+- ✅ Editing a draft never alters a live run; a loaded document keeps the
+  definition it started with, and a reload follows the active pointer.
+- ✅ Funnel numbers match the event stream with no double counting. A completed
+  four-step run reports one started run, one completed run, one view and one
+  completion per step; replaying the batch adds duplicates, not counts.
+- ✅ A snapshot the environment never published, and a draft flow with a stored
+  version, are rejected by ingestion.
+- ⏳ Activation rules (`target_click`, `event`, `route_reached`), segment
+  targeting, and step-copy editing are not implemented.
+
+**Not in this milestone:** the builder UI (editing/reordering/copy), welcome
+modals, activation rules, session replay, A/B tests, key rotation, and
+per-run version pinning.
+
+## Milestone 5 — Builder
+
+The dashboard surface that turns a pick into a designed flow: rename flows,
+edit step copy, reorder and delete steps, choose placement and actions, and
+publish with a preview.
+
+**Acceptance criteria**
+
+- A non-technical user can rename the flow and every step, reorder steps, and
+  delete one without touching the database.
+- The preview uses the same runtime the customer ships, not a mock.
+- Publishing from the builder produces the same validated snapshot the current
+  publish action does.
+- Activation rules (`target_click`, `event`, `route_reached`) are authored and
+  enforced by the runtime.
 
 ## Deliberately deferred
 

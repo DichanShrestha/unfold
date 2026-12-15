@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  Activity,
   ArrowLeft,
   Crosshair,
+  History,
   KeyRound,
   Rocket,
   ShieldCheck,
@@ -17,7 +19,9 @@ import {
   getProjectForUser,
   listDraftFlowsForProject,
 } from "@/lib/workspace";
+import { getFlowAnalyticsForProject } from "@/lib/analytics";
 import {
+  activateFlowVersion,
   addAllowedOrigin,
   publishFlow,
   removeAllowedOrigin,
@@ -48,6 +52,9 @@ type SearchParams = {
   published?: string;
   publish?: string;
   origin?: string;
+  activated?: string;
+  activate?: string;
+  env?: string;
 };
 
 export default function ProjectPage({
@@ -83,7 +90,8 @@ async function ProjectContent({
   searchParams: Promise<SearchParams>;
 }) {
   const { projectId } = await params;
-  const { picker, published, publish, origin } = await searchParams;
+  const { picker, published, publish, origin, activated, activate, env } =
+    await searchParams;
   const { user } = await requireWorkspace();
   const project = await getProjectForUser(user.id, projectId);
 
@@ -91,7 +99,21 @@ async function ProjectContent({
     notFound();
   }
 
+  const environment =
+    project.environments.find((item) => item.id === env) ??
+    project.environments[0];
+
+  if (!environment) {
+    notFound();
+  }
+
   const flows = await listDraftFlowsForProject(user.id, project.id);
+  const analytics = await getFlowAnalyticsForProject(
+    user.id,
+    project.id,
+    environment.id,
+  );
+  const statsByFlow = new Map(analytics.map((item) => [item.flowId, item]));
   const stepCount = flows.reduce((total, flow) => total + flow.steps.length, 0);
 
   return (
@@ -137,6 +159,25 @@ async function ProjectContent({
           {publish === "missing"
             ? "That flow no longer exists."
             : `Could not publish: ${publish}`}
+        </p>
+      ) : null}
+
+      {activated ? (
+        <p
+          role="status"
+          className="rounded-lg border border-emerald-600/20 bg-emerald-50 px-3 py-2 text-[12px] leading-relaxed text-emerald-800"
+        >
+          Version {activated} is live. Delivery switched to that snapshot on
+          the next request; newer versions stay available to roll forward.
+        </p>
+      ) : null}
+
+      {activate === "missing" ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] leading-relaxed text-destructive"
+        >
+          That version no longer exists.
         </p>
       ) : null}
 
@@ -337,17 +378,26 @@ async function ProjectContent({
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            {flows.map((flow) => (
+            {flows.map((flow) => {
+              const live = flow.activeVersion ?? flow.versions[0] ?? null;
+              const stats = statsByFlow.get(flow.id) ?? null;
+              const started = stats?.runsStarted ?? 0;
+              const completed = stats?.runsCompleted ?? 0;
+              const completionRate =
+                started > 0 ? Math.round((completed / started) * 100) : 0;
+
+              return (
               <article
                 key={flow.id}
+                id={`flow-${flow.id}`}
                 className="overflow-hidden rounded-xl border border-border/80 bg-card"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-[13px] font-medium">{flow.name}</h3>
-                    {flow.latestVersion ? (
+                    {live ? (
                       <Badge variant="secondary" className="font-mono text-[10px]">
-                        live v{flow.latestVersion.version}
+                        live v{live.version}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="text-[10px] uppercase tracking-[0.08em]">
@@ -369,7 +419,7 @@ async function ProjectContent({
                       disabled={flow.steps.length === 0}
                     >
                       <Rocket className="size-3" />
-                      {flow.latestVersion ? "Publish new version" : "Publish"}
+                      {flow.versions.length > 0 ? "Publish new version" : "Publish"}
                     </Button>
                   </form>
                 </div>
@@ -414,8 +464,134 @@ async function ProjectContent({
                     })}
                   </ol>
                 )}
+
+                {flow.versions.length > 0 ? (
+                  <div className="border-t border-border/70 px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                        <History className="size-3" />
+                        Versions
+                      </span>
+                      {flow.versions.map((version) => {
+                        const isLive = live?.version === version.version;
+
+                        return (
+                          <span
+                            key={version.version}
+                            className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 py-1 pl-2 pr-1 font-mono text-[10px]"
+                          >
+                            v{version.version}
+                            <span className="font-sans text-[9px] text-muted-foreground">
+                              {version.publishedAt.toISOString().slice(0, 10)}
+                            </span>
+                            {isLive ? (
+                              <Badge variant="secondary" className="px-1.5 py-0 text-[9px]">
+                                live
+                              </Badge>
+                            ) : (
+                              <form action={activateFlowVersion}>
+                                <input type="hidden" name="projectId" value={project.id} />
+                                <input type="hidden" name="flowId" value={flow.id} />
+                                <input
+                                  type="hidden"
+                                  name="version"
+                                  value={version.version}
+                                />
+                                <button
+                                  type="submit"
+                                  className="rounded px-1 font-sans text-[9px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                >
+                                  Make live
+                                </button>
+                              </form>
+                            )}
+                          </span>
+                        );
+                      })}
+                      {flow.versions.length === 20 ? (
+                        <span className="text-[10px] text-muted-foreground">
+                          latest 20
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+
+                {live && stats ? (
+                  <div className="border-t border-border/70 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                        <Activity className="size-3" />
+                        Live funnel v{live.version} · {environment.kind.toLowerCase()}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {started} started · {completed} completed
+                        {started > 0 ? ` · ${completionRate}%` : ""}
+                        {stats.runsDismissed > 0
+                          ? ` · ${stats.runsDismissed} dismissed`
+                          : ""}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {project.environments.map((item) => (
+                        <Link
+                          key={item.id}
+                          href={`/dashboard/projects/${project.id}?env=${item.id}#flow-${flow.id}`}
+                          className={`rounded-md border px-1.5 py-0.5 text-[10px] transition-colors ${
+                            item.id === environment.id
+                              ? "border-foreground/20 bg-foreground text-background"
+                              : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {item.kind.toLowerCase()}
+                        </Link>
+                      ))}
+                    </div>
+
+                    {started === 0 ? (
+                      <p className="mt-2 text-[11px] text-muted-foreground">
+                        No runtime events yet for {environment.kind.toLowerCase()}.
+                        Published steps report here the first time a visitor sees
+                        the live version.
+                      </p>
+                    ) : (
+                      <table className="mt-2 w-full text-left text-[11px]">
+                        <thead>
+                          <tr className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                            <th className="pb-1 pr-3 font-medium">Step</th>
+                            <th className="pb-1 pr-3 font-medium">Viewed</th>
+                            <th className="pb-1 pr-3 font-medium">Completed</th>
+                            <th className="pb-1 pr-3 font-medium">Skipped</th>
+                            <th className="pb-1 font-medium">Missing</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {stats.steps.map((step) => (
+                            <tr key={step.stepId} className="border-t border-border/50">
+                              <td className="max-w-[220px] truncate py-1 pr-3">
+                                {step.title}
+                              </td>
+                              <td className="py-1 pr-3 font-mono">{step.viewed}</td>
+                              <td className="py-1 pr-3 font-mono">{step.completed}</td>
+                              <td className="py-1 pr-3 font-mono">{step.skipped}</td>
+                              <td className="py-1 font-mono">{step.missing}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+
+                    <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+                      Distinct runs per step, scoped to this version and
+                      environment. Beacon delivery can be blocked by the
+                      browser, so zero does not prove that nobody visited.
+                    </p>
+                  </div>
+                ) : null}
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

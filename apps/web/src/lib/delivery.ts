@@ -81,10 +81,13 @@ export async function getPublishedFlows(
     where: { projectId: environment.projectId, status: "PUBLISHED" },
     orderBy: { createdAt: "asc" },
     select: {
+      activeVersion: {
+        select: { definition: true, version: true },
+      },
       versions: {
         orderBy: { version: "desc" },
         take: 1,
-        select: { definition: true },
+        select: { definition: true, version: true },
       },
     },
   });
@@ -92,9 +95,10 @@ export async function getPublishedFlows(
   const definitions: PublishedFlowDefinition[] = [];
 
   for (const flow of flows) {
-    const parsed = publishedFlowDefinitionSchema.safeParse(
-      flow.versions[0]?.definition,
-    );
+    // The active pointer wins so a rollback is visible immediately. Flows
+    // published before the pointer existed fall back to their latest version.
+    const snapshot = flow.activeVersion ?? flow.versions[0];
+    const parsed = publishedFlowDefinitionSchema.safeParse(snapshot?.definition);
 
     if (parsed.success) {
       definitions.push(parsed.data);
@@ -104,8 +108,9 @@ export async function getPublishedFlows(
   return definitions;
 }
 
-export function deliveryCorsHeaders(
+export function corsHeaders(
   allowedOrigin: string | null,
+  methods = "GET,OPTIONS",
 ): Record<string, string> {
   const headers: Record<string, string> = {
     vary: "Origin",
@@ -114,10 +119,25 @@ export function deliveryCorsHeaders(
 
   if (allowedOrigin) {
     headers["access-control-allow-origin"] = allowedOrigin;
-    headers["access-control-allow-methods"] = "GET,OPTIONS";
+    headers["access-control-allow-methods"] = methods;
     headers["access-control-allow-headers"] = "content-type";
     headers["access-control-max-age"] = "600";
   }
 
   return headers;
+}
+
+export function deliveryCorsHeaders(
+  allowedOrigin: string | null,
+): Record<string, string> {
+  return corsHeaders(allowedOrigin, "GET,OPTIONS");
+}
+
+export function eventsCorsHeaders(
+  allowedOrigin: string | null,
+): Record<string, string> {
+  return {
+    ...corsHeaders(allowedOrigin, "POST,OPTIONS"),
+    "cache-control": "no-store",
+  };
 }

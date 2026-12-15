@@ -125,11 +125,18 @@ export type DraftStepSummary = {
   updatedAt: Date;
 };
 
+export type FlowVersionSummary = {
+  version: number;
+  publishedAt: Date;
+};
+
 export type DraftFlowSummary = {
   id: string;
   name: string;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
-  latestVersion: { version: number; publishedAt: Date } | null;
+  activeVersion: FlowVersionSummary | null;
+  /** Newest 20 snapshots; older history is not shown yet. */
+  versions: FlowVersionSummary[];
   steps: DraftStepSummary[];
 };
 
@@ -151,9 +158,10 @@ export async function listDraftFlowsForProject(
       id: true,
       name: true,
       status: true,
+      activeVersion: { select: { version: true, publishedAt: true } },
       versions: {
         orderBy: { version: "desc" },
-        take: 1,
+        take: 20,
         select: { version: true, publishedAt: true },
       },
       steps: {
@@ -172,8 +180,5 @@ export async function listDraftFlowsForProject(
     },
   });
 
-  return flows.map(({ versions, ...flow }) => ({
-    ...flow,
-    latestVersion: versions[0] ?? null,
-  }));
+  return flows;
 }

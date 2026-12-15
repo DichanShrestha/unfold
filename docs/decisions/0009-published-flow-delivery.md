@@ -1,6 +1,9 @@
 # 0009 — Published-flow delivery authorization
 
-**Status:** Accepted
+**Status:** Accepted; amended by ADR 0010. Delivery now serves the flow's
+active snapshot (`flows.active_version_id`) instead of always the newest row,
+so a rollback takes effect without a new publish. The authorization, origin
+and CORS rules below are unchanged.
 
 ## Context
 

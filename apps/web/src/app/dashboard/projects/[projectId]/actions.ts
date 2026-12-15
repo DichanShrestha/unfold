@@ -131,23 +131,66 @@ export async function publishFlow(formData: FormData) {
     );
   }
 
-  await db.$transaction([
-    db.flowVersion.create({
+  const created = await db.$transaction(async (tx) => {
+    const version = await tx.flowVersion.create({
       data: {
         flowId: flow.id,
         version: built.definition.version,
         definition: built.definition,
         publishedAt,
       },
-    }),
-    db.flow.update({
+      select: { id: true, version: true },
+    });
+
+    await tx.flow.update({
       where: { id: flow.id },
-      data: { status: "PUBLISHED" },
-    }),
-  ]);
+      data: { status: "PUBLISHED", activeVersionId: version.id },
+    });
+
+    return version;
+  });
 
   revalidatePath(`/dashboard/projects/${project.id}`);
-  redirect(`/dashboard/projects/${project.id}?published=${built.definition.version}`);
+  redirect(`/dashboard/projects/${project.id}?published=${created.version}`);
+}
+
+/**
+ * Rollback is a pointer change, not a new snapshot: the selected version is
+ * already immutable, so live traffic moves to it on the next delivery request.
+ */
+export async function activateFlowVersion(formData: FormData) {
+  const user = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "");
+  const flowId = String(formData.get("flowId") ?? "");
+  const versionNumber = Number(formData.get("version") ?? 0);
+
+  if (!projectId || !flowId || !Number.isInteger(versionNumber)) {
+    redirect("/dashboard");
+  }
+
+  const project = await getProjectForUser(user.id, projectId);
+
+  if (!project) {
+    redirect("/dashboard");
+  }
+
+  const db = getDb();
+  const version = await db.flowVersion.findFirst({
+    where: { flowId, version: versionNumber, flow: { projectId: project.id } },
+    select: { id: true, version: true },
+  });
+
+  if (!version) {
+    redirect(`/dashboard/projects/${project.id}?activate=missing`);
+  }
+
+  await db.flow.update({
+    where: { id: flowId },
+    data: { status: "PUBLISHED", activeVersionId: version.id },
+  });
+
+  revalidatePath(`/dashboard/projects/${project.id}`);
+  redirect(`/dashboard/projects/${project.id}?activated=${version.version}`);
 }
 
 /**

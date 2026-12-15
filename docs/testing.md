@@ -96,13 +96,28 @@ npm run verify:delivery
 
 Seeds a project with two environments and publishes real snapshots, then
 asserts: public-key lookup, exact-origin authorization (allowed, other, missing
-`Origin`), CORS headers, latest-version selection, draft edits not mutating a
+`Origin`), CORS headers, active-version selection, draft edits not mutating a
 published snapshot, draft flows excluded, malformed snapshots skipped, and the
 run-state guards (pause keeps the step and completed ids, completion blocks
-every restart, two-route matching). When the dashboard is running it also checks
-the HTTP contract: `200` + `Access-Control-Allow-Origin` for an allowed origin,
-`403` without it for another origin, `403` with no origin, `204` preflight,
-`404` for an unknown key, and `Vary: Origin`. It deletes its rows afterwards.
+every restart, two-route matching).
+
+It also covers Milestone 4 directly:
+
+- Repointing `active_version_id` rolls delivery back to v1 and rolling forward
+  switches it again, without writing a snapshot.
+- A fresh event batch is accepted once; replaying the same batch reports
+  duplicates and does not create a second run or double count a step.
+- The run row has the last status, current step, version and `completed_at`,
+  and the anonymous visitor is recorded.
+- Events for an unpublished version, a draft flow, or a foreign flow are
+  rejected.
+- The funnel counts one started and one completed run, per-step views and
+  skips, and is scoped to the active version (rollback shows the older
+  snapshot's numbers).
+- Against a running dashboard: delivery `200`/`403`/`404` with CORS, preflight,
+  `Vary: Origin`, and event ingestion (`202` accepted, duplicate replay, `403`
+  for another origin, `204` preflight, `no-store`). It deletes its rows
+  afterwards.
 
 The demo needs its runtime configuration in `apps/demo/.env.local`:
 
@@ -131,8 +146,27 @@ open the demo:
   injects nothing.
 
 These were verified end to end against `apps/demo` on :3001. The runtime is not
-covered by a DOM test suite yet; the state machine and delivery rules are
-covered by `verify:delivery`.
+covered by a DOM test suite yet; the state machine, delivery rules, ingestion
+and funnel math are covered by `verify:delivery`.
+
+### Analytics and rollback in a real browser
+
+With the demo tour completed and the dashboard project open:
+
+- The project card shows `2 started · 1 completed · 50%` for v1 and a row per
+  step with viewed/completed/skipped/missing. The environment tabs
+  (development / staging / production) scope the card; staging shows zero when
+  the traffic happened on the development key.
+- **Publish new version** creates v2 and labels the funnel `v2` with zero
+  events, because numbers are version-scoped.
+- **Make live** on v1 moves the badge back to `live v1`, restores the v1
+  funnel, and the next delivery request serves v1 again.
+- `localStorage` run state and the database `flow_runs` row agree on the
+  completed step count after a full run.
+
+A run whose stored step no longer exists in the active snapshot resumes at the
+first uncompleted step rather than restarting; this is the fallback when a flow
+is republished mid-run. True per-run version pinning is still deferred.
 
 ## Later
 

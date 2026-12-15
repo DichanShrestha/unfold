@@ -1,6 +1,6 @@
 # Architecture
 
-## What exists today (Milestone 3 slice)
+## What exists today (Milestone 4)
 
 ```
 onboarding-builder/
@@ -137,9 +137,14 @@ validated against `publishedFlowDefinitionSchema`.
 The runtime only ever reads published versions through the delivery API.
 Publishing is append-only: each publish creates the next version, so earlier
 snapshots stay intact and draft edits never alter them. A draft that cannot be
-validated cannot be published. Version pinning per run and rollback are
-Milestone 4; today a run that reloads after a re-publish continues against the
-latest snapshot.
+validated cannot be published.
+
+`flows.active_version_id` selects the snapshot customers receive (ADR 0010).
+Publishing writes the snapshot and moves the pointer in one transaction;
+**Make live** moves the pointer back or forward without writing history. A
+loaded document keeps the definition it fetched. A reload follows the pointer,
+and if the stored step id is gone the runtime continues at the first
+uncompleted step instead of restarting the tour.
 
 ## Picker sessions
 
@@ -180,8 +185,9 @@ one of the environment's allow-listed origins (ADR 0009).
    page is hydrated. It stays off while a picker session is active.
 2. The SDK calls `GET <apiOrigin>/api/sdk/flows?key=…` with
    `credentials: "omit"`. The dashboard resolves the environment, checks the
-   origin, and returns the latest valid `flow_versions` snapshot of every
+   origin, and returns the active valid `flow_versions` snapshot of every
    `PUBLISHED` flow with `Vary: Origin`, no cookies, and a short private cache.
+   If the pointer is null it falls back to the newest snapshot.
 3. The SDK matches `location.pathname` against the first step of each flow and
    starts the first eligible one, or resumes a stored run for the current route.
 4. Run state is persisted per `projectKey` + flow in `localStorage`, with a
@@ -195,6 +201,35 @@ one of the environment's allow-listed origins (ADR 0009).
 CORS here protects customers from tours executing on the wrong site; it is not
 a confidentiality boundary. Published flow definitions are public content, and
 a non-browser client can forge an `Origin`.
+
+## Event ingestion and analytics
+
+`startRuntime` queues every runtime event and sends batches to
+`POST <apiOrigin>/api/sdk/events?key=…` (ADR 0011):
+
+1. Events carry a client-generated `eventKey`, the client-generated `runId`,
+   flow id/version, optional step id, anonymous visitor id, route and time.
+   Nothing else — no DOM, no form values, no page copy, no IP.
+2. The endpoint applies the same environment-key and exact-origin rules as
+   delivery. It rejects events for snapshots the environment never published,
+   draft flows, and foreign projects.
+3. `flow_runs` is upserted by `runId` (one row per visit; `status`,
+   `currentStepId`, `lastSeenAt`, `completedAt`). `flow_events` appends with a
+   unique `eventKey`, so retries and reloads are idempotent.
+4. The SDK flushes every 1.5 seconds, retries on network, 5xx and 429, keeps a
+   bounded queue, and sends a `text/plain` beacon on `pagehide` so a page
+   navigation does not need a preflight. A failed batch loses analytics, never
+   the tour.
+5. The project page groups events and runs for the flow's active version:
+   started/completed/dismissed runs and per-step viewed/completed/skipped/
+   missing. It is labelled with the version because snapshots are different
+   journeys.
+
+`end_users.lastSeenAt` is touched for each anonymous visitor. No external
+identity is attached yet; `identify` is still a contract, not a call.
+
+Analytics is best-effort by design. A forged origin can inflate counts, and a
+blocked beacon loses them; neither is a security boundary.
 
 ## Multi-route journeys
 
@@ -236,7 +271,7 @@ are rejected rather than stored.
 
 ## Data model
 
-Milestone 3 schema (`apps/web/prisma/schema.prisma`):
+Milestone 4 schema (`apps/web/prisma/schema.prisma`):
 
 - `User` (id = Supabase `sub`) → `Membership` → `Organization`
 - `Organization` → `Project` → `Environment`
@@ -244,14 +279,18 @@ Milestone 3 schema (`apps/web/prisma/schema.prisma`):
 - `Environment` → `EndUser` (anonymous id + optional external id + traits)
 - `PickerSession` → one environment, one flow, one dashboard origin, 30-minute
   expiry, `consumedAt` for single use
+- `Flow` → `activeVersionId` → one `FlowVersion` (what delivery serves)
+- `Environment` / `Project` / `Flow` → `FlowRun` (one row per visit, keyed by
+  the client run id) → `FlowEvent` (unique `eventKey`, step id, route,
+  timestamp)
 
 Each `Environment` has a public key and `allowedOrigins`. Public keys identify
 an environment and are safe in the browser; they do not authorise writes.
 Origins are editable per environment from the project page. Key rotation is not
 built yet.
 
-Still deferred: server-side `FlowRun`/`FlowEvent` storage, activation rules,
-version pinning/rollback, theming, and billing.
+Still deferred: activation rules, per-run version pinning, theming, billing,
+and a retention policy for runs/events.
 
 ## Rendering and caching
 

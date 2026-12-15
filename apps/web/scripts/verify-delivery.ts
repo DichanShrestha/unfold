@@ -26,10 +26,16 @@ import {
 import { PrismaClient } from "../src/generated/prisma/client";
 import {
   deliveryCorsHeaders,
+  eventsCorsHeaders,
   getDeliveryEnvironment,
   getPublishedFlows,
   isOriginAllowed,
 } from "../src/lib/delivery";
+import {
+  getFlowAnalyticsForProject,
+  ingestRuntimeEvents,
+} from "../src/lib/analytics";
+import type { RuntimeAnalyticsEvent } from "@onboarding/schemas";
 import { buildPublishedDefinition } from "../src/lib/publish";
 import { slugify } from "../src/lib/slug";
 
@@ -137,7 +143,12 @@ const steps = [
   },
 ];
 
-async function publish(flowId: string, version: number, name: string) {
+async function publish(
+  flowId: string,
+  version: number,
+  name: string,
+  { activate = true }: { activate?: boolean } = {},
+) {
   const flow = await prisma.flow.findUniqueOrThrow({
     where: { id: flowId },
     select: {
@@ -180,14 +191,26 @@ async function publish(flowId: string, version: number, name: string) {
     throw new Error(built.error);
   }
 
-  await prisma.flowVersion.create({
+  const created = await prisma.flowVersion.create({
     data: { flowId, version, definition: built.definition },
+    select: { id: true },
   });
+
+  if (activate) {
+    await prisma.flow.update({
+      where: { id: flowId },
+      data: { status: "PUBLISHED", activeVersionId: created.id },
+    });
+  }
 
   return built.definition;
 }
 
-async function checkHttp(publicKey: string) {
+async function checkHttp(
+  publicKey: string,
+  flowId: string,
+  flowVersion: number,
+) {
   const base = process.env.VERIFY_BASE_URL ?? "http://localhost:3000";
 
   try {
@@ -273,6 +296,88 @@ async function checkHttp(publicKey: string) {
     { headers: { Origin: allowedOrigin }, signal: AbortSignal.timeout(5000) },
   );
   check("an unknown key returns 404", unknown.status === 404, unknown.status);
+
+  console.log("\nEvent HTTP contract:");
+
+  const eventsEndpoint = new URL("/api/sdk/events", base);
+  eventsEndpoint.searchParams.set("key", publicKey);
+  const httpEvent = {
+    eventKey: `${run}:http-event`,
+    name: "flow_started" as const,
+    runId: `${run}:http-run`,
+    flowId,
+    flowVersion,
+    anonymousId: `visitor-${run}-http`,
+    route: "/",
+    occurredAt: new Date().toISOString(),
+  };
+
+  const eventsPreflight = await fetch(eventsEndpoint, {
+    method: "OPTIONS",
+    headers: {
+      Origin: allowedOrigin,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type",
+    },
+    signal: AbortSignal.timeout(5000),
+  });
+  check(
+    "event preflight from the allowed origin succeeds",
+    eventsPreflight.status === 204 &&
+      eventsPreflight.headers.get("access-control-allow-origin") ===
+        allowedOrigin,
+    eventsPreflight.status,
+  );
+
+  const accepted = await fetch(eventsEndpoint, {
+    method: "POST",
+    headers: { Origin: allowedOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ projectKey: publicKey, events: [httpEvent] }),
+    signal: AbortSignal.timeout(5000),
+  });
+  const acceptedBody = (await accepted.json()) as {
+    accepted?: number;
+    duplicates?: number;
+  };
+  check(
+    "an allowed origin can report an event",
+    accepted.status === 202 &&
+      acceptedBody.accepted === 1 &&
+      accepted.headers.get("access-control-allow-origin") === allowedOrigin,
+    { status: accepted.status, body: acceptedBody },
+  );
+
+  const replay = await fetch(eventsEndpoint, {
+    method: "POST",
+    headers: { Origin: allowedOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ projectKey: publicKey, events: [httpEvent] }),
+    signal: AbortSignal.timeout(5000),
+  });
+  const replayBody = (await replay.json()) as { duplicates?: number };
+  check(
+    "replaying over HTTP is deduplicated",
+    replay.status === 202 && replayBody.duplicates === 1,
+    { status: replay.status, body: replayBody },
+  );
+
+  const eventsDenied = await fetch(eventsEndpoint, {
+    method: "POST",
+    headers: { Origin: otherOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ projectKey: publicKey, events: [httpEvent] }),
+    signal: AbortSignal.timeout(5000),
+  });
+  check(
+    "another origin cannot report events",
+    eventsDenied.status === 403 &&
+      eventsDenied.headers.get("access-control-allow-origin") === null,
+    eventsDenied.status,
+  );
+
+  check(
+    "event responses are not cacheable",
+    (accepted.headers.get("cache-control") ?? "").includes("no-store"),
+    accepted.headers.get("cache-control"),
+  );
 }
 
 async function main() {
@@ -380,10 +485,237 @@ async function main() {
 
   const servedV2 = await getPublishedFlows(publicKey);
   check(
-    "delivery serves the latest version",
+    "publishing points delivery at the new version",
     servedV2?.[0]?.version === 2,
     servedV2?.[0]?.version,
   );
+
+  console.log("\nActive version and rollback:");
+
+  const v1 = await prisma.flowVersion.findFirstOrThrow({
+    where: { flowId: flow.id, version: 1 },
+    select: { id: true },
+  });
+  await prisma.flow.update({
+    where: { id: flow.id },
+    data: { activeVersionId: v1.id },
+  });
+
+  const rolledBack = await getPublishedFlows(publicKey);
+  check(
+    "repointing the active version rolls delivery back to v1",
+    rolledBack?.[0]?.version === 1 &&
+      rolledBack?.[0]?.steps[0]?.title === "Create a project",
+    rolledBack?.[0]?.version,
+  );
+
+  const v2 = await prisma.flowVersion.findFirstOrThrow({
+    where: { flowId: flow.id, version: 2 },
+    select: { id: true },
+  });
+  await prisma.flow.update({
+    where: { id: flow.id },
+    data: { activeVersionId: v2.id },
+  });
+
+  const rolledForward = await getPublishedFlows(publicKey);
+  check(
+    "rolling forward is the same pointer change",
+    rolledForward?.[0]?.version === 2,
+    rolledForward?.[0]?.version,
+  );
+
+  console.log("\nEvent ingestion:");
+
+  const analyticsRunId = `run-${run}-analytics`;
+  const anonymousId = `visitor-${run}-analytics`;
+  const base = Date.now() - 60_000;
+  const at = (seconds: number) =>
+    new Date(base + seconds * 1000).toISOString();
+  const stepA = second.steps[0]!;
+  const stepB = second.steps[1]!;
+  const event = (
+    name: RuntimeAnalyticsEvent["name"],
+    seconds: number,
+    stepId?: string,
+  ): RuntimeAnalyticsEvent => ({
+    eventKey: `${analyticsRunId}:${name}:${stepId ?? ""}`,
+    name,
+    runId: analyticsRunId,
+    flowId: flow.id,
+    flowVersion: 2,
+    stepId,
+    anonymousId,
+    route: "/",
+    occurredAt: at(seconds),
+  });
+
+  const batch = [
+    event("flow_started", 0),
+    event("step_viewed", 1, stepA.id),
+    event("step_completed", 2, stepA.id),
+    event("step_viewed", 3, stepB.id),
+    event("step_skipped", 4, stepB.id),
+    event("flow_completed", 5),
+  ];
+
+  const ingested = await ingestRuntimeEvents({
+    environment: environment!,
+    events: batch,
+  });
+  check(
+    "a fresh batch is accepted once",
+    ingested.ok &&
+      ingested.result.accepted === batch.length &&
+      ingested.result.duplicates === 0 &&
+      ingested.result.rejected === 0,
+    ingested,
+  );
+
+  const replayed = await ingestRuntimeEvents({
+    environment: environment!,
+    events: batch,
+  });
+  check(
+    "replaying the same batch is deduplicated, not double counted",
+    replayed.ok &&
+      replayed.result.accepted === 0 &&
+      replayed.result.duplicates === batch.length,
+    replayed,
+  );
+
+  const storedRun = await prisma.flowRun.findUnique({
+    where: { id: analyticsRunId },
+    select: {
+      status: true,
+      currentStepId: true,
+      flowVersion: true,
+      completedAt: true,
+      anonymousId: true,
+    },
+  });
+  check(
+    "the run mirrors the last status and step without a second row",
+    storedRun?.status === "completed" &&
+      storedRun?.currentStepId === stepB.id &&
+      storedRun?.flowVersion === 2 &&
+      storedRun?.completedAt !== null &&
+      storedRun?.anonymousId === anonymousId,
+    storedRun,
+  );
+  check(
+    "the visitor is recorded anonymously",
+    (await prisma.endUser.count({
+      where: { environmentId: environment!.id, anonymousId },
+    })) === 1,
+  );
+
+  const badVersion = await ingestRuntimeEvents({
+    environment: environment!,
+    events: [
+      {
+        ...event("step_viewed", 6, stepA.id),
+        eventKey: `${analyticsRunId}:bad-version`,
+        flowVersion: 99,
+      },
+    ],
+  });
+  check(
+    "events for a snapshot the environment never published are rejected",
+    badVersion.ok && badVersion.result.accepted === 0 &&
+      badVersion.result.rejected === 1,
+    badVersion,
+  );
+
+  console.log("\nFunnel:");
+
+  const funnel = await getFlowAnalyticsForProject(
+    owner.user.id,
+    owner.project.id,
+    environment!.id,
+  );
+  const liveFunnel = funnel.find((item) => item.flowId === flow.id);
+  const funnelStepA = liveFunnel?.steps.find((step) => step.stepId === stepA.id);
+  const funnelStepB = liveFunnel?.steps.find((step) => step.stepId === stepB.id);
+  check(
+    "the funnel counts one started and one completed run",
+    liveFunnel?.runsStarted === 1 && liveFunnel?.runsCompleted === 1,
+    liveFunnel,
+  );
+  check(
+    "per-step views, completions and skips come from the event stream",
+    funnelStepA?.viewed === 1 &&
+      funnelStepA?.completed === 1 &&
+      funnelStepB?.viewed === 1 &&
+      funnelStepB?.skipped === 1,
+    { funnelStepA, funnelStepB },
+  );
+  check(
+    "a replayed batch does not inflate the funnel",
+    liveFunnel?.runsStarted === 1 && funnelStepA?.viewed === 1,
+  );
+
+  const pausedRunId = `run-${run}-paused`;
+  const pausedBatch = await ingestRuntimeEvents({
+    environment: environment!,
+    events: [
+      {
+        eventKey: `${pausedRunId}:flow_started`,
+        name: "flow_started",
+        runId: pausedRunId,
+        flowId: flow.id,
+        flowVersion: 2,
+        anonymousId: `visitor-${run}-paused`,
+        route: "/",
+        occurredAt: at(10),
+      },
+      {
+        eventKey: `${pausedRunId}:flow_paused`,
+        name: "flow_paused",
+        runId: pausedRunId,
+        flowId: flow.id,
+        flowVersion: 2,
+        anonymousId: `visitor-${run}-paused`,
+        route: "/",
+        occurredAt: at(11),
+      },
+    ],
+  });
+  const pausedFunnel = await getFlowAnalyticsForProject(
+    owner.user.id,
+    owner.project.id,
+    environment!.id,
+  ).then((items) => items.find((item) => item.flowId === flow.id));
+  check(
+    "a paused run still counts as started",
+    pausedBatch.ok &&
+      pausedBatch.result.accepted === 2 &&
+      pausedFunnel?.runsStarted === 2 &&
+      pausedFunnel?.runsCompleted === 1,
+    { pausedBatch, runsStarted: pausedFunnel?.runsStarted },
+  );
+
+  await prisma.flow.update({
+    where: { id: flow.id },
+    data: { activeVersionId: v1.id },
+  });
+
+  const rolledFunnel = await getFlowAnalyticsForProject(
+    owner.user.id,
+    owner.project.id,
+    environment!.id,
+  );
+  const rolledLive = rolledFunnel.find((item) => item.flowId === flow.id);
+  check(
+    "the funnel follows the active version, so rollback shows that snapshot",
+    rolledLive?.version === 1 && rolledLive?.runsStarted === 0,
+    rolledLive,
+  );
+
+  await prisma.flow.update({
+    where: { id: flow.id },
+    data: { activeVersionId: v2.id },
+  });
 
   console.log("\nExclusions:");
 
@@ -395,7 +727,7 @@ async function main() {
     },
     select: { id: true },
   });
-  await publish(draftFlow.id, 1, "Never published");
+  await publish(draftFlow.id, 1, "Never published", { activate: false });
 
   const servedWithDraft = await getPublishedFlows(publicKey);
   check(
@@ -403,6 +735,30 @@ async function main() {
     servedWithDraft?.length === 1 &&
       servedWithDraft.every((item) => item.flowId !== draftFlow.id),
     servedWithDraft?.map((item) => item.flowId),
+  );
+
+  const draftEvent = await ingestRuntimeEvents({
+    environment: environment!,
+    events: [
+      {
+        eventKey: `${analyticsRunId}:draft`,
+        name: "step_viewed",
+        runId: analyticsRunId,
+        flowId: draftFlow.id,
+        flowVersion: 1,
+        stepId: first.steps[0]!.id,
+        anonymousId: `visitor-${run}-draft`,
+        route: "/",
+        occurredAt: at(6),
+      },
+    ],
+  });
+  check(
+    "events for a draft flow are rejected even if a version row exists",
+    draftEvent.ok &&
+      draftEvent.result.accepted === 0 &&
+      draftEvent.result.rejected === 1,
+    draftEvent,
   );
 
   const brokenFlow = await prisma.flow.create({
@@ -474,7 +830,7 @@ async function main() {
 
   console.log("\nHTTP contract:");
 
-  await checkHttp(publicKey);
+  await checkHttp(publicKey, flow.id, 2);
 
   console.log("\nCleaning up…");
   await prisma.organization.deleteMany({ where: { id: owner.organization.id } });

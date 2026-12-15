@@ -4,6 +4,7 @@ import {
   type FlowRunState,
   type FlowStep,
   type PublishedFlowDefinition,
+  type RuntimeAnalyticsEvent,
   type SelectorCandidate,
   type StepTarget,
 } from "@onboarding/schemas";
@@ -63,6 +64,18 @@ const Z_SPOTLIGHT = 2147483000;
 const Z_TOOLTIP = 2147483001;
 const Z_PILL = 2147483002;
 const FALLBACK_CANDIDATE_SCORE = 50;
+const EVENT_BATCH_SIZE = 25;
+const EVENT_FLUSH_DELAY_MS = 1500;
+const EVENT_QUEUE_LIMIT = 200;
+const ONE_SHOT_EVENTS = new Set<RuntimeEvent["name"]>([
+  "flow_started",
+  "step_viewed",
+  "step_completed",
+  "step_skipped",
+  "target_missing",
+  "flow_completed",
+  "flow_dismissed",
+]);
 
 type ActiveRun = {
   flow: PublishedFlowDefinition;
@@ -88,6 +101,10 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   let frame = 0;
   let interval = 0;
   let pendingResume = false;
+  let queue: RuntimeAnalyticsEvent[] = [];
+  const queuedKeys = new Set<string>();
+  let flushTimer = 0;
+  let flushing = false;
 
   const runKey = (flowId: string) =>
     `onboarding:run:${options.projectKey}:${flowId}`;
@@ -109,10 +126,132 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   })();
 
   function emit(event: Omit<RuntimeEvent, "route">) {
+    queueEvent(event.name, event.stepId);
+
     try {
       options.onEvent?.({ ...event, route: normalizePath(window.location.pathname) });
     } catch {
       // A host callback must never break the tour.
+    }
+  }
+
+  function queueEvent(name: RuntimeEvent["name"], stepId?: string) {
+    if (!active) return;
+
+    const { flow, state } = active;
+    const eventKey = ONE_SHOT_EVENTS.has(name)
+      ? `${state.runId}:${name}:${stepId ?? ""}`
+      : `${state.runId}:${name}:${randomId()}`;
+
+    if (queuedKeys.has(eventKey)) return;
+
+    queuedKeys.add(eventKey);
+    queue.push({
+      eventKey,
+      name,
+      runId: state.runId,
+      flowId: flow.flowId,
+      flowVersion: flow.version,
+      stepId,
+      anonymousId: state.userId,
+      route: normalizePath(window.location.pathname),
+      occurredAt: new Date().toISOString(),
+    });
+
+    while (queue.length > EVENT_QUEUE_LIMIT) {
+      const dropped = queue.shift();
+      if (dropped) queuedKeys.delete(dropped.eventKey);
+    }
+
+    scheduleFlush();
+  }
+
+  function scheduleFlush(delay = EVENT_FLUSH_DELAY_MS) {
+    if (flushTimer || destroyed) return;
+
+    flushTimer = window.setTimeout(() => {
+      flushTimer = 0;
+      void flushQueue(false);
+    }, delay);
+  }
+
+  async function flushQueue(useBeacon: boolean) {
+    if (flushing || queue.length === 0) return;
+
+    const batch = queue.slice(0, EVENT_BATCH_SIZE);
+    const body = JSON.stringify({
+      projectKey: options.projectKey,
+      events: batch,
+    });
+    const endpoint = new URL(
+      `/api/sdk/events?key=${encodeURIComponent(options.projectKey)}`,
+      options.apiOrigin,
+    ).toString();
+    const removeBatch = () => {
+      const keys = new Set(batch.map((event) => event.eventKey));
+      queue = queue.filter((event) => !keys.has(event.eventKey));
+      for (const key of keys) queuedKeys.delete(key);
+    };
+
+    if (
+      useBeacon &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.sendBeacon === "function"
+    ) {
+      try {
+        // `text/plain` keeps the beacon a simple request: the browser will not
+        // preflight it while the page is being hidden. The body is still JSON
+        // and the server does not inspect the content type.
+        const sent = navigator.sendBeacon(
+          endpoint,
+          new Blob([body], { type: "text/plain;charset=UTF-8" }),
+        );
+
+        if (sent) {
+          removeBatch();
+          return;
+        }
+      } catch {
+        // Fall through to fetch.
+      }
+    }
+
+    flushing = true;
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        credentials: "omit",
+        keepalive: true,
+      });
+
+      // 4xx means the batch will never be accepted; keep retrying only for
+      // network failures, 429 and server errors.
+      if (
+        response.ok ||
+        (response.status >= 400 &&
+          response.status < 500 &&
+          response.status !== 429)
+      ) {
+        removeBatch();
+      }
+    } catch {
+      // Kept for the next flush.
+    } finally {
+      flushing = false;
+      if (queue.length > 0) {
+        scheduleFlush(EVENT_FLUSH_DELAY_MS);
+      }
+    }
+  }
+
+  function flushOnHide() {
+    while (queue.length > 0) {
+      const remaining = queue.length;
+      void flushQueue(true);
+      if (queue.length >= remaining) break;
     }
   }
 
@@ -152,7 +291,19 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
   function stepIndex(flow: PublishedFlowDefinition, state: FlowRunState): number {
     const index = flow.steps.findIndex((step) => step.id === state.stepId);
-    return index === -1 ? 0 : index;
+
+    if (index !== -1) {
+      return index;
+    }
+
+    // The stored step is gone, which means the flow was re-published while the
+    // run was stored. Continue at the first step this run has not completed
+    // instead of replaying the tour from the top.
+    const next = flow.steps.findIndex(
+      (step) => !state.completedStepIds.includes(step.id),
+    );
+
+    return next === -1 ? Math.max(flow.steps.length - 1, 0) : next;
   }
 
   function stepRouteMatches(step: FlowStep): boolean {
@@ -843,6 +994,16 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     });
   }
 
+  function onPageHide() {
+    flushOnHide();
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState === "hidden") {
+      flushOnHide();
+    }
+  }
+
   function onPopState() {
     if (!active || active.state.status !== "active") return;
 
@@ -918,6 +1079,8 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   window.addEventListener("scroll", onScrollOrResize, true);
   window.addEventListener("resize", onScrollOrResize);
   window.addEventListener("popstate", onPopState);
+  window.addEventListener("pagehide", onPageHide);
+  document.addEventListener("visibilitychange", onVisibilityChange);
   interval = window.setInterval(watchPath, 400);
 
   void load().then(() => {
@@ -941,7 +1104,16 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       window.removeEventListener("scroll", onScrollOrResize, true);
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.clearInterval(interval);
+
+      if (flushTimer) {
+        window.clearTimeout(flushTimer);
+        flushTimer = 0;
+      }
+
+      flushOnHide();
 
       if (frame) {
         window.cancelAnimationFrame(frame);
@@ -950,6 +1122,12 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       clearAll();
     },
   };
+}
+
+function randomId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `id-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
 }
 
 function readRaw(key: string): string | null {
