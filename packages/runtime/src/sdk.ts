@@ -1,5 +1,6 @@
 import {
   flowRunStateSchema,
+  previewFlowResponseSchema,
   publishedFlowsResponseSchema,
   type FlowRunState,
   type FlowStep,
@@ -32,9 +33,15 @@ import { resolveTarget } from "./selector";
 
 export type RuntimeOptions = {
   /** Public environment key. Not a secret; safe in the browser. */
-  projectKey: string;
+  projectKey?: string;
   /** Origin of the onboarding dashboard, e.g. https://app.example.com. */
   apiOrigin: string;
+  /**
+   * Previews the draft behind a short-lived capability instead of the
+   * published flows. A preview never reports analytics and uses its own run
+   * storage, so it cannot complete a real run or inflate a funnel.
+   */
+  preview?: { token: string };
   /** Optional diagnostic hook; never receives page content. */
   onEvent?: (event: RuntimeEvent) => void;
 };
@@ -97,6 +104,13 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     return { resume() {}, track() {}, destroy() {} };
   }
 
+  const previewToken = options.preview?.token ?? null;
+
+  if (!previewToken && !options.projectKey) {
+    console.warn("[onboarding] a project key or preview token is required");
+    return { resume() {}, track() {}, destroy() {} };
+  }
+
   let destroyed = false;
   let flows: PublishedFlowDefinition[] = [];
   let active: ActiveRun | null = null;
@@ -115,10 +129,14 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   let flushing = false;
 
   const runKey = (flowId: string) =>
-    `onboarding:run:${options.projectKey}:${flowId}`;
+    previewToken
+      ? `onboarding:preview:run:${previewToken}:${flowId}`
+      : `onboarding:run:${options.projectKey}:${flowId}`;
 
   const visitorId = (() => {
-    const key = `onboarding:visitor:${options.projectKey}`;
+    const key = previewToken
+      ? `onboarding:preview:visitor:${previewToken}`
+      : `onboarding:visitor:${options.projectKey}`;
     const existing = readRaw(key);
 
     if (existing && existing.length >= 8) {
@@ -134,7 +152,11 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   })();
 
   function emit(event: Omit<RuntimeEvent, "route">) {
-    queueEvent(event.name, event.stepId);
+    // A preview is an authoring surface, not traffic. Reporting events from it
+    // would mix rehearsal into the funnel.
+    if (!previewToken) {
+      queueEvent(event.name, event.stepId);
+    }
 
     try {
       options.onEvent?.({ ...event, route: normalizePath(window.location.pathname) });
@@ -184,15 +206,15 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   }
 
   async function flushQueue(useBeacon: boolean) {
-    if (flushing || queue.length === 0) return;
+    if (previewToken || flushing || queue.length === 0) return;
 
     const batch = queue.slice(0, EVENT_BATCH_SIZE);
     const body = JSON.stringify({
-      projectKey: options.projectKey,
+      projectKey: options.projectKey ?? "",
       events: batch,
     });
     const endpoint = new URL(
-      `/api/sdk/events?key=${encodeURIComponent(options.projectKey)}`,
+      `/api/sdk/events?key=${encodeURIComponent(options.projectKey ?? "")}`,
       options.apiOrigin,
     ).toString();
     const removeBatch = () => {
@@ -1136,8 +1158,39 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   }
 
   async function load() {
+    if (previewToken) {
+      const endpoint = new URL("/api/sdk/preview", options.apiOrigin);
+      endpoint.searchParams.set("token", previewToken);
+
+      try {
+        const response = await fetch(endpoint, { credentials: "omit" });
+
+        if (!response.ok) {
+          console.warn(
+            `[onboarding] preview returned ${response.status}; no flow shown`,
+          );
+          return;
+        }
+
+        const parsed = previewFlowResponseSchema.safeParse(
+          await response.json(),
+        );
+
+        if (!parsed.success) {
+          console.warn("[onboarding] ignoring an invalid preview response");
+          return;
+        }
+
+        flows = [parsed.data.flow];
+      } catch (error) {
+        console.warn("[onboarding] could not load the preview", error);
+      }
+
+      return;
+    }
+
     const endpoint = new URL("/api/sdk/flows", options.apiOrigin);
-    endpoint.searchParams.set("key", options.projectKey);
+    endpoint.searchParams.set("key", options.projectKey ?? "");
 
     try {
       const response = await fetch(endpoint, {

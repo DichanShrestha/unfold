@@ -4,13 +4,14 @@ A design-first platform for building interactive product onboarding: pick real
 elements in your app, attach steps, and publish flows that run inside your own
 product — no CSS or JavaScript required.
 
-**Status: Milestone 6 (activation rules).** Google sign-in through Supabase,
-workspace and project creation with three environment keys, an SDK-only picker
-that saves ranked selectors, a published-flow runtime (spotlight tooltips,
-two-route journeys, reload resume, pause on browser history), version history
-with rollback, per-step analytics, a flow editor for copy, placement, ordering
-and deletion, and steps that complete on a target click, a host-app event or a
-route. An embedded draft preview is next. See `docs/roadmap.md`.
+**Status: Milestone 7 (preview and concurrency).** Google sign-in through
+Supabase, workspace and project creation with three environment keys, an
+SDK-only picker that saves ranked selectors, a published-flow runtime (spotlight
+tooltips, two-route journeys, reload resume, pause on browser history), version
+history with rollback, per-step analytics, a flow editor for copy, placement,
+ordering and deletion, steps that complete on a target click, a host-app event
+or a route, and a draft preview that runs the real runtime before publishing
+without writing a version. See `docs/roadmap.md`.
 
 ## Repository layout
 
@@ -62,7 +63,8 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run verify:isolation` | Two-account tenant isolation check against the real DB |
 | `npm run verify:picker` | Picker session scope, expiry, single use and selector fallback |
 | `npm run verify:delivery` | Delivery/CORS, active-version rollback, event ingestion, funnel math and run-state guards |
-| `npm run verify:builder` | Draft step ordering, delete compaction, cross-flow refusal and the completion-rule publish contract |
+| `npm run verify:builder` | Draft step ordering, delete compaction, cross-flow refusal, the completion-rule publish contract and the stale-save guard |
+| `npm run verify:preview` | Preview capability scope, origin, expiry, draft-vs-published content and HTTP contract |
 
 ## Verify the foundation
 
@@ -79,8 +81,9 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   30-minute, single-use picker session. Hover to highlight, click to save a
   draft step, then read it back under **Draft tour**. Both apps must be running.
 - Project page → **Edit steps** — renames the flow, edits each step's copy,
-  placement, progress label and completion rule, moves steps up/down, and
-  deletes one. Every save is draft-only; publish to update the live tour.
+  placement, progress label and completion rule, moves steps up/down, deletes
+  one, and previews the draft in the demo. Every save is draft-only; publish to
+  update the live tour.
 - Project page → **Publish** — snapshots the draft into an immutable
   `flow_versions` row and points live traffic at it. **Make live** on an older
   version rolls back by moving that pointer; it never rewrites history.
@@ -137,6 +140,11 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   change, not a new snapshot (ADR 0010).
 - Builder actions edit drafts only. `flow_versions` is append-only, and
   `flow_steps` positions are unique, so reordering swaps under a transaction
-  (ADR 0012). The editor has no embedded preview yet.
+  (ADR 0012). Each form carries the `updatedAt` it rendered, so a second editor
+  is refused instead of silently overwriting (ADR 0014).
+- **Preview draft** mints a 15-minute, origin-bound capability and opens the
+  demo with the token in the URL fragment. The runtime fetches the draft,
+  skips analytics, and the demo shows a preview banner (ADR 0014). Publishing
+  is unaffected and no version is written.
 - `packages/*` currently export TypeScript source directly. Publishable bundles
   and a measured KB budget are deferred until the runtime API stabilises.

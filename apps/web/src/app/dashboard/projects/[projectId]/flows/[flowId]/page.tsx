@@ -18,7 +18,13 @@ import {
   requireWorkspace,
 } from "@/lib/workspace";
 import { publishFlow } from "../../actions";
-import { deleteStep, moveStep, renameFlow, updateStep } from "./actions";
+import {
+  deleteStep,
+  moveStep,
+  renameFlow,
+  updateStep,
+} from "./actions";
+import { PreviewButton } from "./preview-button";
 
 export const metadata = {
   title: "Flow — Onboarding Builder",
@@ -140,6 +146,11 @@ async function FlowContent({
               <ExternalLink className="size-3" />
               Open demo
             </a>
+            <PreviewButton
+              projectId={project.id}
+              flowId={flow.id}
+              disabled={stepCount === 0}
+            />
             <form action={publishFlow}>
               <input type="hidden" name="projectId" value={project.id} />
               <input type="hidden" name="flowId" value={flow.id} />
@@ -195,6 +206,7 @@ async function FlowContent({
         <form action={renameFlow} className="mt-2 flex gap-2">
           <input type="hidden" name="projectId" value={project.id} />
           <input type="hidden" name="flowId" value={flow.id} />
+          <input type="hidden" name="expectedName" value={flow.name} />
           <input
             name="name"
             defaultValue={flow.name}
@@ -265,6 +277,11 @@ async function FlowContent({
                         <input type="hidden" name="projectId" value={project.id} />
                         <input type="hidden" name="flowId" value={flow.id} />
                         <input type="hidden" name="stepId" value={step.id} />
+                        <input
+                          type="hidden"
+                          name="expectedUpdatedAt"
+                          value={step.updatedAt.toISOString()}
+                        />
                         <input type="hidden" name="direction" value="up" />
                         <button
                           type="submit"
@@ -279,6 +296,11 @@ async function FlowContent({
                         <input type="hidden" name="projectId" value={project.id} />
                         <input type="hidden" name="flowId" value={flow.id} />
                         <input type="hidden" name="stepId" value={step.id} />
+                        <input
+                          type="hidden"
+                          name="expectedUpdatedAt"
+                          value={step.updatedAt.toISOString()}
+                        />
                         <input type="hidden" name="direction" value="down" />
                         <button
                           type="submit"
@@ -296,6 +318,11 @@ async function FlowContent({
                     <input type="hidden" name="projectId" value={project.id} />
                     <input type="hidden" name="flowId" value={flow.id} />
                     <input type="hidden" name="stepId" value={step.id} />
+                    <input
+                      type="hidden"
+                      name="expectedUpdatedAt"
+                      value={step.updatedAt.toISOString()}
+                    />
 
                     <label className="block">
                       <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
@@ -458,6 +485,11 @@ async function FlowContent({
                       <input type="hidden" name="projectId" value={project.id} />
                       <input type="hidden" name="flowId" value={flow.id} />
                       <input type="hidden" name="stepId" value={step.id} />
+                      <input
+                        type="hidden"
+                        name="expectedUpdatedAt"
+                        value={step.updatedAt.toISOString()}
+                      />
                       <p className="text-[11px] text-muted-foreground">
                         Removes step {index + 1} from the draft. Published
                         versions keep their snapshot.

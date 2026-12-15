@@ -22,7 +22,8 @@
     "verify:isolation": "npm run verify:isolation --workspace @onboarding/web",
     "verify:picker": "npm run verify:picker --workspace @onboarding/web",
     "verify:delivery": "npm run verify:delivery --workspace @onboarding/web",
-    "verify:builder": "npm run verify:builder --workspace @onboarding/web"
+    "verify:builder": "npm run verify:builder --workspace @onboarding/web",
+    "verify:preview": "npm run verify:preview --workspace @onboarding/web"
   },
   "devDependencies": {
     "eslint": "^10",

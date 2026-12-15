@@ -80,6 +80,7 @@ model Project {
   environments   Environment[]
   flows          Flow[]
   pickerSessions PickerSession[]
+  previewSessions PreviewSession[]
   flowRuns       FlowRun[]
   flowEvents     FlowEvent[]
   createdAt      DateTime        @default(now()) @map("created_at")
@@ -122,6 +123,7 @@ model Flow {
   versions        FlowVersion[]
   activeVersion   FlowVersion?    @relation("ActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
   pickerSessions  PickerSession[]
+  previewSessions PreviewSession[]
   runs            FlowRun[]
   events          FlowEvent[]
   createdAt       DateTime        @default(now()) @map("created_at")
@@ -284,4 +286,27 @@ model PickerSession {
   @@index([projectId])
   @@index([expiresAt])
   @@map("picker_sessions")
+}
+
+// A capability that lets the customer app render the *draft* without writing a
+// published version. Unlike picker sessions it is reusable for its short life,
+// because a preview survives reloads and route changes. The origin recorded at
+// creation must match the browser Origin on every request; analytics are not
+// recorded from a preview.
+model PreviewSession {
+  id              String   @id @default(uuid())
+  projectId       String   @map("project_id")
+  flowId          String   @map("flow_id")
+  createdByUserId String   @map("created_by_user_id")
+  origin          String
+  dashboardOrigin String   @map("dashboard_origin")
+  expiresAt       DateTime @map("expires_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  flow    Flow    @relation(fields: [flowId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([expiresAt])
+  @@map("preview_sessions")
 }

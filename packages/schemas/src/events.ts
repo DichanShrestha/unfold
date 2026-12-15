@@ -91,6 +91,20 @@ export type PublishedFlowsResponse = z.infer<
 >;
 
 /**
+ * The draft preview endpoint answers with one unversioned-flow document. It is
+ * deliberately a different shape from delivery so a preview can never be
+ * confused with a published response, and `nextVersion` names the version a
+ * publish would create without pretending it exists.
+ */
+export const previewFlowResponseSchema = z.object({
+  mode: z.literal("preview"),
+  flow: publishedFlowDefinitionSchema,
+  nextVersion: z.number().int().positive(),
+  expiresAt: z.iso.datetime(),
+});
+export type PreviewFlowResponse = z.infer<typeof previewFlowResponseSchema>;
+
+/**
  * What the runtime reports back. Events are anonymous, narrow, and carry a
  * client-generated `eventKey` so retries and reloads are idempotent.
  */

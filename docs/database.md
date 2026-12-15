@@ -5,7 +5,7 @@
 | Item | Status |
 | --- | --- |
 | Supabase project linked (via connection string) | ✅ Reachable |
-| Migrations applied to Supabase | ✅ `20261215033804_init`, `20261215034901_m1_accounts_projects`, `20261215041545_m2_picker_sessions`, `20261215060000_m4_analytics_active_version`, `20261215120000_m6_completion_route` |
+| Migrations applied to Supabase | ✅ `20261215033804_init`, `20261215034901_m1_accounts_projects`, `20261215041545_m2_picker_sessions`, `20261215060000_m4_analytics_active_version`, `20261215120000_m6_completion_route`, `20261215140000_m7_preview_sessions` |
 | Prisma client generation | ✅ `7.10.1`, output in `apps/web/src/generated/prisma` |
 | Health check against live DB | ✅ `GET /api/health` → `200`, 12/12 tables |
 | Isolation check (`npm run verify:isolation`) | ✅ Passing against Supabase |
@@ -60,7 +60,7 @@ curl http://localhost:3000/api/health
 Until `DIRECT_URL` is set, the Prisma CLI falls back to `DATABASE_URL`, which is
 why migrations work today over the session pooler.
 
-## Schema in Milestone 6
+## Schema in Milestone 7
 
 - `users` (id = Supabase `sub`) → `memberships` → `organizations`
 - `organizations` → `projects` → `environments`
@@ -71,6 +71,11 @@ why migrations work today over the session pooler.
 - `picker_sessions` → one environment, project, flow and dashboard
   origin, with `expires_at` and `consumed_at` for the single-use picker
   capability (migration `20261215041545_m2_picker_sessions`)
+- `preview_sessions` → one project and draft flow, the demo origin that may
+  read it, and a 15-minute `expires_at`. Unlike picker sessions it is reusable
+  and has no `consumed_at`; it grants no write and never creates a version
+  (migration `20261215140000_m7_preview_sessions`). `expires_at` is indexed for
+  a future retention sweep.
 - `flow_versions` → append-only published snapshots. The delivery API reads the
   flow's active snapshot (`flows.active_version_id`), falling back to the
   newest valid row; drafts never reach a customer.
@@ -91,6 +96,10 @@ Migration `20261215120000_m6_completion_route` adds the nullable
 copied into new snapshots; existing versions keep the definition they were
 published with, so nothing is rewritten.
 
+Migration `20261215140000_m7_preview_sessions` adds `preview_sessions` with
+foreign keys to `projects` and `flows` (cascade on delete, like the rest of the
+authoring tree). It is authoring metadata: delivery never reads it.
+
 Migration `20261215060000_m4_analytics_active_version` added
 `flows.active_version_id` (unique, `ON DELETE SET NULL`), `flow_runs`,
 `flow_events`, their indexes, and a backfill that points every already-published
@@ -102,8 +111,8 @@ reuses `end_users` for the anonymous visitor's `last_seen_at`.
 environments without colliding.
 
 Not modelled yet, by design: audience/segment targeting, per-run version
-pinning, a retention/rollup policy for `flow_runs` and `flow_events`, preview
-sessions, optimistic concurrency, theming, billing. Each is added by the
+pinning, a retention/rollup policy for `flow_runs`, `flow_events` and
+`preview_sessions`, theming, billing. Each is added by the
 milestone that needs it.
 
 Deleting an organization cascades through projects, flows, environments, runs

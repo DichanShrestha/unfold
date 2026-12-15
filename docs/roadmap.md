@@ -284,18 +284,62 @@ in the editor, validated on publish, and enforced by the shipped runtime.
   offers Back and the rule hint.
 - ✅ Completion rules survive publish and delivery, and are version-scoped, so
   editing a draft rule never changes an in-flight run.
-- ⏳ There is still no embedded preview that renders a draft before publishing.
-- ⏳ Two editors on the same flow are last-write-wins.
+- → An embedded preview and optimistic concurrency were left to Milestone 7 and
+  are now shipped there.
 
 **Not in this milestone:** embedded draft preview, optimistic concurrency,
 welcome-modal authoring, step creation without the picker, drag-and-drop, key
 rotation, and analytics beyond the live version.
 
-## Milestone 7 — Preview and concurrency
+## Milestone 7 — Preview and concurrency ✅ Verified
 
-- A flow can be previewed in the dashboard against a real page without writing
-  a published version.
-- Two editors cannot silently overwrite each other.
+See a draft with the real runtime before publishing, and stop two editors from
+overwriting each other.
+
+**Delivered**
+
+- `preview_sessions` (migration `20261215140000_m7_preview_sessions`) holds a
+  15-minute, reusable, origin-bound capability to read one draft. The editor's
+  **Preview draft** button mints one and opens the demo in a new tab with the
+  token in the fragment.
+- `GET /api/sdk/preview?token=…` serves the draft through the same
+  `buildPublishedDefinition` that publishing uses, in a distinct
+  `mode: "preview"` shape, with `no-store`, an exact-Origin check, `403` for
+  another origin, `404` for missing/expired, and `422` for a draft that would
+  not publish. It never writes a version and does not require the flow to be
+  published (ADR 0014).
+- The runtime accepts `preview: { token }` instead of a project key, keeps
+  preview run state under a token-scoped key, and reports no analytics, so a
+  rehearsal cannot enter a funnel. The demo shows a preview banner with an Exit
+  action and keeps the token across route changes and reloads.
+- Editor forms carry the `updatedAt` they rendered (and the current flow name).
+  A stale form is refused with "This step changed in another tab" instead of
+  overwriting. `updateStep` makes that a compare-and-swap in its write; reorder
+  and delete check then act inside the existing transaction.
+- `npm run verify:preview` covers tenant scope, origin refusal, expiry, reuse,
+  draft-versus-published content, the publish-time validation error, and the
+  HTTP contract; `verify:builder` asserts the stale predicate and both sides of
+  the compare-and-swap against the real database.
+
+**Acceptance criteria**
+
+- ✅ A flow can be previewed in the dashboard against a real page without
+  writing a published version. Browser-proven: after renaming a draft step to
+  "Start with a project (draft)", **Preview draft** opened the demo, the
+  tooltip rendered the draft title (the live v2 kept the old one), the preview
+  banner was visible, and the run was stored under `onboarding:preview:run:`
+  with no published version created.
+- ✅ Two editors cannot silently overwrite each other. Browser-proven: a form
+  saved, then the same form re-submitted with its previous `updatedAt`
+  produced the stale error and left the first save in place. Automated checks
+  show a stale compare-and-swap affects zero rows while a fresh one affects
+  one.
+- ⏳ Reorder and delete still have a read-then-write window (milliseconds), and
+  preview sessions are not swept yet. Both are documented.
+
+**Not in this milestone:** welcome-modal authoring, step creation without the
+picker, drag-and-drop, key rotation, retention sweeps, and analytics beyond the
+live version.
 
 ## Deliberately deferred
 

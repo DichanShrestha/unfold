@@ -1,6 +1,6 @@
 # Architecture
 
-## What exists today (Milestone 6)
+## What exists today (Milestone 7)
 
 ```
 onboarding-builder/
@@ -162,8 +162,38 @@ steps up/down or delete one (ADR 0012).
   the remainder `0..n-1`.
 - Publishing from the editor calls the same `publishFlow` action as the project
   page, so the snapshot contract is identical.
-- There is no embedded preview. The editor links to the demo, which runs the
-  shipped SDK against the live version.
+- Step and name forms render the `updatedAt` (or the current name) they read.
+  A save carrying an older stamp is refused instead of overwriting; `updateStep`
+  puts the stamp in its `where` clause, so the check and the write are one
+  compare-and-swap. Reorder and delete check then act inside their transaction
+  (ADR 0014).
+
+## Draft preview
+
+**Preview draft** in the editor mints a `preview_sessions` capability and opens
+`<demo origin>/#onboarding_preview=<id>` in a new tab (ADR 0014).
+
+| | Published delivery | Draft preview |
+| --- | --- | --- |
+| Credential | environment public key | 15-minute session UUID |
+| Scope | every published flow in the environment | one draft flow |
+| Authorized by | exact `Origin` allow-list | exact `Origin` recorded at creation |
+| Reusable | n/a | yes, for its lifetime |
+| Cache | `private, max-age=60` | `no-store` |
+| Analytics | recorded | never sent |
+| Writes a version | already published | no |
+
+- The token is in the URL fragment, so it never reaches the demo server's logs.
+  The runtime sends it as a query parameter to `GET /api/sdk/preview` and the
+  demo strips it from the URL, keeping it in `sessionStorage` for the session.
+- The response is a `mode: "preview"` document: one flow, the next version
+  number a publish would create, and an expiry. Publishing and previewing share
+  `buildPublishedDefinition`, so a draft that would fail to publish returns
+  `422` with the same error.
+- The runtime runs with `preview: { token }` instead of a project key, keys run
+  state by token, and never queues events. The demo shows a preview banner with
+  an Exit action; previewing a draft never touches a published version or a
+  funnel.
 
 ## Completion rules
 

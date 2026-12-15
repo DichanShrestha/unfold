@@ -6,6 +6,9 @@ import { normalizeRoute } from "@onboarding/schemas";
 import { requireUser } from "@/lib/auth";
 import { deleteStepAndCompact, moveStepWithinFlow } from "@/lib/builder";
 import { getDb } from "@/lib/db";
+import { createPreviewSession } from "@/lib/preview";
+import { getRequestOrigin } from "@/lib/request-origin";
+import { expectedStamp, stepIsStale } from "@/lib/stale";
 
 const PLACEMENTS = new Set([
   "auto",
@@ -34,6 +37,9 @@ function revalidate(projectId: string, flowId: string) {
   revalidatePath(`/dashboard/projects/${projectId}/flows/${flowId}`);
 }
 
+const STALE_STEP =
+  "error=This+step+changed+in+another+tab.+Reload+and+edit+it+again.";
+
 /**
  * Step edits are scoped through the flow to the project and the caller's
  * membership in one query, so a guessed step id cannot cross a tenant.
@@ -61,6 +67,7 @@ async function stepForUser(input: {
       routePattern: true,
       targetSelector: true,
       presentation: true,
+      updatedAt: true,
     },
   });
 }
@@ -70,6 +77,7 @@ export async function renameFlow(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const flowId = String(formData.get("flowId") ?? "");
   const name = String(formData.get("name") ?? "").trim();
+  const expectedName = String(formData.get("expectedName") ?? "");
 
   if (!projectId || !flowId) {
     redirect("/dashboard");
@@ -83,6 +91,10 @@ export async function renameFlow(formData: FormData) {
     where: {
       id: flowId,
       projectId,
+      // Renaming is guarded by the name the editor rendered, not by
+      // `updatedAt`: publishing also touches the flow row and must not make
+      // an unrelated rename look stale.
+      ...(expectedName ? { name: expectedName } : {}),
       project: {
         organization: { memberships: { some: { userId: user.id } } },
       },
@@ -91,11 +103,48 @@ export async function renameFlow(formData: FormData) {
   });
 
   if (updated.count === 0) {
-    redirect(`/dashboard/projects/${projectId}?publish=missing`);
+    redirect(
+      flowPath(
+        projectId,
+        flowId,
+        "error=This+flow+changed+in+another+tab.+Reload+and+rename+it+again.",
+      ),
+    );
   }
 
   revalidate(projectId, flowId);
   redirect(flowPath(projectId, flowId, "saved=name"));
+}
+
+/**
+ * Mints a short-lived capability for the draft and returns the demo URL for it.
+ * It deliberately does not redirect: the caller opens a new tab so the editor
+ * stays put, and a failed popup can fall back to a normal navigation.
+ */
+export async function openPreview(input: {
+  projectId: string;
+  flowId: string;
+}): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const user = await requireUser();
+  const projectId = input.projectId;
+  const flowId = input.flowId;
+
+  if (!projectId || !flowId) {
+    return { ok: false, error: "Flow not found." };
+  }
+
+  const session = await createPreviewSession({
+    userId: user.id,
+    projectId,
+    flowId,
+    dashboardOrigin: await getRequestOrigin(),
+  });
+
+  if (!session) {
+    return { ok: false, error: "Flow not found." };
+  }
+
+  return { ok: true, url: session.demoUrl };
 }
 
 export async function updateStep(formData: FormData) {
@@ -110,6 +159,7 @@ export async function updateStep(formData: FormData) {
   const completionType = String(formData.get("completionType") ?? "button");
   const completionEvent = String(formData.get("completionEvent") ?? "").trim();
   const completionRoute = String(formData.get("completionRoute") ?? "").trim();
+  const expectedUpdatedAt = String(formData.get("expectedUpdatedAt") ?? "");
 
   if (!projectId || !flowId || !stepId) {
     redirect("/dashboard");
@@ -145,6 +195,10 @@ export async function updateStep(formData: FormData) {
 
   if (!step) {
     redirect(flowPath(projectId, flowId, "error=Step+not+found"));
+  }
+
+  if (stepIsStale(step, expectedUpdatedAt)) {
+    redirect(flowPath(projectId, flowId, STALE_STEP));
   }
 
   if (completionType === "target_click" && !step.targetSelector) {
@@ -186,8 +240,9 @@ export async function updateStep(formData: FormData) {
       ? (step.presentation as Record<string, unknown>)
       : {};
 
-  await getDb().flowStep.update({
-    where: { id: step.id },
+  const stamp = expectedStamp(expectedUpdatedAt);
+  const updated = await getDb().flowStep.updateMany({
+    where: { id: step.id, ...(stamp ? { updatedAt: stamp } : {}) },
     data: {
       title: title.length > 0 ? title : null,
       body: body.length > 0 ? body : null,
@@ -201,6 +256,12 @@ export async function updateStep(formData: FormData) {
     },
   });
 
+  // Lost the compare-and-swap to a concurrent save: the row changed between
+  // the read above and this write. Refuse rather than overwrite.
+  if (updated.count === 0) {
+    redirect(flowPath(projectId, flowId, STALE_STEP));
+  }
+
   revalidate(projectId, flowId);
   redirect(flowPath(projectId, flowId, `saved=${stepId}`));
 }
@@ -210,6 +271,7 @@ export async function deleteStep(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const flowId = String(formData.get("flowId") ?? "");
   const stepId = String(formData.get("stepId") ?? "");
+  const expectedUpdatedAt = String(formData.get("expectedUpdatedAt") ?? "");
 
   if (!projectId || !flowId || !stepId) {
     redirect("/dashboard");
@@ -219,6 +281,10 @@ export async function deleteStep(formData: FormData) {
 
   if (!step) {
     redirect(flowPath(projectId, flowId, "error=Step+not+found"));
+  }
+
+  if (stepIsStale(step, expectedUpdatedAt)) {
+    redirect(flowPath(projectId, flowId, STALE_STEP));
   }
 
   const deleted = await deleteStepAndCompact(getDb(), {
@@ -240,6 +306,7 @@ export async function moveStep(formData: FormData) {
   const flowId = String(formData.get("flowId") ?? "");
   const stepId = String(formData.get("stepId") ?? "");
   const direction = String(formData.get("direction") ?? "");
+  const expectedUpdatedAt = String(formData.get("expectedUpdatedAt") ?? "");
 
   if (!projectId || !flowId || !stepId) {
     redirect("/dashboard");
@@ -253,6 +320,10 @@ export async function moveStep(formData: FormData) {
 
   if (!step) {
     redirect(flowPath(projectId, flowId, "error=Step+not+found"));
+  }
+
+  if (stepIsStale(step, expectedUpdatedAt)) {
+    redirect(flowPath(projectId, flowId, STALE_STEP));
   }
 
   // An edge move is a no-op: the button is disabled in the UI, and a forged

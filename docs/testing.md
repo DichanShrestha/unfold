@@ -250,6 +250,51 @@ gone on `/settings/integrations`, and no flow restarted after completion.
 `First tour` was archived while proving this so only one flow is eligible on
 `/`; archived flows keep their versions and funnel.
 
+## Draft preview and stale saves (Milestone 7)
+
+### Automated
+
+```bash
+npm run verify:preview
+npm run verify:builder
+```
+
+`verify:preview` seeds two accounts and exercises the capability directly and
+over HTTP: a member gets a fragment URL, a non-member cannot mint one, the
+recorded origin resolves the draft (with the next version number), the session
+is reusable, another origin gets `403` (including a request with no `Origin`),
+an unknown or expired token gets `404`, the preview shows the *draft* copy
+rather than the stale published snapshot, a draft that would not publish gets
+`422` with the publish error, and a `DRAFT` flow previews fine. The HTTP checks
+assert `no-store`, a CORS grant only for the recorded origin, and that no
+version row is created.
+
+`verify:builder` ends with the concurrency guard: a stamp read from the row is
+not stale, a malformed stamp is stale, a stamp from an earlier render is stale,
+a stale compare-and-swap affects zero rows, and a fresh one affects exactly one
+and keeps its value.
+
+### In a real browser
+
+1. In the editor, change a step title to something obviously draft-only (for
+   example append " (draft)").
+2. Click **Preview draft**. A new demo tab opens, the tooltip shows the draft
+   title while the live version keeps the published one, and the amber
+   `PREVIEW · draft, not the published tour. Analytics are off.` banner is
+   visible. localStorage gains `onboarding:preview:run:<token>:<flowId>`, the
+   live run key is untouched, and the project page's funnel does not move.
+3. Navigate and reload inside the preview tab: the token survives in
+   `sessionStorage` and the preview restarts from the draft's first step. Exit
+   clears it and returns the tab to the published tour.
+4. Save a step, then re-submit the same form with the previous `updatedAt`
+   (or simply save in a second tab after the first tab saved). The second save
+   is refused with "This step changed in another tab. Reload and edit it again."
+   and the first save stays in place.
+
+Observed on the activation flow: the preview rendered "Start with a project
+(draft)" at v3 with no published version created, and a stale re-submit left
+the fresh title untouched.
+
 ## Later
 
 Replace the dev seam with a proper Playwright login (service-role-created

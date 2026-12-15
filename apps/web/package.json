@@ -19,7 +19,8 @@
     "prebuild": "prisma generate",
     "pretypecheck": "prisma generate",
     "verify:delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-delivery.ts",
-    "verify:builder": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-builder.ts"
+    "verify:builder": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-builder.ts",
+    "verify:preview": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-preview.ts"
   },
   "dependencies": {
     "@onboarding/schemas": "*",

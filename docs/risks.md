@@ -228,22 +228,29 @@ collected by the runtime. The runtime never reads DOM text into an event.
 server-side enrichment but is not written by ingestion today. Keep it that way
 until there is a documented purpose and a retention rule.
 
-### 14. The builder has no preview and no concurrency control
+### 14. Editor concurrency is optimistic and preview links are capabilities
 
-**Risk.** A user edits a step, publishes, and only then sees the result in the
-demo. Two people editing the same flow are last-write-wins, and deleting a step
-immediately changes the draft for everyone. A deleted live step stays in older
-published snapshots, so the live tour is safe, but the next publish drops it.
+**Risk.** The editor is not a realtime surface. Two people can have the same
+flow open, and the second save is refused rather than merged, so work has to be
+redone. Reorder and delete check the rendered `updatedAt` and then act inside a
+transaction, which leaves a millisecond-wide window where the row can change in
+between. A preview link is also a bearer capability: anyone who receives it
+before it expires can open the draft from the demo origin.
 
-**Mitigation.** Every save is draft-only, the editor states that the live tour
-changes on publish, deletion sits behind a disclosure, and the project page
-keeps **Make live** for rolling back a bad publish. Step writes are scoped
-through the flow to the project and membership, and ordering is transaction-
-safe against the unique position constraint.
+**Mitigation.** Every mutating form carries the `updatedAt` it rendered (or the
+current flow name), a mismatch redirects with "This step changed in another
+tab", and `updateStep` puts the stamp in its `updateMany` (`where`) so the check
+and the write are one compare-and-swap. Reorder and delete only affect draft
+order, are protected by the unique `(flow_id, position)` constraint, and are
+reversible. Preview tokens are random UUIDs in a URL fragment, valid for 15
+minutes, bound to the recorded demo origin, `no-store`, read-only, and excluded
+from analytics.
 
-**Unresolved.** An embedded preview that renders the draft with the real
-runtime, and an `updatedAt`/version precondition on writes, are Milestone 6.
-Until then, treat the editor as single-editor and publish deliberately.
+**Unresolved.** There is no merge, no lock, and no live presence; a long-open
+tab must reload after a collaborator saves. `preview_sessions` has no sweep yet,
+so expired rows accumulate (`expires_at` is indexed for one). A preview link
+shared inside its window works from the demo origin, so previews should not be
+posted publicly.
 
 ### 15. Completion rules can be authored but not verified
 
@@ -262,7 +269,8 @@ which catches the most common mistake. The demo proves all three rules against
 real pages, and the funnel's `viewed`-without-`completed` rows make a stuck step
 visible.
 
-**Unresolved.** An embedded preview (Milestone 7) should render the draft and
-report an unknown event name or unreachable route before publish. A
-MutationObserver-based retry for late targets is a separate fix; until then,
-prefer stable targets that exist on first render.
+**Unresolved.** The preview (Milestone 7) renders the draft, so the author can
+walk the tour before publishing, but it still cannot prove that the host app
+dispatches the event name or that the route exists — it only shows what
+happens. A MutationObserver-based retry for late targets is a separate fix;
+until then, prefer stable targets that exist on first render.

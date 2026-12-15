@@ -14,6 +14,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { deleteStepAndCompact, moveStepWithinFlow } from "../src/lib/builder";
 import { buildPublishedDefinition } from "../src/lib/publish";
 import { slugify } from "../src/lib/slug";
+import { expectedStamp, stepIsStale } from "../src/lib/stale";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -299,6 +300,59 @@ async function main() {
     "click completion needs a target element",
     !clickNoTarget.ok && clickNoTarget.error.includes("completion.type"),
     clickNoTarget,
+  );
+
+  console.log("\nConcurrency guard:");
+
+  const guarded = await prisma.flowStep.findFirstOrThrow({
+    where: { flowId: flow.id, position: 0 },
+    select: { id: true, title: true, updatedAt: true },
+  });
+
+  check(
+    "a stamp read from the row is not stale",
+    !stepIsStale(guarded, guarded.updatedAt.toISOString()),
+  );
+  check(
+    "a malformed stamp is treated as stale, not ignored",
+    stepIsStale(guarded, "not-a-date"),
+  );
+
+  // A form rendered before the current save. Using a fixed offset keeps the
+  // check deterministic instead of depending on two writes landing in
+  // different milliseconds.
+  const earlierStamp = new Date(Date.now() - 60_000);
+  check(
+    "a stamp from an earlier render is stale",
+    stepIsStale(guarded, earlierStamp.toISOString()),
+  );
+
+  // The action's compare-and-swap: the stamp is part of the write, so a form
+  // that lost the race cannot overwrite the winner even if its read passed.
+  const lostRace = await prisma.flowStep.updateMany({
+    where: {
+      id: guarded.id,
+      updatedAt: expectedStamp(earlierStamp.toISOString()),
+    },
+    data: { title: "Overwritten by the stale form" },
+  });
+  check("a stale compare-and-swap affects zero rows", lostRace.count === 0);
+
+  const wonRace = await prisma.flowStep.updateMany({
+    where: {
+      id: guarded.id,
+      updatedAt: expectedStamp(guarded.updatedAt.toISOString()),
+    },
+    data: { title: "Saved by the fresh form" },
+  });
+  const afterRace = await prisma.flowStep.findFirstOrThrow({
+    where: { id: guarded.id },
+    select: { title: true },
+  });
+  check(
+    "a fresh compare-and-swap affects one row and keeps that value",
+    wonRace.count === 1 && afterRace.title === "Saved by the fresh form",
+    { wonRace, afterRace },
   );
 
   console.log("\nCleaning up…");
