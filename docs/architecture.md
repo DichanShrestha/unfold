@@ -1,6 +1,6 @@
 # Architecture
 
-## What exists today (Milestone 4)
+## What exists today (Milestone 6)
 
 ```
 onboarding-builder/
@@ -164,6 +164,32 @@ steps up/down or delete one (ADR 0012).
   page, so the snapshot contract is identical.
 - There is no embedded preview. The editor links to the demo, which runs the
   shipped SDK against the live version.
+
+## Completion rules
+
+A step ends on exactly one rule (ADR 0013):
+
+| Rule | Authored as | Enforced by |
+| --- | --- | --- |
+| `button` | default | the tooltip's Next/Finish button |
+| `target_click` | target element from the picker | capture-phase click on the tracked element |
+| `event` | `completionEvent` name | `handle.track(name)` or `CustomEvent("onboarding:event")` |
+| `route_reached` | `completionRoute` path | a route change or page load that lands on the path |
+
+- The three values live on `flow_steps` as draft columns and are copied into
+  the published snapshot by `buildPublishedDefinition`.
+- `flow.ts` refuses an event without a name, a click step without a target and
+  a route rule that is missing, relative or equal to the step's own route.
+  Publishing therefore fails with a readable error instead of shipping a step
+  that can never complete.
+- The runtime renders Back plus a hint for rule-based steps and no Next button,
+  so a completion cannot be claimed by clicking through.
+- `route_reached` is checked before the "step is on another route" pause in
+  `evaluate()` and `watchPath()`. Reaching the destination is the goal; the
+  pause rule still protects browser back/forward and ordinary link clicks for
+  every other rule.
+- `event` and `target_click` are matched against the current step only, so a
+  stale dispatch or a second click is a no-op.
 
 ## Picker sessions
 

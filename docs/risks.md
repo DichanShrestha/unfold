@@ -244,3 +244,25 @@ safe against the unique position constraint.
 **Unresolved.** An embedded preview that renders the draft with the real
 runtime, and an `updatedAt`/version precondition on writes, are Milestone 6.
 Until then, treat the editor as single-editor and publish deliberately.
+
+### 15. Completion rules can be authored but not verified
+
+**Risk.** A `route_reached` step waits for a path that may not exist, and an
+`event` step waits for a name the host app may never dispatch (a typo like
+`project_created` vs `project.created`). The publish contract checks shape, not
+reality, so a valid-looking rule can leave a visitor stuck on a step with no
+Next button. The runtime also evaluates a step once: a target that appears
+later than the flow lookup renders the missing-target card until the visitor
+skips or closes.
+
+**Mitigation.** The editor shows the rule in the step footer, the tooltip says
+what it is waiting for, and Back and Close remain available so nobody is
+trapped. Route rules must start with `/` and cannot equal the step's own route,
+which catches the most common mistake. The demo proves all three rules against
+real pages, and the funnel's `viewed`-without-`completed` rows make a stuck step
+visible.
+
+**Unresolved.** An embedded preview (Milestone 7) should render the draft and
+report an unknown event name or unreachable route before publish. A
+MutationObserver-based retry for late targets is a separate fix; until then,
+prefer stable targets that exist on first render.

@@ -61,6 +61,15 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
     };
 
     setProjects((current) => [project, ...current]);
+
+    // A real host-app moment, exposed to onboarding flows whose steps
+    // complete on an event instead of a Next button.
+    window.dispatchEvent(
+      new CustomEvent("onboarding:event", {
+        detail: { name: "project_created" },
+      }),
+    );
+
     return project;
   }, []);
 

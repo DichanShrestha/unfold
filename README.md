@@ -4,13 +4,13 @@ A design-first platform for building interactive product onboarding: pick real
 elements in your app, attach steps, and publish flows that run inside your own
 product — no CSS or JavaScript required.
 
-**Status: Milestone 5 slice (builder).** Google sign-in through Supabase,
+**Status: Milestone 6 (activation rules).** Google sign-in through Supabase,
 workspace and project creation with three environment keys, an SDK-only picker
 that saves ranked selectors, a published-flow runtime (spotlight tooltips,
 two-route journeys, reload resume, pause on browser history), version history
-with rollback, per-step analytics, and a flow editor for copy, placement,
-ordering and deletion. An embedded preview and activation rules are next. See
-`docs/roadmap.md`.
+with rollback, per-step analytics, a flow editor for copy, placement, ordering
+and deletion, and steps that complete on a target click, a host-app event or a
+route. An embedded draft preview is next. See `docs/roadmap.md`.
 
 ## Repository layout
 
@@ -62,7 +62,7 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run verify:isolation` | Two-account tenant isolation check against the real DB |
 | `npm run verify:picker` | Picker session scope, expiry, single use and selector fallback |
 | `npm run verify:delivery` | Delivery/CORS, active-version rollback, event ingestion, funnel math and run-state guards |
-| `npm run verify:builder` | Draft step ordering, delete compaction and cross-flow refusal |
+| `npm run verify:builder` | Draft step ordering, delete compaction, cross-flow refusal and the completion-rule publish contract |
 
 ## Verify the foundation
 
@@ -79,8 +79,8 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   30-minute, single-use picker session. Hover to highlight, click to save a
   draft step, then read it back under **Draft tour**. Both apps must be running.
 - Project page → **Edit steps** — renames the flow, edits each step's copy,
-  placement and progress label, moves steps up/down, and deletes one. Every
-  save is draft-only; publish to update the live tour.
+  placement, progress label and completion rule, moves steps up/down, and
+  deletes one. Every save is draft-only; publish to update the live tour.
 - Project page → **Publish** — snapshots the draft into an immutable
   `flow_versions` row and points live traffic at it. **Make live** on an older
   version rolls back by moving that pointer; it never rewrites history.
@@ -130,6 +130,9 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   the origin allow-list keeps tours from running on other sites; neither is an
   authentication secret (ADR 0009). The same key/origin pair may submit
   anonymous events (ADR 0011); analytics is not a billing record.
+- A step completes on a Next button, a click on its highlighted target, a host
+  app event (`project_created` in the demo) or reaching a route; publishing
+  rejects an incomplete rule (ADR 0013).
 - `flows.active_version_id` is what customers receive. Rollback is a pointer
   change, not a new snapshot (ADR 0010).
 - Builder actions edit drafts only. `flow_versions` is append-only, and

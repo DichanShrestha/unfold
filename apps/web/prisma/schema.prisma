@@ -149,6 +149,7 @@ model FlowStep {
   navigationUrl   String?  @map("navigation_url")
   completionType  String   @default("button") @map("completion_type")
   completionEvent String?  @map("completion_event")
+  completionRoute String?  @map("completion_route")
   presentation    Json?
   flow            Flow     @relation(fields: [flowId], references: [id], onDelete: Cascade)
   createdAt       DateTime @default(now()) @map("created_at")

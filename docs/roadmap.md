@@ -235,22 +235,64 @@ step copy, choose placement, reorder, delete, and publish.
   funnel are unchanged until a publish or **Make live**.
 - ⏳ There is no embedded preview. "Open demo" plus a publish is the preview,
   and it runs the shipped SDK rather than a mock.
-- ⏳ Activation rules (`target_click`, `event`, `route_reached`), welcome-modal
-  steps, creating steps from scratch, and drag-and-drop are not implemented.
+- ⏳ Welcome-modal steps, creating steps from scratch, and drag-and-drop are
+  not implemented.
 
-**Not in this milestone:** embedded preview, activation rules, step types other
-than the picked spotlight, drag-and-drop, optimistic concurrency, key rotation,
-and analytics beyond the live version.
+**Not in this milestone:** embedded preview, welcome-modal steps, step types
+other than the picked spotlight, drag-and-drop, optimistic concurrency, key
+rotation, and analytics beyond the live version.
 
-## Milestone 6 — Activation and preview
+## Milestone 6 — Activation rules ✅ Verified
 
-Step completion beyond the Next button, plus a preview that renders a draft
-without publishing it.
+A step no longer has to end on a Next button. The completion rule is authored
+in the editor, validated on publish, and enforced by the shipped runtime.
+
+**Delivered**
+
+- Completion types: `button` (default), `target_click`, `event` and
+  `route_reached`. The editor exposes a rule selector, an event name and a
+  completion path per step; empty values are stored as null.
+- The server action rejects an event without a name, a click step without a
+  target element, and a route rule that does not start with `/` or that equals
+  the step's own route.
+- Publishing carries `completion.type`, `completion.eventName` and
+  `completion.route` into the snapshot, and Zod rejects malformed rules before
+  a version is written (ADR 0013).
+- The runtime shows no Next button on a rule-based step, so a visitor cannot
+  bypass the rule. It renders a hint instead: click the highlighted element,
+  wait for the event, or reach the path.
+- `target_click` completes on a capture-phase click on the tracked element;
+  `event` completes when the host dispatches
+  `window.dispatchEvent(new CustomEvent("onboarding:event", { detail: { name } }))`
+  or calls `handle.track(name)`; `route_reached` completes on a client-side
+  route change or a full page load that lands on the completion path, without
+  the history pause that protects every other navigation.
+- The demo dispatches `project_created` after a real project is created.
+- `verify:builder` asserts the publish contract (each rule round-trips, invalid
+  rules are rejected); `verify:delivery` asserts the served snapshot keeps the
+  rules.
 
 **Acceptance criteria**
 
-- A step can complete on `target_click`, a named `event`, or `route_reached`,
-  and the runtime enforces it.
+- ✅ A step can complete on `target_click`, a named `event`, or `route_reached`,
+  and the runtime enforces it. Browser-proven with a three-step tour: clicking
+  the highlighted "New project" button, creating a real project (which fires
+  `project_created`), and reaching `/settings/integrations` each completed the
+  step; the live funnel for the version shows `1 started · 1 completed · 100%`
+  with every step viewed and completed once.
+- ✅ A rule-based step cannot be advanced with a Next button; the tooltip only
+  offers Back and the rule hint.
+- ✅ Completion rules survive publish and delivery, and are version-scoped, so
+  editing a draft rule never changes an in-flight run.
+- ⏳ There is still no embedded preview that renders a draft before publishing.
+- ⏳ Two editors on the same flow are last-write-wins.
+
+**Not in this milestone:** embedded draft preview, optimistic concurrency,
+welcome-modal authoring, step creation without the picker, drag-and-drop, key
+rotation, and analytics beyond the live version.
+
+## Milestone 7 — Preview and concurrency
+
 - A flow can be previewed in the dashboard against a real page without writing
   a published version.
 - Two editors cannot silently overwrite each other.

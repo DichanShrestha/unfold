@@ -99,6 +99,7 @@ export async function publishFlow(formData: FormData) {
           navigationUrl: true,
           completionType: true,
           completionEvent: true,
+          completionRoute: true,
           presentation: true,
         },
       },

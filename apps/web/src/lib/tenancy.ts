@@ -122,6 +122,8 @@ export type DraftStepSummary = {
   body: string | null;
   placement: string;
   completionType: string;
+  completionEvent: string | null;
+  completionRoute: string | null;
   routePattern: string;
   routeMatch: string;
   targetSelector: string | null;
@@ -179,6 +181,8 @@ export async function listDraftFlowsForProject(
           body: true,
           placement: true,
           completionType: true,
+          completionEvent: true,
+          completionRoute: true,
           routePattern: true,
           routeMatch: true,
           targetSelector: true,

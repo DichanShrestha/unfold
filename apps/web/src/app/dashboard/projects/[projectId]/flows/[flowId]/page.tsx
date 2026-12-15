@@ -361,6 +361,70 @@ async function FlowContent({
                         Save step
                       </Button>
                     </div>
+
+                    <div className="grid gap-2.5 rounded-lg border border-border/70 bg-muted/20 p-2.5 sm:grid-cols-3">
+                      <label className="block">
+                        <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                          Completes on
+                        </span>
+                        <select
+                          name="completionType"
+                          defaultValue={step.completionType}
+                          className="mt-1 h-8 w-full rounded-md border border-border bg-background px-2 text-[12px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                        >
+                          <option value="button">Next button</option>
+                          <option value="target_click">Click the target</option>
+                          <option value="event">App event</option>
+                          <option value="route_reached">Reach a route</option>
+                        </select>
+                      </label>
+
+                      <label className="block">
+                        <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                          Event name
+                        </span>
+                        <input
+                          name="completionEvent"
+                          defaultValue={step.completionEvent ?? ""}
+                          maxLength={120}
+                          placeholder="project_created"
+                          className="mt-1 h-8 w-full rounded-md border border-border bg-background px-2.5 font-mono text-[11px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                        />
+                      </label>
+
+                      <label className="block">
+                        <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                          Completion route
+                        </span>
+                        <input
+                          name="completionRoute"
+                          defaultValue={step.completionRoute ?? ""}
+                          maxLength={2048}
+                          placeholder="/projects/new"
+                          className="mt-1 h-8 w-full rounded-md border border-border bg-background px-2.5 font-mono text-[11px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                        />
+                      </label>
+
+                      <p className="text-[10.5px] leading-relaxed text-muted-foreground sm:col-span-3">
+                        <span className="font-medium text-foreground">
+                          Next button
+                        </span>{" "}
+                        waits for the visitor;{" "}
+                        <span className="font-medium text-foreground">
+                          click the target
+                        </span>{" "}
+                        completes when the highlighted element is clicked;{" "}
+                        <span className="font-medium text-foreground">
+                          app event
+                        </span>{" "}
+                        completes when the host dispatches the event name;{" "}
+                        <span className="font-medium text-foreground">
+                          reach a route
+                        </span>{" "}
+                        completes when the visitor lands on the completion
+                        path.
+                      </p>
+                    </div>
                   </form>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-muted/20 px-4 py-2">
@@ -374,7 +438,11 @@ async function FlowContent({
                       {" · "}
                       {step.completionType === "button"
                         ? "Next button"
-                        : step.completionType.replace("_", " ")}
+                        : step.completionType === "target_click"
+                          ? "Target click"
+                          : step.completionType === "event"
+                            ? `Event ${step.completionEvent}`
+                            : `Reach ${step.completionRoute}`}
                     </span>
                   </div>
 

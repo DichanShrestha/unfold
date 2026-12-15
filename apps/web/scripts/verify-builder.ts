@@ -12,6 +12,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { deleteStepAndCompact, moveStepWithinFlow } from "../src/lib/builder";
+import { buildPublishedDefinition } from "../src/lib/publish";
 import { slugify } from "../src/lib/slug";
 
 const connectionString = process.env.DATABASE_URL;
@@ -201,6 +202,104 @@ async function main() {
     stepId: b!.id,
   });
   check("deleting an already-deleted step reports no change", deletedAgain === false);
+
+  console.log("\nCompletion rules:");
+
+  const draftStep = (overrides: Record<string, unknown> = {}) => ({
+    id: "step-1",
+    position: 0,
+    type: "spotlight_tooltip",
+    title: "Title",
+    body: null,
+    placement: "auto",
+    routePattern: "/",
+    routeMatch: "exact",
+    targetSelector: '[data-tour="target"]',
+    targetMetadata: { health: "stable" },
+    navigationMode: "none",
+    navigationUrl: null,
+    completionType: "button",
+    completionEvent: null,
+    completionRoute: null,
+    presentation: {},
+    ...overrides,
+  });
+
+  const build = (steps: ReturnType<typeof draftStep>[]) =>
+    buildPublishedDefinition({
+      flowId: flow.id,
+      name: "Completion contract",
+      activationEvent: null,
+      version: 1,
+      publishedAt: new Date("2026-01-01T00:00:00.000Z"),
+      steps,
+    });
+
+  const clickBuilt = build([draftStep({ completionType: "target_click" })]);
+  check(
+    "a target-click step publishes with its rule",
+    clickBuilt.ok && clickBuilt.definition.steps[0]?.completion.type === "target_click",
+    clickBuilt,
+  );
+
+  const eventBuilt = build([
+    draftStep({ completionType: "event", completionEvent: "project_created" }),
+  ]);
+  check(
+    "an event step publishes the event name",
+    eventBuilt.ok &&
+      eventBuilt.definition.steps[0]?.completion.eventName === "project_created",
+    eventBuilt,
+  );
+
+  const eventMissing = build([draftStep({ completionType: "event" })]);
+  check(
+    "an event step without a name is rejected",
+    !eventMissing.ok && eventMissing.error.includes("eventName"),
+    eventMissing,
+  );
+
+  const routeBuilt = build([
+    draftStep({
+      completionType: "route_reached",
+      completionRoute: "/projects/new",
+    }),
+  ]);
+  check(
+    "a route step publishes the destination",
+    routeBuilt.ok &&
+      routeBuilt.definition.steps[0]?.completion.route === "/projects/new",
+    routeBuilt,
+  );
+
+  const routeMissing = build([draftStep({ completionType: "route_reached" })]);
+  check(
+    "a route step without a path is rejected",
+    !routeMissing.ok && routeMissing.error.includes("completion.route"),
+    routeMissing,
+  );
+
+  const routeSame = build([
+    draftStep({ completionType: "route_reached", completionRoute: "/" }),
+  ]);
+  check(
+    "a route step cannot complete on its own route",
+    !routeSame.ok && routeSame.error.includes("completion.route"),
+    routeSame,
+  );
+
+  const clickNoTarget = build([
+    draftStep({
+      type: "welcome_modal",
+      targetSelector: null,
+      completionType: "target_click",
+    }),
+  ]);
+  check(
+    "click completion needs a target element",
+    !clickNoTarget.ok && clickNoTarget.error.includes("completion.type"),
+    clickNoTarget,
+  );
 
   console.log("\nCleaning up…");
   await prisma.organization.deleteMany({ where: { id: organization.id } });

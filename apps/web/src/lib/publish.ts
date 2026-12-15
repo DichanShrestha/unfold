@@ -29,6 +29,7 @@ type DraftStep = {
   navigationUrl: string | null;
   completionType: string;
   completionEvent: string | null;
+  completionRoute: string | null;
   presentation: unknown;
 };
 
@@ -122,6 +123,7 @@ function toFlowStep(step: DraftStep, index: number): FlowStep {
           ? step.completionType
           : "button",
       eventName: step.completionEvent ?? undefined,
+      route: step.completionRoute ?? undefined,
     },
   });
 }

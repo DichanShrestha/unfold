@@ -121,8 +121,9 @@ const steps = [
     },
     navigationMode: "none",
     navigationUrl: null,
-    completionType: "button",
+    completionType: "target_click",
     completionEvent: null,
+    completionRoute: null,
     presentation: undefined,
   },
   {
@@ -137,8 +138,9 @@ const steps = [
     targetMetadata: { health: "stable", candidates: [] },
     navigationMode: "none",
     navigationUrl: null,
-    completionType: "button",
-    completionEvent: null,
+    completionType: "event",
+    completionEvent: "project_created",
+    completionRoute: null,
     presentation: undefined,
   },
 ];
@@ -172,6 +174,7 @@ async function publish(
           navigationUrl: true,
           completionType: true,
           completionEvent: true,
+          completionRoute: true,
           presentation: true,
         },
       },
@@ -442,11 +445,25 @@ async function main() {
     first,
   );
 
+  check(
+    "completion rules survive publishing",
+    first.steps[0]?.completion.type === "target_click" &&
+      first.steps[1]?.completion.type === "event" &&
+      first.steps[1]?.completion.eventName === "project_created",
+    first.steps.map((step) => step.completion),
+  );
+
   const served = await getPublishedFlows(publicKey);
   check(
     "the delivery API serves exactly the published flow",
     served?.length === 1 && served[0]?.flowId === flow.id,
     served,
+  );
+  check(
+    "the served snapshot carries those rules",
+    served?.[0]?.steps[0]?.completion.type === "target_click" &&
+      served?.[0]?.steps[1]?.completion.eventName === "project_created",
+    served?.[0]?.steps.map((step) => step.completion),
   );
 
   const stored = await prisma.flowVersion.findFirstOrThrow({

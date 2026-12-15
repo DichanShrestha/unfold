@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { normalizeRoute } from "@onboarding/schemas";
 import { requireUser } from "@/lib/auth";
 import { deleteStepAndCompact, moveStepWithinFlow } from "@/lib/builder";
 import { getDb } from "@/lib/db";
@@ -14,6 +15,15 @@ const PLACEMENTS = new Set([
   "right",
   "center",
 ]);
+
+const COMPLETIONS = new Set([
+  "button",
+  "target_click",
+  "event",
+  "route_reached",
+]);
+
+const EVENT_NAME_PATTERN = /^[A-Za-z0-9_.:-]{1,120}$/;
 
 function flowPath(projectId: string, flowId: string, message: string) {
   return `/dashboard/projects/${projectId}/flows/${flowId}?${message}`;
@@ -48,6 +58,8 @@ async function stepForUser(input: {
     select: {
       id: true,
       position: true,
+      routePattern: true,
+      targetSelector: true,
       presentation: true,
     },
   });
@@ -95,6 +107,9 @@ export async function updateStep(formData: FormData) {
   const body = String(formData.get("body") ?? "").trim();
   const placement = String(formData.get("placement") ?? "auto");
   const showProgress = formData.get("showProgress") === "on";
+  const completionType = String(formData.get("completionType") ?? "button");
+  const completionEvent = String(formData.get("completionEvent") ?? "").trim();
+  const completionRoute = String(formData.get("completionRoute") ?? "").trim();
 
   if (!projectId || !flowId || !stepId) {
     redirect("/dashboard");
@@ -112,10 +127,58 @@ export async function updateStep(formData: FormData) {
     redirect(flowPath(projectId, flowId, "error=Unknown+placement"));
   }
 
+  if (!COMPLETIONS.has(completionType)) {
+    redirect(flowPath(projectId, flowId, "error=Unknown+completion+rule"));
+  }
+
+  if (completionType === "event" && !EVENT_NAME_PATTERN.test(completionEvent)) {
+    redirect(
+      flowPath(
+        projectId,
+        flowId,
+        "error=An+event+step+needs+an+event+name+like+project_created",
+      ),
+    );
+  }
+
   const step = await stepForUser({ userId: user.id, projectId, flowId, stepId });
 
   if (!step) {
     redirect(flowPath(projectId, flowId, "error=Step+not+found"));
+  }
+
+  if (completionType === "target_click" && !step.targetSelector) {
+    redirect(
+      flowPath(
+        projectId,
+        flowId,
+        "error=Click+completion+needs+a+step+with+a+target+element",
+      ),
+    );
+  }
+
+  if (completionType === "route_reached") {
+    if (!completionRoute.startsWith("/") || completionRoute.length > 2048) {
+      redirect(
+        flowPath(
+          projectId,
+          flowId,
+          "error=Route+completion+needs+a+path+starting+with+%2F",
+        ),
+      );
+    }
+
+    if (
+      normalizeRoute(completionRoute) === normalizeRoute(step.routePattern)
+    ) {
+      redirect(
+        flowPath(
+          projectId,
+          flowId,
+          "error=The+completion+route+must+differ+from+this+step%27s+route",
+        ),
+      );
+    }
   }
 
   const existing =
@@ -129,6 +192,11 @@ export async function updateStep(formData: FormData) {
       title: title.length > 0 ? title : null,
       body: body.length > 0 ? body : null,
       placement,
+      completionType,
+      completionEvent:
+        completionType === "event" ? completionEvent : null,
+      completionRoute:
+        completionType === "route_reached" ? completionRoute : null,
       presentation: { ...existing, showProgress },
     },
   });

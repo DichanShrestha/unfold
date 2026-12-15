@@ -26,6 +26,8 @@ import { resolveTarget } from "./selector";
  *   keeps the run active
  * - a completed or dismissed flow never restarts
  * - a missing target is reported on the page instead of throwing
+ * - a step ends on its published rule: Next, a click on the target, a host
+ *   event, or reaching a route; rule-based steps never show a Next button
  */
 
 export type RuntimeOptions = {
@@ -56,6 +58,12 @@ export type RuntimeEvent = {
 export type RuntimeHandle = {
   /** Explicit resume, same as the paused pill's button. */
   resume: () => void;
+  /**
+   * Signals a host-app event. A step whose completion is
+   * `event` with the same name completes. Apps that do not keep the handle
+   * can dispatch `new CustomEvent("onboarding:event", { detail: { name } })`.
+   */
+  track: (name: string) => void;
   destroy: () => void;
 };
 
@@ -86,7 +94,7 @@ type StoredState = FlowRunState;
 
 export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    return { resume() {}, destroy() {} };
+    return { resume() {}, track() {}, destroy() {} };
   }
 
   let destroyed = false;
@@ -312,6 +320,111 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       : false;
   }
 
+  /**
+   * Route completion is a *destination*, so it is evaluated before the
+   * step's own route: arriving there is the goal, not a pause.
+   */
+  function completionRouteMatches(step: FlowStep): boolean {
+    const route = step.completion.route;
+
+    if (step.completion.type !== "route_reached" || !route) {
+      return false;
+    }
+
+    return matchRoute(window.location.pathname, {
+      pattern: route,
+      match: step.target?.route.match ?? "exact",
+    });
+  }
+
+  function completionHint(step: FlowStep): string {
+    switch (step.completion.type) {
+      case "target_click":
+        return "Click the highlighted element to continue.";
+      case "event":
+        return `Waiting for the app event "${step.completion.eventName ?? ""}"…`;
+      case "route_reached":
+        return `Continue to ${step.completion.route ?? ""} to finish this step.`;
+      default:
+        return "";
+    }
+  }
+
+  /**
+   * One place decides what a step offers. A step that completes on a click,
+   * an app event or a route deliberately has no Next button: a control that
+   * bypasses the rule would make the analytics lie.
+   */
+  function appendStepActions(actions: HTMLElement, step: FlowStep) {
+    const index = active ? stepIndex(active.flow, active.state) : 0;
+    const total = active?.flow.steps.length ?? 1;
+
+    if (index > 0) {
+      const back = actionButton(
+        step.presentation.secondaryActionLabel ?? "Back",
+        "ghost",
+      );
+      back.addEventListener("click", goBack);
+      actions.appendChild(back);
+    }
+
+    if (step.completion.type === "button") {
+      const spacer = document.createElement("span");
+      spacer.style.cssText = "flex:1;";
+      actions.appendChild(spacer);
+
+      const label =
+        step.presentation.primaryActionLabel ??
+        (index >= total - 1 ? "Finish" : "Next");
+      const next = actionButton(label, "primary");
+      next.addEventListener("click", () => advance(true));
+      actions.appendChild(next);
+      return;
+    }
+
+    const hint = document.createElement("p");
+    hint.textContent = completionHint(step);
+    hint.dataset.runtimeCompletion = step.completion.type;
+    hint.style.cssText =
+      "margin:0 0 0 auto;font-size:11px;line-height:1.5;color:#52525b;text-align:right;";
+    actions.appendChild(hint);
+  }
+
+  function trackHostEvent(name: string) {
+    if (!active || destroyed) return;
+
+    const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+    if (!step || step.completion.type !== "event") return;
+    if (step.completion.eventName !== name) return;
+
+    advance(true);
+  }
+
+  function onHostEvent(event: Event) {
+    const detail = (event as CustomEvent<{ name?: unknown }>).detail;
+
+    if (detail && typeof detail.name === "string") {
+      trackHostEvent(detail.name);
+    }
+  }
+
+  function onDocumentClick(event: MouseEvent) {
+    if (!active || destroyed || !trackedElement) return;
+
+    const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+    if (!step || step.completion.type !== "target_click") return;
+
+    const node = event.target;
+
+    if (!(node instanceof Node)) return;
+
+    if (trackedElement === node || trackedElement.contains(node)) {
+      advance(true);
+    }
+  }
+
   function candidatesFor(target: StepTarget): SelectorCandidate[] {
     if (target.candidates.length > 0) {
       return [...target.candidates];
@@ -432,6 +545,11 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
       const step = active.flow.steps[stepIndex(active.flow, active.state)];
 
+      if (step && completionRouteMatches(step)) {
+        advance(true);
+        return;
+      }
+
       if (step && stepRouteMatches(step)) {
         renderStep();
       } else {
@@ -532,23 +650,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     const actions = missingCard.querySelector("[data-runtime-actions]");
 
     if (actions) {
-      const index = stepIndex(active.flow, active.state);
-
-      if (index > 0) {
-        const back = actionButton(
-          step.presentation.secondaryActionLabel ?? "Back",
-          "ghost",
-        );
-        back.addEventListener("click", goBack);
-        actions.appendChild(back);
-      }
-
-      const label =
-        step.presentation.primaryActionLabel ??
-        (index >= active.flow.steps.length - 1 ? "Finish" : "Next");
-      const next = actionButton(label, "primary");
-      next.addEventListener("click", () => advance(true));
-      actions.appendChild(next);
+      appendStepActions(actions as HTMLElement, step);
     }
   }
 
@@ -740,28 +842,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       actions.dataset.runtimeActions = "";
       actions.style.cssText =
         "display:flex;align-items:center;gap:8px;margin-top:14px;";
-      const spacer = document.createElement("span");
-      spacer.style.cssText = "flex:1;";
-      actions.appendChild(spacer);
-
-      const index = active ? stepIndex(active.flow, active.state) : 0;
-      const total = active?.flow.steps.length ?? 1;
-
-      if (index > 0) {
-        const back = actionButton(
-          step.presentation.secondaryActionLabel ?? "Back",
-          "ghost",
-        );
-        back.addEventListener("click", goBack);
-        actions.insertBefore(back, spacer);
-      }
-
-      const label =
-        step.presentation.primaryActionLabel ??
-        (index >= total - 1 ? "Finish" : "Next");
-      const next = actionButton(label, "primary");
-      next.addEventListener("click", () => advance(true));
-      actions.appendChild(next);
+      appendStepActions(actions, step);
       card.appendChild(actions);
     }
 
@@ -1026,8 +1107,17 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     watchedPath = current;
 
     if (active && active.state.status === "active") {
-      // A route change the tour did not initiate (Next.js link, client router,
-      // back/forward on an SPA) pauses instead of skipping or replaying.
+      const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+      // Reaching the completion path is the step's goal, even when it is a
+      // client-side navigation the tour did not initiate.
+      if (step && completionRouteMatches(step)) {
+        advance(true);
+        return;
+      }
+
+      // Any other route change (Next.js link, client router, back/forward on
+      // an SPA) pauses instead of skipping or replaying.
       active.state = pauseRun(
         active.state,
         "browser_history",
@@ -1080,7 +1170,9 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   window.addEventListener("resize", onScrollOrResize);
   window.addEventListener("popstate", onPopState);
   window.addEventListener("pagehide", onPageHide);
+  window.addEventListener("onboarding:event", onHostEvent);
   document.addEventListener("visibilitychange", onVisibilityChange);
+  document.addEventListener("click", onDocumentClick, true);
   interval = window.setInterval(watchPath, 400);
 
   void load().then(() => {
@@ -1098,6 +1190,9 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
       resumeActive();
     },
+    track(name) {
+      trackHostEvent(name);
+    },
     destroy() {
       destroyed = true;
       active = null;
@@ -1105,7 +1200,9 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("popstate", onPopState);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("onboarding:event", onHostEvent);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener("click", onDocumentClick, true);
       window.clearInterval(interval);
 
       if (flushTimer) {

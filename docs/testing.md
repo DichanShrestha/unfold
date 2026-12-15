@@ -200,6 +200,56 @@ project" plus body, v3 was published and the runtime rendered both, the second
 step was moved up and back, and a temporary step was deleted with positions
 left at 0, 1, 2, 3.
 
+## Completion rules (Milestone 6)
+
+### Automated
+
+```bash
+npm run verify:builder
+npm run verify:delivery
+```
+
+`verify:builder` publishes in-memory drafts through `buildPublishedDefinition`
+and asserts that a `target_click` step round-trips, an event step keeps its
+name, a route step keeps its path, and that an event without a name, a route
+without a path, a route equal to the step's own route, and a click step without
+a target are all rejected with a readable error.
+
+`verify:delivery` seeds a flow whose first step is `target_click` and second is
+`event: project_created`, then asserts the published snapshot and the snapshot
+served by `GET /api/sdk/flows` still carry those rules. Delivery authorization
+and the rest of the Milestone 3/4 checks run unchanged.
+
+### In a real browser
+
+The demo workspace has an `Activation demo` flow with three steps:
+
+1. `/` → highlight `[data-tour="create-project"]`, completes on `target_click`.
+2. `/projects/new` → highlight the form, completes on `project_created`.
+3. `/` → highlight the Integrations link, completes on
+   `/settings/integrations`.
+
+Clear `onboarding:*` keys in the demo, reload, then:
+
+- Step 1 shows the hint "Click the highlighted element to continue." and no Next
+  button. Clicking the highlighted "New project" button completes step 1 and
+  the tour continues on `/projects/new`.
+- Step 2 shows "Waiting for the app event \"project_created\"…". Filling the
+  form and submitting dispatches the event from `ProjectProvider`; the runtime
+  completes the step and sends the visitor back to `/`.
+- Step 3 shows "Continue to /settings/integrations to finish this step."
+  Clicking the highlighted Integrations link navigates; the run is marked
+  `completed` instead of pausing on the route change.
+- The project page's live funnel for the published version shows
+  `1 started · 1 completed · 100%` and viewed/completed `1` on all three steps.
+
+Observed end-to-end on v2 of the activation flow: localStorage held the same
+run id with `status: "completed"` and three completed step ids, the tooltip was
+gone on `/settings/integrations`, and no flow restarted after completion.
+
+`First tour` was archived while proving this so only one flow is eligible on
+`/`; archived flows keep their versions and funnel.
+
 ## Later
 
 Replace the dev seam with a proper Playwright login (service-role-created

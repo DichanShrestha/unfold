@@ -23,6 +23,17 @@ export type Placement = z.infer<typeof placementSchema>;
 export const navigationModeSchema = z.enum(["none", "user", "cta"]);
 export type NavigationMode = z.infer<typeof navigationModeSchema>;
 
+/** Compares two same-origin path patterns without trailing-slash noise. */
+export function normalizeRoute(path: string): string {
+  const withLeadingSlash = path.startsWith("/") ? path : `/${path}`;
+
+  if (withLeadingSlash.length > 1 && withLeadingSlash.endsWith("/")) {
+    return withLeadingSlash.slice(0, -1);
+  }
+
+  return withLeadingSlash;
+}
+
 export const completionTypeSchema = z.enum([
   "button",
   "target_click",
@@ -113,8 +124,10 @@ export type StepNavigation = z.infer<typeof stepNavigationSchema>;
 
 export const stepCompletionSchema = z.object({
   type: completionTypeSchema.default("button"),
-  /** Required when `type` is `event`. */
+  /** Required when `type` is `event`; the host app emits this name. */
   eventName: z.string().max(120).optional(),
+  /** Required when `type` is `route_reached`; same-origin path to reach. */
+  route: z.string().max(2048).optional(),
 });
 export type StepCompletion = z.infer<typeof stepCompletionSchema>;
 
@@ -153,6 +166,34 @@ export const flowStepSchema = z
         path: ["completion", "eventName"],
         message: "Event-based completion needs an event name.",
       });
+    }
+    if (step.completion.type === "target_click" && !step.target) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["completion", "type"],
+        message: "Click-to-complete needs the step's target element.",
+      });
+    }
+    if (step.completion.type === "route_reached") {
+      const route = step.completion.route?.trim();
+
+      if (!route || !route.startsWith("/")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["completion", "route"],
+          message: "Route-based completion needs a path starting with /.",
+        });
+      } else if (
+        step.target &&
+        normalizeRoute(route) === normalizeRoute(step.target.route.pattern)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["completion", "route"],
+          message:
+            "A route-based step cannot complete on the route that shows it.",
+        });
+      }
     }
     if (step.navigation.mode === "cta" && !step.navigation.url) {
       ctx.addIssue({
