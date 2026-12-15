@@ -1,27 +1,30 @@
 {
-  "name": "demo",
+  "name": "onboarding-builder",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
   },
-  "dependencies": {
-    "next": "16.5.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+  "scripts": {
+    "dev": "npm run dev --workspace @onboarding/web",
+    "dev:demo": "npm run dev --workspace @onboarding/demo",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint packages && npm run lint --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspace @onboarding/web",
+    "db:migrate": "npm run db:migrate --workspace @onboarding/web",
+    "db:deploy": "npm run db:deploy --workspace @onboarding/web",
+    "db:studio": "npm run db:studio --workspace @onboarding/web",
+    "verify:isolation": "npm run verify:isolation --workspace @onboarding/web",
+    "verify:picker": "npm run verify:picker --workspace @onboarding/web"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
-    "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
 }

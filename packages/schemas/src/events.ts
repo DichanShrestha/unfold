@@ -1,0 +1,90 @@
+import { z } from "zod";
+import { publishedFlowDefinitionSchema } from "./flow";
+
+export const runtimeEventNameSchema = z.enum([
+  "flow_eligible",
+  "flow_started",
+  "step_viewed",
+  "step_completed",
+  "step_skipped",
+  "step_dismissed",
+  "flow_completed",
+  "flow_dismissed",
+  "target_found",
+  "target_missing",
+  "route_transition_started",
+  "route_transition_completed",
+  "route_transition_failed",
+  "flow_paused",
+  "flow_resumed",
+  "identity_created",
+  "identity_identified",
+  "identity_reset",
+  "activation",
+]);
+export type RuntimeEventName = z.infer<typeof runtimeEventNameSchema>;
+
+/**
+ * Event payloads are intentionally narrow. The runtime must never send DOM
+ * snapshots, form values, or arbitrary page content.
+ */
+export const runtimeEventSchema = z.object({
+  name: runtimeEventNameSchema,
+  projectKey: z.string().min(1),
+  environment: z.string().min(1),
+  flowId: z.string().optional(),
+  flowVersion: z.number().int().positive().optional(),
+  stepId: z.string().optional(),
+  userId: z.string().optional(),
+  route: z.string().max(2048).optional(),
+  occurredAt: z.iso.datetime(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+export type RuntimeEvent = z.infer<typeof runtimeEventSchema>;
+
+/**
+ * Persisted between route changes and full page loads. `expiresAt` prevents a
+ * stale walkthrough from resuming days later; `lastRoute` lets the runtime
+ * distinguish a forward journey from an accidental browser-back replay.
+ *
+ * Browser history navigation PAUSES a run. It never replays completed steps:
+ * `stepId` and `completedStepIds` are preserved, `status` becomes `paused`,
+ * and only an explicit resume (or a tour-initiated navigation) continues.
+ */
+export const flowRunStateSchema = z.object({
+  runId: z.string().min(1),
+  flowId: z.string().min(1),
+  flowVersion: z.number().int().positive(),
+  userId: z.string().min(1),
+  origin: z.url(),
+  stepId: z.string().min(1),
+  completedStepIds: z.array(z.string().min(1)).default([]),
+  status: z.enum(["active", "paused"]).default("active"),
+  pausedReason: z.enum(["browser_history", "user", "target_missing"]).optional(),
+  pausedAt: z.iso.datetime().optional(),
+  startedAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  lastRoute: z.string().min(1).max(2048),
+});
+export type FlowRunState = z.infer<typeof flowRunStateSchema>;
+
+/**
+ * What the runtime asks the delivery API for. Project keys are public and
+ * scoped to one environment; they are not secrets.
+ */
+export const runtimeBootstrapSchema = z.object({
+  projectKey: z.string().min(1),
+  environment: z.string().min(1).default("production"),
+});
+export type RuntimeBootstrap = z.infer<typeof runtimeBootstrapSchema>;
+
+export const publishedFlowsResponseSchema = z.object({
+  projectKey: z.string().min(1),
+  environment: z.string().min(1),
+  fetchedAt: z.iso.datetime(),
+  flows: z.array(publishedFlowDefinitionSchema),
+});
+export type PublishedFlowsResponse = z.infer<
+  typeof publishedFlowsResponseSchema
+>;

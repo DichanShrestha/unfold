@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-demo-sans);
+  --font-mono: var(--font-demo-mono);
+  --color-page: var(--demo-page);
+  --color-surface: var(--demo-surface);
+  --color-ink: var(--demo-ink);
+  --color-soft: var(--demo-soft);
+  --color-line: var(--demo-line);
+  --color-accent: var(--demo-accent);
+  --color-accent-strong: var(--demo-accent-strong);
+  --color-accent-soft: var(--demo-accent-soft);
+  --color-warm: var(--demo-warm);
+}
+
+:root {
+  --demo-page: #f6f5f1;
+  --demo-surface: #ffffff;
+  --demo-ink: #1d2420;
+  --demo-soft: #6b746e;
+  --demo-line: #e4e2da;
+  --demo-accent: #1f6f5c;
+  --demo-accent-strong: #185a4a;
+  --demo-accent-soft: #e7f1ed;
+  --demo-warm: #d97a45;
+}
+
+body {
+  background: var(--demo-page);
+  color: var(--demo-ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--demo-accent) 20%, transparent);
+}
+
+.grid-paper {
+  background-image:
+    linear-gradient(to right, color-mix(in oklch, var(--demo-line) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--demo-line) 55%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}

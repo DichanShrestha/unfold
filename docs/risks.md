@@ -1,0 +1,168 @@
+# Technical risks and unresolved decisions
+
+## Risks
+
+### 1. SDK-only picker (highest risk)
+
+**Risk.** Without a browser extension, the picker can only inspect the DOM of
+pages that actually load the SDK. A customer who wants to target a page that
+does not load the SDK cannot be served, and the handshake between the dashboard
+and the customer's window has to be built and secured by us.
+
+**Mitigation.** The picker runs from the same published runtime bundle that
+customers already add to their app, launched by a 30-minute single-use session
+id with an allow-listed demo origin; selections are validated and persisted by
+the dashboard API, never by the customer page (ADR 0008). The transport was
+proven on the demo app in the Milestone 2 slice: hover, click, persistence,
+origin refusal, expiry and single use all behave as designed.
+
+**Unresolved.** Whether customers will accept adding the SDK before they can
+author their first flow. If that turns out to be a blocker, a bookmarklet is a
+smaller fallback than a full extension — decide after the runtime MVP.
+
+### 2. Selector reliability across deploys
+
+**Risk.** Every selector is a promise about markup we do not control. Class
+names change, IDs get generated, and copy changes.
+
+**Mitigation.** Candidates are captured in priority order with uniqueness
+recorded at capture time; `resolveTarget` walks them in ranked order and skips
+selectors the browser rejects. Health labels (`stable`, `needs_review`,
+`fragile`) are stored per step and shown in the draft tour. In the demo, an
+element without a `data-tour` attribute captured as a class selector and was
+correctly labelled `fragile` — the label is honest, not decorative. Customers
+are encouraged to add `data-onboard`.
+
+**Unresolved.** We do not yet have a way to detect that a live flow broke in
+production. A scheduled selector check is the obvious follow-up; it is not in
+scope for the runtime MVP.
+
+### 3. Route continuity is genuinely hard
+
+**Risk.** A same-origin navigation can be a soft route change, a full reload, a
+redirect, or a client-side transition that fails. The runtime must survive all
+four without showing a step on the wrong page or resuming twice.
+
+**Mitigation.** Persist `{ stepId, lastRoute, expiresAt }` in `sessionStorage`,
+mirror to the server, and only resume when the current route matches the step's
+route rule and the run has not expired. The demo app deliberately includes a
+full-page reload link and a delayed-rendering target so this is tested against
+real behaviour rather than a mock.
+
+**Unresolved.** Browser-back during a run. The current plan pauses instead of
+replaying; this needs a product decision in Milestone 3.
+
+### 4. Cross-origin journeys
+
+**Risk.** Real onboarding often crosses subdomains (`app.` → `docs.`) or
+origins. Same-origin is simpler and safer but will not cover every customer.
+
+**Mitigation.** Same-origin only in v1, with `allowedOrigins` already modelled
+per environment so the data model does not need to change later.
+
+**Unresolved.** Session continuity across origins (cookie scope, storage
+partitioning, Safari ITP). Requires a separate design; not scheduled.
+
+### 5. Runtime weight and CSS isolation
+
+**Risk.** The runtime is injected into someone else's product. Any global CSS,
+font, or React dependency becomes their bug.
+
+**Mitigation.** Runtime and picker stay framework-independent, styles are
+scoped, and `apps/demo` never imports `@onboarding/ui` — so leakage fails
+visibly during development.
+
+**Unresolved.** The actual KB budget has not been set. Agree on a number before
+the runtime MVP ships.
+
+### 6. Toolchain churn
+
+**Risk.** This stack is young: Next.js 16 Cache Components and partial
+prefetching, Prisma 7 (with Prisma CLI 8 already in release candidate), Tailwind
+4, React 19, Base UI behind shadcn/ui.
+
+**Mitigation.** Versions are pinned. Prisma stays on `7.10.1` until 8 is stable.
+`cacheComponents: true` is kept because retrofitting it later is more expensive
+than learning it now, and the docs in `node_modules/next/dist/docs` are treated
+as the source of truth.
+
+**Unresolved.** Node 20 is still supported but `@prisma/streams-local` (a
+transitive install) already warns it wants Node 22. Plan a Node 22 upgrade
+before it becomes blocking.
+
+### 7. Connection pooling and migrations on Supabase
+
+**Risk.** The linked project currently exposes both migrations and runtime
+traffic through the same session pooler URL on port 5432. That is fine locally
+and for a single Node server, but serverless deployments exhaust connections
+unless app traffic uses the transaction pooler (port 6543 with `pgbouncer=true`).
+
+**Mitigation.** `/api/health` reports live connectivity and the expected table
+count; `DIRECT_URL` is supported and preferred for CLI migrations.
+
+**Unresolved.** Split the URLs before deploying to a serverless host, and add
+`prisma migrate deploy` to CI with a credentials secret. Neither is done yet.
+
+### 8. Google is the only sign-in method
+
+**Risk.** Anyone without a Google account cannot use the product at all. Google
+also refuses OAuth inside embedded or automation browsers ("This browser or app
+may not be secure"), which affects agent-driven testing rather than end users.
+
+**Mitigation.** The provider is configured and a real sign-in has been observed
+end to end. The Server Action still queries `/auth/v1/settings` first, so a
+future provider misconfiguration produces a readable message instead of
+Supabase's JSON error. For automation, `POST /api/dev/session` signs in one
+pre-created fixture account (404 in production and unless `ALLOW_DEV_AUTH=true`);
+see `docs/testing.md`.
+
+**Open.** Re-evaluate if a customer's team is not on Google Workspace. Adding a
+provider is a login-panel change, not a tenancy change.
+
+**Known constraint.** Google rejects OAuth inside embedded or automation
+browsers ("This browser or app may not be secure"). Finish sign-in in a regular
+Chrome/Safari window; the in-app preview browser cannot complete it. If a Google
+Workspace admin restricts third-party apps, the OAuth client must be allowed by
+that admin too.
+
+### 9. Authorization relies on every query being scoped
+
+**Risk.** Supabase RLS is not used; Prisma queries run as the database owner.
+One query written without a `memberships` filter would leak another tenant's
+data.
+
+**Mitigation.** All tenant queries live in `src/lib/tenancy.ts` and take a
+`userId`; access is filtered in the same query that loads the row. Pages and
+Server Actions re-check the session instead of trusting the proxy.
+`npm run verify:isolation` asserts cross-tenant reads return `null`.
+
+**Unresolved.** There is no lint rule yet that forbids importing `getDb()`
+outside `lib/`. Adding one is cheap and worth doing in Milestone 2.
+
+## Decisions already made (see `docs/decisions/`)
+
+- npm workspaces, Prisma inside `apps/web` (ADR 0001)
+- SDK-only picker, no extension (ADR 0002)
+- Drafts relational, published versions immutable snapshots (ADR 0003)
+- Prisma 7 with pooled/direct connection split (ADR 0004)
+- Anonymous-first identity with optional identification (ADR 0005)
+- Browser navigation pauses a run; it never replays (ADR 0006)
+- Google OAuth is the only sign-in method (ADR 0007)
+- Picker sessions are fragment capabilities, not postMessage (ADR 0008)
+
+### 10. Picker capabilities are bearer tokens
+
+**Risk.** The picker session id grants one write to one draft flow. If it leaks
+it can be replayed (once) from a page on the recorded demo origin, or used to
+read the project name and flow name.
+
+**Mitigation.** The id is random (uuid v4), deleted from the URL's query string
+and carried in the fragment so third-party assets and access logs never see it,
+expires after 30 minutes, and is consumed inside the same transaction that
+writes the step. CORS is limited to the recorded origin with no credentials, so
+a leaked id is useless from any other site. The dashboard requires a real
+session and membership before minting one.
+
+**Unresolved.** If the demo origin is compromised, the token is replayable
+within its lifetime. Shortening the TTL or binding the session to a nonce
+returned by the overlay would narrow that window; neither is needed yet.
