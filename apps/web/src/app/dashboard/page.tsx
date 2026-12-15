@@ -6,7 +6,7 @@ import { listProjectsForUser, requireWorkspace } from "@/lib/workspace";
 import { CreateProjectForm } from "./create-project-form";
 
 export const metadata = {
-  title: "Projects — Onboarding Builder",
+  title: "Projects — Unfold",
 };
 
 export default function DashboardPage() {

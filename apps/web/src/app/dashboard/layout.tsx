@@ -32,7 +32,7 @@ export default function DashboardLayout({
                 </svg>
               </span>
               <span className="text-[14px] font-semibold tracking-tight">
-                Onboarding Builder
+                Unfold
               </span>
             </Link>
             <nav aria-label="Dashboard" className="hidden sm:block">

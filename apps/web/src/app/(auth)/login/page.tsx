@@ -5,7 +5,7 @@ import { isAuthConfigured } from "@/lib/env";
 import { GoogleSignIn } from "./google-sign-in";
 
 export const metadata = {
-  title: "Sign in — Onboarding Builder",
+  title: "Sign in — Unfold",
 };
 
 const signInErrors: Record<string, string> = {
@@ -34,9 +34,9 @@ export default function LoginPage({
             </svg>
           </span>
           <span className="text-[15px] font-semibold tracking-tight">
-            Onboarding Builder
+            Unfold
           </span>
-          <Badge variant="outline">M1</Badge>
+          <Badge variant="outline">Beta</Badge>
         </Link>
 
         <h1 className="mt-8 text-2xl font-semibold tracking-tight">

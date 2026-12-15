@@ -30,7 +30,7 @@ import {
 } from "./actions";
 
 export const metadata = {
-  title: "Project — Onboarding Builder",
+  title: "Project — Unfold",
 };
 
 const environmentLabels = {

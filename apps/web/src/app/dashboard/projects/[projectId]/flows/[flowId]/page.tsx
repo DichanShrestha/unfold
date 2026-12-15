@@ -27,7 +27,7 @@ import {
 import { PreviewButton } from "./preview-button";
 
 export const metadata = {
-  title: "Flow — Onboarding Builder",
+  title: "Flow — Unfold",
 };
 
 type SearchParams = {

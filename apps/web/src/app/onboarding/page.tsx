@@ -6,7 +6,7 @@ import { getWorkspaceForUser } from "@/lib/workspace";
 import { OrganizationForm } from "./organization-form";
 
 export const metadata = {
-  title: "Create a workspace — Onboarding Builder",
+  title: "Create a workspace — Unfold",
 };
 
 export default function OnboardingPage() {
