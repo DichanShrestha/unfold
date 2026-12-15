@@ -1,9 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button } from "@onboarding/ui/components/button";
-import { Input } from "@onboarding/ui/components/input";
-import { Label } from "@onboarding/ui/components/label";
+import { ArrowRight } from "lucide-react";
 import { slugify } from "@/lib/slug";
 import { createOrganization } from "./actions";
 
@@ -12,10 +10,10 @@ export function OrganizationForm() {
   const [name, setName] = useState("");
 
   return (
-    <form action={formAction} className="mt-6 space-y-4">
-      <div>
-        <Label htmlFor="name">Workspace name</Label>
-        <Input
+    <form action={formAction} className="dsh-form" style={{ marginTop: 14 }}>
+      <label className="dsh-field">
+        <span className="dsh-label">Workspace name</span>
+        <input
           id="name"
           name="name"
           autoComplete="organization"
@@ -25,36 +23,37 @@ export function OrganizationForm() {
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Acme"
-          className="mt-1.5 h-9"
+          className="dsh-input"
         />
-        <p className="mt-1.5 text-[11px] text-muted-foreground">
+        <span className="dsh-hint">
           {name.trim().length > 0 ? (
             <>
-              Project URLs will be grouped under{" "}
-              <code className="font-mono text-[11px] text-foreground">
-                {slugify(name)}
-              </code>
+              Your project URLs and keys are grouped under{" "}
+              <code>{slugify(name)}</code>.
             </>
           ) : (
-            "Usually your company name."
+            "Usually your company name. You can keep it short."
           )}
-        </p>
-      </div>
+        </span>
+      </label>
 
       {state.error ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] text-destructive"
-        >
+        <p role="alert" className="dsh-notice is-danger">
           {state.error}
         </p>
       ) : null}
 
-      <Button type="submit" size="lg" className="h-9 w-full" disabled={pending}>
+      <button
+        type="submit"
+        className="dsh-btn dsh-btn-dark"
+        style={{ width: "100%" }}
+        disabled={pending}
+      >
         {pending ? "Creating workspace…" : "Create workspace"}
-      </Button>
+        <ArrowRight aria-hidden />
+      </button>
 
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="dsh-auth-foot" style={{ marginTop: 2 }}>
         You become the owner. Members and roles exist in the data model, but
         invitations are not part of this milestone.
       </p>

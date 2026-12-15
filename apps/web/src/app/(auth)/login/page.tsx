@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Badge } from "@onboarding/ui/components/badge";
+import { Check, History, ShieldCheck } from "lucide-react";
+import { Eyebrow } from "@/components/app/ui";
+import { UnfoldMark } from "@/components/marketing/brand";
+import { marketingFontClass } from "@/components/marketing/fonts";
 import { isAuthConfigured } from "@/lib/env";
 import { GoogleSignIn } from "./google-sign-in";
+import "@/components/app/app.css";
 
 export const metadata = {
   title: "Sign in — Unfold",
@@ -19,42 +23,53 @@ export default function LoginPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <div className="flex min-h-svh flex-1 items-center justify-center px-5 py-16">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-[10px] bg-primary text-primary-foreground">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
-              <circle cx="12" cy="12" r="3.25" fill="currentColor" />
-              <path
-                d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-          </span>
-          <span className="text-[15px] font-semibold tracking-tight">
-            Unfold
-          </span>
-          <Badge variant="outline">Beta</Badge>
-        </Link>
+    <div className={`dsh ${marketingFontClass}`}>
+      <div className="dsh-auth">
+        <div className="dsh-auth-top">
+          <Link href="/" className="dsh-brand" aria-label="Unfold home">
+            <UnfoldMark className="dsh-brand-mark" />
+            <span>Unfold</span>
+          </Link>
+          <div className="dsh-auth-top-links">
+            <Link href="/">Back to site</Link>
+          </div>
+        </div>
 
-        <h1 className="mt-8 text-2xl font-semibold tracking-tight">
-          Sign in to continue
-        </h1>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-          Use your Google account. There is no password to remember or reset.
-        </p>
+        <main className="dsh-auth-solo">
+          <div className="dsh-auth-card dsh-auth-solo-card">
+            <Eyebrow>Welcome back</Eyebrow>
+            <h1 className="dsh-auth-title">Sign in to Unfold</h1>
+            <p className="dsh-auth-lede">
+              Continue with your Google account. No password to remember or
+              reset.
+            </p>
 
-        <Suspense fallback={<SignInSkeleton />}>
-          <SignInPanel searchParams={searchParams} />
-        </Suspense>
+            <div className="dsh-auth-form">
+              <Suspense fallback={<SignInSkeleton />}>
+                <SignInPanel searchParams={searchParams} />
+              </Suspense>
+            </div>
 
-        <p className="mt-8 border-t border-border/70 pt-4 text-[11px] leading-relaxed text-muted-foreground">
-          Sessions are cookie-based and verified on the server. We store your
-          email and display name; no password and no Google access token ever
-          reaches our database.
-        </p>
+            <p className="dsh-auth-foot">
+              New here? Signing in creates a workspace on the next screen.
+            </p>
+          </div>
+
+          <div className="dsh-auth-points-inline">
+            <span>
+              <Check aria-hidden />
+              Session is a verified cookie
+            </span>
+            <span>
+              <History aria-hidden />
+              Projects stay exactly as you left them
+            </span>
+            <span>
+              <ShieldCheck aria-hidden />
+              No password or access token stored
+            </span>
+          </div>
+        </main>
       </div>
     </div>
   );
@@ -77,36 +92,28 @@ async function SignInPanel({
 
 function SignInSkeleton() {
   return (
-    <div className="mt-6" aria-hidden>
-      <div className="h-11 animate-pulse rounded-lg bg-muted" />
-      <div className="mt-8 h-16 animate-pulse rounded-lg bg-muted" />
+    <div aria-hidden>
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: "100%", height: 42 }}
+      />
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 210, height: 10, marginTop: 12 }}
+      />
     </div>
   );
 }
 
 function SetupNotice() {
   return (
-    <div className="mt-6 rounded-xl border border-border/80 bg-card p-4">
-      <Badge variant="outline">Setup required</Badge>
-      <p className="mt-3 text-[13px] leading-relaxed">
-        Supabase Auth is not configured. Add the project URL and publishable key
-        to
-        <code className="mx-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-          apps/web/.env
-        </code>
-        and restart the dev server.
-      </p>
-      <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/50 p-3 font-mono text-[11px] leading-relaxed">
-        {`NEXT_PUBLIC_SUPABASE_URL="https://<ref>.supabase.co"
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_…"`}
-      </pre>
-      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-        Never put a service-role or secret key here. Then enable the Google
-        provider in Supabase → Authentication → Providers, with
-        <code className="mx-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-          /auth/callback
-        </code>
-        as an allowed redirect URL.
+    <div>
+      <p className="dsh-notice is-amber">
+        <ShieldCheck aria-hidden />
+        <span>
+          Sign-in is not configured for this deployment. Contact your workspace
+          administrator.
+        </span>
       </p>
     </div>
   );

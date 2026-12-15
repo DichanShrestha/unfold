@@ -4,23 +4,28 @@ import { notFound } from "next/navigation";
 import {
   Activity,
   ArrowLeft,
+  ArrowRight,
+  Check,
   Crosshair,
+  ExternalLink,
   History,
   KeyRound,
   Pencil,
   Rocket,
   ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
-import { Badge } from "@onboarding/ui/components/badge";
-import { Button } from "@onboarding/ui/components/button";
-import { CopyButton } from "@/components/copy-button";
+import { CodePanel } from "@/components/app/copy";
+import { CopyButton } from "@/components/app/copy";
+import { PageHead, ProgressBar, SectionHead } from "@/components/app/ui";
 import {
-  requireWorkspace,
   getProjectForUser,
   listDraftFlowsForProject,
+  requireWorkspace,
 } from "@/lib/workspace";
 import { getFlowAnalyticsForProject } from "@/lib/analytics";
+import { getRequestOrigin } from "@/lib/request-origin";
 import {
   activateFlowVersion,
   addAllowedOrigin,
@@ -30,21 +35,21 @@ import {
 } from "./actions";
 
 export const metadata = {
-  title: "Project — Unfold",
+  title: "Project setup — Unfold",
 };
 
 const environmentLabels = {
   DEVELOPMENT: {
     label: "Development",
-    description: "Local builds and preview URLs.",
+    description: "Local builds, preview URLs and the picker.",
   },
   STAGING: {
     label: "Staging",
-    description: "Pre-release checks against production-like data.",
+    description: "A shared rehearsal against production-like data.",
   },
   PRODUCTION: {
     label: "Production",
-    description: "Live traffic from your customers.",
+    description: "Live traffic from your real visitors.",
   },
 } as const;
 
@@ -116,269 +121,526 @@ async function ProjectContent({
   );
   const statsByFlow = new Map(analytics.map((item) => [item.flowId, item]));
   const stepCount = flows.reduce((total, flow) => total + flow.steps.length, 0);
+  const apiOrigin = await getRequestOrigin();
+  const demoUrl = process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001";
+
+  const originConfigured = project.environments.some(
+    (item) => item.allowedOrigins.length > 0,
+  );
+  const hasSteps = stepCount > 0;
+  const publishedVersions = flows.reduce(
+    (total, flow) => total + flow.versions.length,
+    0,
+  );
+  const hasPublished = publishedVersions > 0;
+  const liveFlows = flows.filter((flow) => flow.activeVersion).length;
+  const hasLive = liveFlows > 0;
+
+  const checks = [
+    { key: "origin", label: "Origin allowed", done: originConfigured },
+    { key: "steps", label: "First step picked", done: hasSteps },
+    { key: "published", label: "Published", done: hasPublished },
+    { key: "live", label: "Tour is live", done: hasLive },
+  ] as const;
+  const doneCount = checks.filter((item) => item.done).length;
+  const nextCheck = checks.find((item) => !item.done)?.key ?? null;
+
+  const environmentMeta = environmentLabels[environment.kind];
+
+  const reactSnippet = `"use client";
+
+import { useEffect } from "react";
+import { startRuntime } from "@onboarding/runtime";
+
+export function UnfoldTour() {
+  useEffect(() => {
+    const tour = startRuntime({
+      apiOrigin: "${apiOrigin}",
+      projectKey: "${environment.publicKey}",
+    });
+
+    return () => tour.destroy();
+  }, []);
+
+  return null;
+}`;
+
+  const vanillaSnippet = `import { startRuntime } from "@onboarding/runtime";
+
+const tour = startRuntime({
+  apiOrigin: "${apiOrigin}",
+  projectKey: "${environment.publicKey}",
+});
+
+// When the app finishes a real action:
+tour.track("project_created");`;
+
+  const eventSnippet = `// No handle needed — any part of your app can signal Unfold.
+window.dispatchEvent(
+  new CustomEvent("onboarding:event", {
+    detail: { name: "project_created" },
+  }),
+);`;
 
   return (
-    <div className="space-y-8">
-      <div>
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          All projects
+    <>
+      <div className="dsh-crumbs">
+        <Link href="/dashboard">
+          <ArrowLeft aria-hidden style={{ width: 12, height: 12 }} /> Projects
         </Link>
-
-        <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
-              {project.name}
-            </h1>
-            <p className="mt-1 font-mono text-[12px] text-muted-foreground">
-              {project.organization.slug}/{project.slug}
-            </p>
-          </div>
-          <Badge variant="secondary">{project.environments.length} environments</Badge>
-        </div>
+        <span className="dsh-crumb-sep">/</span>
+        <span>{project.name}</span>
       </div>
 
-      {published ? (
-        <p
-          role="status"
-          className="rounded-lg border border-emerald-600/20 bg-emerald-50 px-3 py-2 text-[12px] leading-relaxed text-emerald-800"
-        >
-          Published version {published}. The delivery API now serves this
-          immutable snapshot; later draft edits do not change it until you
-          publish again.
-        </p>
-      ) : null}
+      <PageHead
+        kicker={`Project · ${project.organization.name}`}
+        title={project.name}
+        meta={
+          <>
+            <span className="dsh-chip is-quiet">/{project.slug}</span>
+            <span className="dsh-chip is-quiet">
+              {project.environments.length} environments
+            </span>
+            <span className="dsh-chip is-quiet">
+              {stepCount} step{stepCount === 1 ? "" : "s"}
+            </span>
+            <span className={`dsh-chip${hasLive ? " is-green" : ""}`}>
+              {hasLive ? (
+                <>
+                  <span className="dsh-live-dot" aria-hidden />
+                  {liveFlows} live
+                </>
+              ) : (
+                "Not live"
+              )}
+            </span>
+          </>
+        }
+        actions={
+          <>
+            <Link href="/dashboard/guide" className="dsh-btn dsh-btn-light">
+              Setup guide
+              <ArrowRight aria-hidden />
+            </Link>
+            <form action={startPickerSession}>
+              <input type="hidden" name="projectId" value={project.id} />
+              <button type="submit" className="dsh-btn dsh-btn-dark">
+                <Crosshair aria-hidden />
+                Open picker
+              </button>
+            </form>
+          </>
+        }
+      />
 
-      {publish ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] leading-relaxed text-destructive"
-        >
-          {publish === "missing"
-            ? "That flow no longer exists."
-            : `Could not publish: ${publish}`}
-        </p>
-      ) : null}
-
-      {activated ? (
-        <p
-          role="status"
-          className="rounded-lg border border-emerald-600/20 bg-emerald-50 px-3 py-2 text-[12px] leading-relaxed text-emerald-800"
-        >
-          Version {activated} is live. Delivery switched to that snapshot on
-          the next request; newer versions stay available to roll forward.
-        </p>
-      ) : null}
-
-      {activate === "missing" ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] leading-relaxed text-destructive"
-        >
-          That version no longer exists.
-        </p>
-      ) : null}
-
-      {origin ? (
-        <p
-          role="status"
-          className={
-            origin === "added" || origin === "removed"
-              ? "rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12px] leading-relaxed text-muted-foreground"
-              : "rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] leading-relaxed text-destructive"
-          }
-        >
-          {origin === "added"
-            ? "Origin allowed. The delivery API will serve flows to it."
-            : origin === "removed"
-              ? "Origin removed. Delivery from it is rejected immediately."
-              : origin}
-        </p>
-      ) : null}
-
-      <section
-        aria-labelledby="picker-heading"
-        className="rounded-xl border border-border/80 bg-card p-5"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-lg">
-            <h2
-              id="picker-heading"
-              className="flex items-center gap-2 text-sm font-semibold tracking-tight"
-            >
-              <Crosshair className="size-4 text-muted-foreground" />
-              Pick an element
-            </h2>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
-              Opens the demo app with a single-use picker session. Hover to
-              highlight, click an element, and its ranked selector is saved to
-              the draft tour. No browser extension is involved.
-            </p>
-          </div>
-
-          <form action={startPickerSession}>
-            <input type="hidden" name="projectId" value={project.id} />
-            <Button type="submit" size="lg" className="h-9">
-              Open picker in demo
-            </Button>
-          </form>
+      <div className="dsh-setupbar">
+        <div className="dsh-setupbar-copy">
+          <span className="dsh-setupbar-title">
+            Setup {doneCount}/{checks.length}
+          </span>
+          <span className="dsh-setupbar-note">
+            {doneCount === checks.length
+              ? "Everything is in place. Publish a new version or check the funnel."
+              : "The highlighted step is next."}
+          </span>
         </div>
+        <div className="dsh-setupbar-checks" aria-label="Project setup progress">
+          {checks.map((check) => (
+            <span
+              key={check.key}
+              className={[
+                "dsh-progress-item",
+                check.done
+                  ? "is-done"
+                  : check.key === nextCheck
+                    ? "is-next"
+                    : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              {check.done ? (
+                <Check aria-hidden />
+              ) : (
+                <span
+                  style={{
+                    width: 5,
+                    height: 5,
+                    borderRadius: 999,
+                    background: "currentColor",
+                    opacity: 0.6,
+                  }}
+                  aria-hidden
+                />
+              )}
+              {check.label}
+            </span>
+          ))}
+        </div>
+        <ProgressBar value={(doneCount / checks.length) * 100} />
+      </div>
 
-        {picker === "demo_unreachable" ? (
-          <p
-            role="alert"
-            className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] leading-relaxed text-destructive"
-          >
-            The demo app is not responding. Start it with{" "}
-            <code className="rounded bg-destructive/10 px-1 py-0.5 font-mono text-[11px]">
-              npm run dev:demo
-            </code>{" "}
-            (port 3001), then try again.
+      <nav className="dsh-tabs" aria-label="Project sections">
+        <a href="#connect">Setup</a>
+        <a href="#tours">Tours</a>
+        <a href="#delivery">Delivery</a>
+      </nav>
+
+      <div className="dsh-notices">
+        {published ? (
+          <p role="status" className="dsh-notice is-green">
+            <Check aria-hidden />
+            <span>
+              Published version {published}. Delivery now serves that immutable
+              snapshot; later draft edits do not change it until the next
+              publish.
+            </span>
           </p>
         ) : null}
 
-        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-          The session expires after 30 minutes and accepts one selection.
-        </p>
-      </section>
+        {publish ? (
+          <p role="alert" className="dsh-notice is-danger">
+            <X aria-hidden />
+            <span>
+              {publish === "missing"
+                ? "That flow no longer exists."
+                : `Could not publish: ${publish}`}
+            </span>
+          </p>
+        ) : null}
 
-      <section aria-labelledby="environments-heading">
-        <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3">
-          <h2
-            id="environments-heading"
-            className="text-sm font-semibold tracking-tight"
+        {activated ? (
+          <p role="status" className="dsh-notice is-green">
+            <Check aria-hidden />
+            <span>
+              Version {activated} is live. Delivery switched on the next request;
+              newer versions stay available to roll forward.
+            </span>
+          </p>
+        ) : null}
+
+        {activate === "missing" ? (
+          <p role="alert" className="dsh-notice is-danger">
+            <X aria-hidden />
+            <span>That version no longer exists.</span>
+          </p>
+        ) : null}
+
+        {origin ? (
+          <p
+            role="status"
+            className={[
+              "dsh-notice",
+              origin === "added" || origin === "removed" ? "" : "is-danger",
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
-            Delivery and origins
-          </h2>
-          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <KeyRound className="size-3" />
-            Public keys — safe to ship in a browser
-          </span>
-        </div>
+            {origin === "added" ? (
+              <>
+                <Check aria-hidden />
+                <span>
+                  Origin allowed. The delivery API will serve published flows to
+                  it.
+                </span>
+              </>
+            ) : origin === "removed" ? (
+              <>
+                <ShieldCheck aria-hidden />
+                <span>
+                  Origin removed. Delivery from it is rejected immediately.
+                </span>
+              </>
+            ) : (
+              <>
+                <X aria-hidden />
+                <span>{origin}</span>
+              </>
+            )}
+          </p>
+        ) : null}
 
-        <div className="mt-3 grid gap-3 lg:grid-cols-3">
-          {project.environments.map((environment) => {
-            const meta = environmentLabels[environment.kind];
+        {picker === "demo_unreachable" ? (
+          <p role="alert" className="dsh-notice is-danger">
+            <X aria-hidden />
+            <span>
+              The demo app is not responding. Start it with{" "}
+              <code>npm run dev:demo</code> (port 3001), then try again.
+            </span>
+          </p>
+        ) : null}
+      </div>
 
-            return (
-              <article
-                key={environment.id}
-                className="flex flex-col rounded-xl border border-border/80 bg-card p-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[13px] font-medium">{meta.label}</h3>
-                  <Badge variant="outline" className="font-mono text-[10px]">
-                    {environment.kind.toLowerCase()}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  {meta.description}
+      <section id="connect" className="dsh-block" aria-labelledby="connect-heading">
+        <SectionHead
+          id="connect-heading"
+          title="Connect your app"
+          count={`${doneCount}/${checks.length} done`}
+          aside="Key, origin, runtime. Nothing else is required."
+        />
+
+        <div className="dsh-connect">
+          <div className="dsh-connect-steps">
+            <div className={originConfigured ? "dsh-step is-done" : "dsh-step"}>
+              <span className="dsh-step-num" aria-hidden>
+                {originConfigured ? <Check /> : "01"}
+              </span>
+              <div className="dsh-step-body">
+                <h3>Copy a key and allow your origin</h3>
+                <p>
+                  Public keys identify the project and environment. The origin
+                  allow-list is what keeps the tour on your site.
                 </p>
 
-                <div className="mt-4 rounded-lg border border-border bg-muted/30 p-2.5">
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                    Public key
+                <div className="dsh-env-tabs" role="tablist" aria-label="Environment">
+                  {project.environments.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/dashboard/projects/${project.id}?env=${item.id}#connect`}
+                      role="tab"
+                      aria-selected={item.id === environment.id}
+                      className={`dsh-env-tab${item.id === environment.id ? " is-active" : ""}`}
+                    >
+                      {environmentLabels[item.kind].label}
+                    </Link>
+                  ))}
+                </div>
+
+                <p className="dsh-hint" style={{ marginTop: 8 }}>
+                  {environmentMeta.description}
+                </p>
+
+                <p className="dsh-label" style={{ marginTop: 12 }}>
+                  {environmentMeta.label} public key
+                </p>
+                <div className="dsh-key">
+                  <KeyRound
+                    aria-hidden
+                    style={{
+                      width: 13,
+                      height: 13,
+                      flex: "none",
+                      color: "var(--d-soft)",
+                    }}
+                  />
+                  <code>{environment.publicKey}</code>
+                  <CopyButton value={environment.publicKey} />
+                </div>
+
+                <p className="dsh-label" style={{ marginTop: 14 }}>
+                  Allowed origins
+                </p>
+                {environment.allowedOrigins.length === 0 ? (
+                  <p className="dsh-hint" style={{ marginTop: 4 }}>
+                    None yet. Delivery rejects every origin until one is allowed.
+                    Add <code>{demoUrl}</code> to try the demo.
                   </p>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <code className="min-w-0 flex-1 truncate font-mono text-[11px]">
-                      {environment.publicKey}
-                    </code>
-                    <CopyButton value={environment.publicKey} label="Copy" />
+                ) : (
+                  <div className="dsh-origins">
+                    {environment.allowedOrigins.map((allowed) => (
+                      <span key={allowed} className="dsh-origin">
+                        {allowed}
+                        <form action={removeAllowedOrigin}>
+                          <input
+                            type="hidden"
+                            name="projectId"
+                            value={project.id}
+                          />
+                          <input
+                            type="hidden"
+                            name="environmentId"
+                            value={environment.id}
+                          />
+                          <input type="hidden" name="origin" value={allowed} />
+                          <button
+                            type="submit"
+                            className="dsh-origin-x"
+                            aria-label={`Remove ${allowed}`}
+                          >
+                            <X aria-hidden />
+                          </button>
+                        </form>
+                      </span>
+                    ))}
                   </div>
-                </div>
+                )}
 
-                <div className="mt-3">
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                    Allowed origins
-                  </p>
-                  {environment.allowedOrigins.length === 0 ? (
-                    <p className="mt-1 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                      <ShieldCheck className="mt-0.5 size-3 shrink-0" />
-                      None configured. The delivery API rejects requests from
-                      every origin until one is allowed.
-                    </p>
-                  ) : (
-                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                      {environment.allowedOrigins.map((allowed) => (
-                        <li key={allowed}>
-                          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 py-1 pl-2 pr-1 font-mono text-[10px]">
-                            {allowed}
-                            <form action={removeAllowedOrigin}>
-                              <input
-                                type="hidden"
-                                name="projectId"
-                                value={project.id}
-                              />
-                              <input
-                                type="hidden"
-                                name="environmentId"
-                                value={environment.id}
-                              />
-                              <input type="hidden" name="origin" value={allowed} />
-                              <button
-                                type="submit"
-                                className="grid size-4 place-items-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                                aria-label={`Remove ${allowed}`}
-                              >
-                                <X className="size-3" />
-                              </button>
-                            </form>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                <form action={addAllowedOrigin} className="dsh-origin-form">
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <input
+                    type="hidden"
+                    name="environmentId"
+                    value={environment.id}
+                  />
+                  <input
+                    name="origin"
+                    type="url"
+                    required
+                    aria-label="Origin to allow"
+                    placeholder="http://localhost:3001"
+                    className="dsh-input"
+                  />
+                  <button
+                    type="submit"
+                    className="dsh-btn dsh-btn-light dsh-btn-sm"
+                  >
+                    Allow
+                  </button>
+                </form>
+              </div>
+            </div>
 
-                  <form action={addAllowedOrigin} className="mt-2 flex gap-1.5">
+            <div className="dsh-step">
+              <span className="dsh-step-num" aria-hidden>
+                02
+              </span>
+              <div className="dsh-step-body">
+                <h3>Start the runtime in your app</h3>
+                <p>
+                  Paste the snippet from the code panel into a client component.
+                  It fetches published flows, matches the current route and
+                  renders the tour.
+                </p>
+                <p className="dsh-hint">
+                  The <b>{environmentMeta.label.toLowerCase()}</b> key is already
+                  in the snippet. Switch environments above and it follows.
+                </p>
+              </div>
+            </div>
+
+            <div className={hasSteps ? "dsh-step is-done" : "dsh-step"}>
+              <span className="dsh-step-num" aria-hidden>
+                {hasSteps ? <Check /> : "03"}
+              </span>
+              <div className="dsh-step-body">
+                <h3>Pick the first real element</h3>
+                <p>
+                  Opens the demo with a single-use picker session. Hover to
+                  highlight, click an element, and its ranked selector is saved
+                  to the draft.
+                </p>
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    marginTop: 12,
+                  }}
+                >
+                  <form action={startPickerSession}>
                     <input type="hidden" name="projectId" value={project.id} />
-                    <input
-                      type="hidden"
-                      name="environmentId"
-                      value={environment.id}
-                    />
-                    <input
-                      name="origin"
-                      type="url"
-                      required
-                      placeholder="http://localhost:3001"
-                      className="h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2 font-mono text-[11px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-                    />
-                    <Button type="submit" variant="outline" size="sm" className="h-7 px-2 text-[11px]">
-                      Allow
-                    </Button>
+                    <button
+                      type="submit"
+                      className="dsh-btn dsh-btn-brand dsh-btn-sm"
+                    >
+                      <Crosshair aria-hidden />
+                      Open picker in demo
+                    </button>
                   </form>
+                  <a
+                    href={demoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="dsh-btn dsh-btn-light dsh-btn-sm"
+                  >
+                    <ExternalLink aria-hidden />
+                    Open demo
+                  </a>
                 </div>
-              </article>
-            );
-          })}
+              </div>
+            </div>
+          </div>
+
+          <div className="dsh-connect-code">
+            <CodePanel
+              heading="sdk · setup"
+              tabs={[
+                {
+                  id: "react",
+                  label: "React / Next.js",
+                  filename: "unfold-tour.tsx",
+                  code: reactSnippet,
+                },
+                {
+                  id: "vanilla",
+                  label: "Any framework",
+                  filename: "tour.ts",
+                  code: vanillaSnippet,
+                },
+                {
+                  id: "events",
+                  label: "App events",
+                  filename: "after-save.ts",
+                  code: eventSnippet,
+                },
+              ]}
+              footer={
+                <>
+                  <span>
+                    {environmentMeta.label} · {project.organization.slug}/
+                    {project.slug}
+                  </span>
+                  <Link
+                    href={`/dashboard/projects/${project.id}?env=${environment.id}#connect`}
+                    className="dsh-copy-btn"
+                    style={{
+                      color: "rgba(255,255,255,.7)",
+                      background: "rgba(255,255,255,.06)",
+                      borderColor: "rgba(255,255,255,.16)",
+                    }}
+                  >
+                    Public key, not a secret
+                  </Link>
+                </>
+              }
+            />
+
+            <p className="dsh-hint" style={{ marginTop: 10 }}>
+              The runtime only ever receives published snapshots. The origin
+              allow-list decides which sites may load them.{" "}
+              <Link href="/dashboard/guide#install" className="dsh-link">
+                Full guide
+                <ArrowRight aria-hidden />
+              </Link>
+            </p>
+          </div>
         </div>
       </section>
 
-      <section aria-labelledby="draft-heading">
-        <div className="flex items-end justify-between gap-4 border-b border-border/70 pb-3">
-          <h2
-            id="draft-heading"
-            className="text-sm font-semibold tracking-tight"
-          >
-            Draft tour
-          </h2>
-          <span className="text-[11px] text-muted-foreground">
-            {stepCount === 0
-              ? "No steps yet"
-              : `${stepCount} step${stepCount === 1 ? "" : "s"}`}
-          </span>
-        </div>
+      <section id="tours" className="dsh-block" aria-labelledby="tours-heading">
+        <SectionHead
+          id="tours-heading"
+          title="Tours"
+          count={
+            stepCount === 0
+              ? "empty"
+              : `${stepCount} step${stepCount === 1 ? "" : "s"}`
+          }
+          aside="Draft edits never change a published version"
+        />
 
         {flows.length === 0 || stepCount === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-border bg-muted/20 px-5 py-6 text-[12px] leading-relaxed text-muted-foreground">
-            Pick an element in the demo app to create the first step, then
-            publish the flow to serve it to the runtime.
-          </p>
+          <div className="dsh-empty dsh-empty-flat">
+            <span className="dsh-empty-mark" aria-hidden>
+              <Sparkles />
+            </span>
+            <h2>No steps picked yet</h2>
+            <p>
+              One pick is enough to publish your first tour. Open the picker in
+              the demo, click the button a new user should start with, then come
+              back here.
+            </p>
+            <form action={startPickerSession} style={{ marginTop: 16 }}>
+              <input type="hidden" name="projectId" value={project.id} />
+              <button type="submit" className="dsh-btn dsh-btn-dark">
+                <Crosshair aria-hidden />
+                Pick the first element
+              </button>
+            </form>
+          </div>
         ) : (
-          <div className="mt-3 space-y-3">
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {flows.map((flow) => {
               const live = flow.activeVersion ?? flow.versions[0] ?? null;
               const stats = statsByFlow.get(flow.id) ?? null;
@@ -388,98 +650,92 @@ async function ProjectContent({
                 started > 0 ? Math.round((completed / started) * 100) : 0;
 
               return (
-              <article
-                key={flow.id}
-                id={`flow-${flow.id}`}
-                className="overflow-hidden rounded-xl border border-border/80 bg-card"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[13px] font-medium">{flow.name}</h3>
-                    {live ? (
-                      <Badge variant="secondary" className="font-mono text-[10px]">
-                        live v{live.version}
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-[10px] uppercase tracking-[0.08em]">
-                        draft
-                      </Badge>
-                    )}
-                    <span className="text-[11px] text-muted-foreground">
-                      {flow.steps.length} step{flow.steps.length === 1 ? "" : "s"}
-                    </span>
-                  </div>
+                <article
+                  key={flow.id}
+                  id={`flow-${flow.id}`}
+                  className="dsh-flow"
+                >
+                  <div className="dsh-flow-head">
+                    <div className="dsh-flow-title">
+                      <h3>{flow.name}</h3>
+                      {live ? (
+                        <span className="dsh-chip is-brand">
+                          <span className="dsh-live-dot" aria-hidden />
+                          live v{live.version}
+                        </span>
+                      ) : (
+                        <span className="dsh-chip">draft</span>
+                      )}
+                      <span className="dsh-section-count">
+                        {flow.steps.length} step
+                        {flow.steps.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <Link
-                      href={`/dashboard/projects/${project.id}/flows/${flow.id}`}
-                      className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border px-2 text-[11px] font-medium transition-colors hover:bg-muted"
-                    >
-                      <Pencil className="size-3" />
-                      Edit steps
-                    </Link>
-                    <form action={publishFlow}>
-                      <input type="hidden" name="projectId" value={project.id} />
-                      <input type="hidden" name="flowId" value={flow.id} />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        className="h-7 gap-1.5 px-2.5 text-[11px]"
-                        disabled={flow.steps.length === 0}
+                    <div className="dsh-flow-actions">
+                      <Link
+                        href={`/dashboard/projects/${project.id}/flows/${flow.id}`}
+                        className="dsh-btn dsh-btn-light dsh-btn-xs"
                       >
-                        <Rocket className="size-3" />
-                        {flow.versions.length > 0 ? "Publish new version" : "Publish"}
-                      </Button>
-                    </form>
-                  </div>
-                </div>
-
-                {flow.steps.length === 0 ? (
-                  <p className="px-4 py-3 text-[12px] text-muted-foreground">
-                    No steps yet.
-                  </p>
-                ) : (
-                  <ol>
-                    {flow.steps.map((step, index) => {
-                      const metadata = readMetadata(step.targetMetadata);
-
-                      return (
-                        <li
-                          key={step.id}
-                          className={
-                            index > 0
-                              ? "flex flex-wrap items-center gap-3 border-t border-border/70 px-4 py-3"
-                              : "flex flex-wrap items-center gap-3 px-4 py-3"
-                          }
+                        <Pencil aria-hidden />
+                        Edit steps
+                      </Link>
+                      <form action={publishFlow}>
+                        <input
+                          type="hidden"
+                          name="projectId"
+                          value={project.id}
+                        />
+                        <input type="hidden" name="flowId" value={flow.id} />
+                        <button
+                          type="submit"
+                          className="dsh-btn dsh-btn-dark dsh-btn-xs"
+                          disabled={flow.steps.length === 0}
                         >
-                          <span className="grid size-6 shrink-0 place-items-center rounded-md border border-border bg-muted/40 font-mono text-[10px]">
-                            {step.position + 1}
-                          </span>
-                          <code className="min-w-0 flex-1 truncate font-mono text-[11px]">
-                            {step.targetSelector}
-                          </code>
-                          <code className="font-mono text-[11px] text-muted-foreground">
-                            {step.routePattern}
-                          </code>
-                          {metadata.health ? (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] uppercase tracking-[0.08em]"
-                            >
-                              {metadata.health.replace("_", " ")}
-                            </Badge>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
+                          <Rocket aria-hidden />
+                          {flow.versions.length > 0
+                            ? "Publish new version"
+                            : "Publish"}
+                        </button>
+                      </form>
+                    </div>
+                  </div>
 
-                {flow.versions.length > 0 ? (
-                  <div className="border-t border-border/70 px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                        <History className="size-3" />
+                  {flow.steps.length === 0 ? (
+                    <p className="dsh-hint" style={{ padding: "12px 16px" }}>
+                      No steps yet.
+                    </p>
+                  ) : (
+                    <ol className="dsh-steps">
+                      {flow.steps.map((step) => {
+                        const metadata = readMetadata(step.targetMetadata);
+
+                        return (
+                          <li key={step.id} className="dsh-step-row">
+                            <span className="dsh-step-index" aria-hidden>
+                              {step.position + 1}
+                            </span>
+                            <code className="dsh-step-selector">
+                              {step.targetSelector}
+                            </code>
+                            <code className="dsh-step-route">
+                              {step.routePattern}
+                            </code>
+                            {metadata.health ? (
+                              <span className="dsh-chip is-quiet">
+                                {metadata.health.replace("_", " ")}
+                              </span>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+
+                  {flow.versions.length > 0 ? (
+                    <div className="dsh-flow-foot">
+                      <span className="dsh-analytics-label">
+                        <History aria-hidden />
                         Versions
                       </span>
                       {flow.versions.map((version) => {
@@ -488,29 +744,32 @@ async function ProjectContent({
                         return (
                           <span
                             key={version.version}
-                            className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 py-1 pl-2 pr-1 font-mono text-[10px]"
+                            className={`dsh-version${isLive ? " is-live" : ""}`}
                           >
                             v{version.version}
-                            <span className="font-sans text-[9px] text-muted-foreground">
+                            <span className="dsh-version-date">
                               {version.publishedAt.toISOString().slice(0, 10)}
                             </span>
                             {isLive ? (
-                              <Badge variant="secondary" className="px-1.5 py-0 text-[9px]">
-                                live
-                              </Badge>
+                              <span className="dsh-version-live">live</span>
                             ) : (
                               <form action={activateFlowVersion}>
-                                <input type="hidden" name="projectId" value={project.id} />
-                                <input type="hidden" name="flowId" value={flow.id} />
+                                <input
+                                  type="hidden"
+                                  name="projectId"
+                                  value={project.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="flowId"
+                                  value={flow.id}
+                                />
                                 <input
                                   type="hidden"
                                   name="version"
                                   value={version.version}
                                 />
-                                <button
-                                  type="submit"
-                                  className="rounded px-1 font-sans text-[9px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                                >
+                                <button type="submit" className="dsh-version-btn">
                                   Make live
                                 </button>
                               </form>
@@ -519,129 +778,180 @@ async function ProjectContent({
                         );
                       })}
                       {flow.versions.length === 20 ? (
-                        <span className="text-[10px] text-muted-foreground">
-                          latest 20
-                        </span>
+                        <span className="dsh-section-count">latest 20</span>
                       ) : null}
                     </div>
-                  </div>
-                ) : null}
+                  ) : null}
 
-                {live && stats ? (
-                  <div className="border-t border-border/70 px-4 py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                        <Activity className="size-3" />
-                        Live funnel v{live.version} · {environment.kind.toLowerCase()}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        {started} started · {completed} completed
-                        {started > 0 ? ` · ${completionRate}%` : ""}
-                        {stats.runsDismissed > 0
-                          ? ` · ${stats.runsDismissed} dismissed`
-                          : ""}
-                      </span>
+                  {live && stats ? (
+                    <div className="dsh-analytics">
+                      <div className="dsh-analytics-head">
+                        <span className="dsh-analytics-label">
+                          <Activity aria-hidden />
+                          Live funnel v{live.version} ·{" "}
+                          {environment.kind.toLowerCase()}
+                        </span>
+                        <span className="dsh-analytics-nums">
+                          {started} started · {completed} completed
+                          {started > 0 ? ` · ${completionRate}%` : ""}
+                          {stats.runsDismissed > 0
+                            ? ` · ${stats.runsDismissed} dismissed`
+                            : ""}
+                        </span>
+                      </div>
+
+                      <div className="dsh-env-chips">
+                        {project.environments.map((item) => (
+                          <Link
+                            key={item.id}
+                            href={`/dashboard/projects/${project.id}?env=${item.id}#flow-${flow.id}`}
+                            className={`dsh-env-chip${item.id === environment.id ? " is-active" : ""}`}
+                          >
+                            {environmentLabels[item.kind].label}
+                          </Link>
+                        ))}
+                      </div>
+
+                      {started === 0 ? (
+                        <p className="dsh-analytics-note">
+                          No runtime events yet for{" "}
+                          {environment.kind.toLowerCase()}. Published steps
+                          report here the first time a visitor sees the live
+                          version.
+                        </p>
+                      ) : (
+                        <>
+                          <table className="dsh-table">
+                            <thead>
+                              <tr>
+                                <th>Step</th>
+                                <th>Viewed</th>
+                                <th>Completed</th>
+                                <th>Skipped</th>
+                                <th>Missing</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {stats.steps.map((step) => (
+                                <tr key={step.stepId}>
+                                  <td>{step.title}</td>
+                                  <td className="num">{step.viewed}</td>
+                                  <td className="num">{step.completed}</td>
+                                  <td className="num">{step.skipped}</td>
+                                  <td className="num">{step.missing}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          <p className="dsh-analytics-note">
+                            Distinct runs per step, scoped to this version and
+                            environment. A blocked beacon can lose an event, so
+                            zero does not prove nobody visited.
+                          </p>
+                        </>
+                      )}
                     </div>
-
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {project.environments.map((item) => (
-                        <Link
-                          key={item.id}
-                          href={`/dashboard/projects/${project.id}?env=${item.id}#flow-${flow.id}`}
-                          className={`rounded-md border px-1.5 py-0.5 text-[10px] transition-colors ${
-                            item.id === environment.id
-                              ? "border-foreground/20 bg-foreground text-background"
-                              : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {item.kind.toLowerCase()}
-                        </Link>
-                      ))}
-                    </div>
-
-                    {started === 0 ? (
-                      <p className="mt-2 text-[11px] text-muted-foreground">
-                        No runtime events yet for {environment.kind.toLowerCase()}.
-                        Published steps report here the first time a visitor sees
-                        the live version.
-                      </p>
-                    ) : (
-                      <table className="mt-2 w-full text-left text-[11px]">
-                        <thead>
-                          <tr className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
-                            <th className="pb-1 pr-3 font-medium">Step</th>
-                            <th className="pb-1 pr-3 font-medium">Viewed</th>
-                            <th className="pb-1 pr-3 font-medium">Completed</th>
-                            <th className="pb-1 pr-3 font-medium">Skipped</th>
-                            <th className="pb-1 font-medium">Missing</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {stats.steps.map((step) => (
-                            <tr key={step.stepId} className="border-t border-border/50">
-                              <td className="max-w-[220px] truncate py-1 pr-3">
-                                {step.title}
-                              </td>
-                              <td className="py-1 pr-3 font-mono">{step.viewed}</td>
-                              <td className="py-1 pr-3 font-mono">{step.completed}</td>
-                              <td className="py-1 pr-3 font-mono">{step.skipped}</td>
-                              <td className="py-1 font-mono">{step.missing}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-
-                    <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-                      Distinct runs per step, scoped to this version and
-                      environment. Beacon delivery can be blocked by the
-                      browser, so zero does not prove that nobody visited.
-                    </p>
-                  </div>
-                ) : null}
-              </article>
+                  ) : null}
+                </article>
               );
             })}
           </div>
         )}
       </section>
 
-      <section className="rounded-xl border border-dashed border-border bg-muted/20 p-5">
-        <h2 className="text-sm font-semibold tracking-tight">
-          What these keys are for
-        </h2>
-        <p className="mt-1.5 max-w-2xl text-[12px] leading-relaxed text-muted-foreground">
-          The runtime SDK identifies a project and its environment with the
-          public key. It fetches published snapshots from{" "}
-          <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
-            GET /api/sdk/flows?key=…
-          </code>
-          , and the API only answers origins listed above. Nothing about the
-          draft — unpublished steps included — is delivered.
-        </p>
-        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-          Publishing is append-only: each publish stores a new immutable
-          version. Editing, reordering and deleting draft steps never changes
-          a published version until the next publish; key rotation and
-          activation rules are later milestones.
-        </p>
+      <section
+        id="delivery"
+        className="dsh-block"
+        aria-labelledby="delivery-heading"
+      >
+        <SectionHead
+          id="delivery-heading"
+          title="Delivery and keys"
+          aside="Each environment has its own key and origin list"
+        />
+
+        <div className="dsh-envrows">
+          {project.environments.map((item) => {
+            const meta = environmentLabels[item.kind];
+
+            return (
+              <div key={item.id} className="dsh-envrow">
+                <div className="dsh-envrow-meta">
+                  <span className="dsh-row-name">{meta.label}</span>
+                  <span className="dsh-row-sub">{meta.description}</span>
+                </div>
+
+                <div className="dsh-envrow-body">
+                  <div className="dsh-key">
+                    <code>{item.publicKey}</code>
+                    <CopyButton value={item.publicKey} />
+                  </div>
+
+                  <div className="dsh-origins" style={{ marginTop: 0 }}>
+                    {item.allowedOrigins.length === 0 ? (
+                      <span className="dsh-chip is-quiet">
+                        <ShieldCheck aria-hidden />
+                        No origins
+                      </span>
+                    ) : (
+                      item.allowedOrigins.map((allowed) => (
+                        <span key={allowed} className="dsh-chip is-green">
+                          <Check aria-hidden />
+                          {new URL(allowed).host}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="dsh-envrow-action">
+                  <Link
+                    href={`/dashboard/projects/${project.id}?env=${item.id}#connect`}
+                    className="dsh-btn dsh-btn-light dsh-btn-xs"
+                  >
+                    Manage
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <ul className="dsh-facts">
+          <li>
+            <b>Public, not secret.</b> The key identifies a project and
+            environment; the origin allow-list is what protects delivery.
+          </li>
+          <li>
+            <b>Append-only history.</b> Each publish stores an immutable
+            version. <b>Make live</b> only moves the pointer, so rollback never
+            rewrites an in-flight run.
+          </li>
+          <li>
+            <b>Published only.</b> <code>GET /api/sdk/flows?key=…</code> serves
+            valid snapshots — draft steps are never delivered.
+          </li>
+        </ul>
       </section>
-    </div>
+    </>
   );
 }
 
 function ProjectSkeleton() {
   return (
-    <div className="space-y-8" aria-hidden>
-      <div>
-        <div className="h-4 w-24 animate-pulse rounded bg-muted" />
-        <div className="mt-4 h-8 w-64 animate-pulse rounded bg-muted" />
-        <div className="mt-2 h-4 w-40 animate-pulse rounded bg-muted" />
-      </div>
-      <div className="grid gap-3 lg:grid-cols-3">
-        <div className="h-56 animate-pulse rounded-xl bg-muted/60" />
-        <div className="h-56 animate-pulse rounded-xl bg-muted/60" />
-        <div className="h-56 animate-pulse rounded-xl bg-muted/60" />
+    <div aria-hidden>
+      <span className="dsh-skel" style={{ display: "block", width: 180, height: 11 }} />
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 300, height: 26, marginTop: 18 }}
+      />
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 420, height: 11, marginTop: 14 }}
+      />
+      <div className="dsh-connect">
+        <div className="dsh-card" style={{ height: 420 }} />
+        <div className="dsh-card" style={{ height: 420 }} />
       </div>
     </div>
   );

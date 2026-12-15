@@ -915,9 +915,6 @@ export function Footer() {
                 <a href="/login">Dashboard</a>
               </li>
               <li>
-                <a href="/status">System status</a>
-              </li>
-              <li>
                 <a href={demoUrl} target="_blank" rel="noreferrer">
                   Demo app
                 </a>

@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Badge } from "@onboarding/ui/components/badge";
+import { LogOut } from "lucide-react";
+import { UnfoldMark } from "@/components/marketing/brand";
+import { marketingFontClass } from "@/components/marketing/fonts";
+import { AppNav } from "@/components/app/nav";
 import { requireWorkspace } from "@/lib/workspace";
 import { signOut } from "@/app/(auth)/actions";
+import "@/components/app/app.css";
 
 export default function DashboardLayout({
   children,
@@ -10,78 +14,92 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-background">
-      <header className="border-b border-border/70 bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-5 sm:px-8">
-          <div className="flex items-center gap-5">
-            <Link href="/dashboard" className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden
-                  className="size-3.5"
-                >
-                  <circle cx="12" cy="12" r="3.25" fill="currentColor" />
-                  <path
-                    d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
-              <span className="text-[14px] font-semibold tracking-tight">
-                Unfold
-              </span>
-            </Link>
-            <nav aria-label="Dashboard" className="hidden sm:block">
-              <Link
-                href="/dashboard"
-                className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Projects
-              </Link>
-            </nav>
-          </div>
+    <div className={`dsh dsh-app ${marketingFontClass}`}>
+      <aside className="dsh-rail">
+        <Link href="/dashboard" className="dsh-rail-brand" aria-label="Unfold dashboard">
+          <UnfoldMark className="dsh-brand-mark" />
+          <span>Unfold</span>
+        </Link>
 
-          <Suspense fallback={<div className="h-7 w-40 animate-pulse rounded-full bg-muted" />}>
+        <Suspense fallback={<WorkspaceSkeleton />}>
+          <WorkspaceCard />
+        </Suspense>
+
+        <AppNav />
+
+        <div className="dsh-rail-foot">
+          <Suspense fallback={<AccountSkeleton />}>
             <AccountMenu />
           </Suspense>
         </div>
-      </header>
+      </aside>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-9 sm:px-8 sm:py-12">
-        {children}
-      </main>
+      <main className="dsh-content">{children}</main>
+    </div>
+  );
+}
+
+async function WorkspaceCard() {
+  const { workspace } = await requireWorkspace();
+  const initials = workspace.organization.name.slice(0, 2).toUpperCase();
+
+  return (
+    <div className="dsh-ws">
+      <span className="dsh-ws-mark" aria-hidden>
+        {initials}
+      </span>
+      <span className="dsh-ws-copy">
+        <span className="dsh-ws-name">{workspace.organization.name}</span>
+        <span className="dsh-ws-slug">
+          {workspace.organization.slug} · {workspace.role.toLowerCase()}
+        </span>
+      </span>
     </div>
   );
 }
 
 async function AccountMenu() {
-  const { user, workspace } = await requireWorkspace();
+  const { user } = await requireWorkspace();
+  const initial = (user.email ?? "?").slice(0, 1).toUpperCase();
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="hidden text-right sm:block">
-        <p className="text-[12px] font-medium leading-none">
-          {workspace.organization.name}
-        </p>
-        <p className="mt-1 text-[11px] leading-none text-muted-foreground">
-          {user.email}
-        </p>
-      </div>
-      <Badge variant="secondary">
-        {workspace.role.toLowerCase()}
-      </Badge>
+    <div className="dsh-account">
+      <span className="dsh-avatar" aria-hidden>
+        {initial}
+      </span>
+      <span className="dsh-account-copy">
+        <span className="dsh-account-email">{user.email}</span>
+      </span>
       <form action={signOut}>
-        <button
-          type="submit"
-          className="text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Sign out
+        <button type="submit" className="dsh-signout" aria-label="Sign out">
+          <LogOut aria-hidden />
+          <span>Sign out</span>
         </button>
       </form>
+    </div>
+  );
+}
+
+function WorkspaceSkeleton() {
+  return (
+    <div className="dsh-ws" aria-hidden>
+      <span className="dsh-skel" style={{ width: 30, height: 30, borderRadius: 8 }} />
+      <span className="dsh-ws-copy">
+        <span className="dsh-skel" style={{ display: "block", width: 96, height: 9 }} />
+        <span
+          className="dsh-skel"
+          style={{ display: "block", width: 64, height: 7, marginTop: 5 }}
+        />
+      </span>
+    </div>
+  );
+}
+
+function AccountSkeleton() {
+  return (
+    <div className="dsh-account" aria-hidden>
+      <span className="dsh-skel" style={{ width: 26, height: 26, borderRadius: 999 }} />
+      <span className="dsh-skel" style={{ width: 112, height: 9 }} />
     </div>
   );
 }

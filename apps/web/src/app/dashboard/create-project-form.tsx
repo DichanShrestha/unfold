@@ -1,54 +1,62 @@
 "use client";
 
 import { useActionState } from "react";
-import { Plus } from "lucide-react";
-import { Button } from "@onboarding/ui/components/button";
-import { Input } from "@onboarding/ui/components/input";
-import { Label } from "@onboarding/ui/components/label";
+import { FolderPlus } from "lucide-react";
 import { createProject } from "./actions";
 
 export function CreateProjectForm() {
   const [state, formAction, pending] = useActionState(createProject, {});
 
   return (
-    <form
-      action={formAction}
-      className="rounded-xl border border-border/80 bg-card p-5"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="flex-1">
-          <Label htmlFor="project-name">New project</Label>
-          <Input
+    <form action={formAction} className="dsh-card dsh-new">
+      <div className="dsh-new-copy">
+        <h2 className="dsh-h3">Name your project</h2>
+        <p className="dsh-hint">
+          One product surface per project. You can add more at any time — each
+          stays isolated.
+        </p>
+        <div className="dsh-env-chips">
+          <span className="dsh-env-chip">Development</span>
+          <span className="dsh-env-chip">Staging</span>
+          <span className="dsh-env-chip">Production</span>
+        </div>
+      </div>
+
+      <div className="dsh-new-form">
+        <label className="dsh-label" htmlFor="project-name">
+          Project name
+        </label>
+        <div className="dsh-form-row">
+          <input
             id="project-name"
             name="name"
             required
             minLength={2}
             maxLength={80}
             placeholder="Marketing site"
-            className="mt-1.5 h-9"
+            className="dsh-input"
+            autoComplete="off"
           />
+          <button
+            type="submit"
+            className="dsh-btn dsh-btn-dark"
+            disabled={pending}
+          >
+            <FolderPlus aria-hidden />
+            {pending ? "Creating…" : "Create"}
+          </button>
         </div>
-        <Button
-          type="submit"
-          size="lg"
-          className="h-9 shrink-0"
-          disabled={pending}
-        >
-          <Plus className="size-4" />
-          {pending ? "Creating…" : "Create project"}
-        </Button>
-      </div>
 
-      {state.error ? (
-        <p role="alert" className="mt-3 text-[12px] text-destructive">
-          {state.error}
+        {state.error ? (
+          <p role="alert" className="dsh-notice is-danger">
+            {state.error}
+          </p>
+        ) : null}
+
+        <p className="dsh-hint">
+          You&apos;ll land on setup with the SDK snippet already filled in.
         </p>
-      ) : null}
-
-      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-        Each project gets development, staging and production environments with
-        their own public keys.
-      </p>
+      </div>
     </form>
   );
 }

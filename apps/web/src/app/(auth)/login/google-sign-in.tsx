@@ -1,12 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button } from "@onboarding/ui/components/button";
 import { signInWithGoogle } from "./actions";
 
 function GoogleMark() {
   return (
-    <svg viewBox="0 0 48 48" aria-hidden className="size-4 shrink-0">
+    <svg viewBox="0 0 48 48" aria-hidden>
       <path
         fill="#EA4335"
         d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"
@@ -33,27 +32,30 @@ export function GoogleSignIn({ initialError }: { initialError?: string }) {
   });
 
   return (
-    <form action={formAction} className="mt-6">
-      <Button
+    <form action={formAction}>
+      <span className="dsh-label">Continue</span>
+      <button
         type="submit"
-        variant="outline"
-        size="lg"
-        className="h-11 w-full gap-2.5 text-[13px] font-medium"
+        className="dsh-btn dsh-btn-light"
+        style={{ width: "100%", marginTop: 8 }}
         disabled={pending}
       >
-        {pending ? "Opening Google…" : (
+        {pending ? (
+          "Opening Google…"
+        ) : (
           <>
             <GoogleMark />
             Continue with Google
           </>
         )}
-      </Button>
+      </button>
+      <p className="dsh-hint">
+        One account, no password. You can sign out from the workspace at any
+        time.
+      </p>
 
       {state.error ? (
-        <p
-          role="alert"
-          className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] leading-relaxed text-destructive"
-        >
+        <p role="alert" className="dsh-notice is-danger" style={{ marginTop: 12 }}>
           {state.error}
         </p>
       ) : null}

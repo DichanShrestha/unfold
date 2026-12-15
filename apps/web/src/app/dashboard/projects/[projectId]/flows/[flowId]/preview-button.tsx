@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import { Play } from "lucide-react";
-import { Button } from "@onboarding/ui/components/button";
 import { openPreview } from "./actions";
 
 /**
@@ -24,12 +23,17 @@ export function PreviewButton({
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <span className="inline-flex items-center gap-2">
-      <Button
+    <span
+      style={{
+        display: "inline-flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 8,
+      }}
+    >
+      <button
         type="button"
-        variant="outline"
-        size="sm"
-        className="h-8 gap-1.5 px-2.5 text-[11px]"
+        className="dsh-btn dsh-btn-light"
         disabled={disabled || pending}
         onClick={() => {
           setError(null);
@@ -58,11 +62,14 @@ export function PreviewButton({
           });
         }}
       >
-        <Play className="size-3" />
+        <Play aria-hidden />
         {pending ? "Opening…" : "Preview draft"}
-      </Button>
+      </button>
       {error ? (
-        <span role="alert" className="text-[11px] text-destructive">
+        <span
+          role="alert"
+          style={{ fontSize: 11.5, lineHeight: 1.5, color: "var(--d-danger)" }}
+        >
           {error}
         </span>
       ) : null}

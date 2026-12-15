@@ -1,9 +1,14 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Badge } from "@onboarding/ui/components/badge";
+import { Check, Crosshair, KeyRound, Rocket } from "lucide-react";
+import { Eyebrow } from "@/components/app/ui";
+import { UnfoldMark } from "@/components/marketing/brand";
+import { marketingFontClass } from "@/components/marketing/fonts";
 import { ensureUserProfile, requireUser } from "@/lib/auth";
 import { getWorkspaceForUser } from "@/lib/workspace";
 import { OrganizationForm } from "./organization-form";
+import "@/components/app/app.css";
 
 export const metadata = {
   title: "Create a workspace — Unfold",
@@ -11,15 +16,68 @@ export const metadata = {
 
 export default function OnboardingPage() {
   return (
-    <div className="relative flex min-h-svh flex-1 items-center justify-center overflow-hidden px-5 py-16">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,color-mix(in_oklch,var(--primary)_10%,transparent),transparent_70%)]"
-      />
-      <div className="w-full max-w-md">
-        <Suspense fallback={<OnboardingSkeleton />}>
-          <OnboardingContent />
-        </Suspense>
+    <div className={`dsh ${marketingFontClass}`}>
+      <div className="dsh-auth">
+        <div className="dsh-auth-top">
+          <Link href="/" className="dsh-brand" aria-label="Unfold home">
+            <UnfoldMark className="dsh-brand-mark" />
+            <span>Unfold</span>
+          </Link>
+          <div className="dsh-auth-top-links">
+            <Link href="/">Back to site</Link>
+          </div>
+        </div>
+
+        <main className="dsh-auth-solo">
+          <div className="dsh-auth-card dsh-auth-solo-card">
+            <div className="dsh-auth-steps" aria-label="Onboarding progress">
+              <span className="dsh-auth-step is-active">
+                <i aria-hidden>1</i> Workspace
+              </span>
+              <span className="dsh-auth-sep" aria-hidden />
+              <span className="dsh-auth-step">
+                <i aria-hidden>2</i> Project
+              </span>
+              <span className="dsh-auth-sep" aria-hidden />
+              <span className="dsh-auth-step">
+                <i aria-hidden>3</i> SDK
+              </span>
+            </div>
+
+            <Eyebrow>Step 1 of 3</Eyebrow>
+            <h1 className="dsh-auth-title">Create your workspace</h1>
+            <p className="dsh-auth-lede">
+              A workspace holds your projects, environments and onboarding
+              flows. Next you&apos;ll create a project, then copy the runtime
+              snippet into your app.
+            </p>
+
+            <div className="dsh-auth-form">
+              <Suspense fallback={<OnboardingSkeleton />}>
+                <OnboardingContent />
+              </Suspense>
+            </div>
+          </div>
+
+          <div className="dsh-auth-points-inline">
+            <span>
+              <Check aria-hidden />
+              Dev, staging and production environments
+            </span>
+            <span>
+              <Crosshair aria-hidden />
+              Pick real elements in your app
+            </span>
+            <span>
+              <KeyRound aria-hidden />
+              Public keys with origin allow-lists
+            </span>
+            <span>
+              <Rocket aria-hidden />
+              Immutable publishes with rollback
+            </span>
+          </div>
+        </main>
       </div>
     </div>
   );
@@ -36,38 +94,34 @@ async function OnboardingContent() {
   }
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-card p-7 shadow-[0_24px_80px_-56px] shadow-foreground/30">
-      <Badge variant="outline">Step 1 of 2</Badge>
-      <h1 className="mt-4 text-2xl font-semibold tracking-tight">
-        Name your workspace
-      </h1>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-        Signed in as{" "}
-        <span className="font-medium text-foreground">{user.email}</span>. A
-        workspace holds your projects, environments and onboarding flows.
+    <>
+      <p className="dsh-hint" style={{ marginTop: 0 }}>
+        Signed in as <b style={{ color: "var(--d-ink)" }}>{user.email}</b>.
       </p>
-
       <OrganizationForm />
-
-      <p className="mt-6 border-t border-border/70 pt-4 text-[11px] text-muted-foreground">
-        Next: create a project and receive development, staging and production
-        keys.
-      </p>
-    </div>
+    </>
   );
 }
 
 function OnboardingSkeleton() {
   return (
-    <div
-      className="rounded-2xl border border-border/80 bg-card p-7"
-      aria-hidden
-    >
-      <div className="h-5 w-20 animate-pulse rounded-full bg-muted" />
-      <div className="mt-4 h-7 w-52 animate-pulse rounded bg-muted" />
-      <div className="mt-3 h-4 w-full animate-pulse rounded bg-muted" />
-      <div className="mt-6 h-9 animate-pulse rounded-lg bg-muted" />
-      <div className="mt-4 h-9 animate-pulse rounded-lg bg-muted" />
+    <div aria-hidden>
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 190, height: 10 }}
+      />
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: "100%", height: 40, marginTop: 16 }}
+      />
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 120, height: 10, marginTop: 16 }}
+      />
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: "100%", height: 40, marginTop: 12 }}
+      />
     </div>
   );
 }
