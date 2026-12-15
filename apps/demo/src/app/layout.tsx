@@ -4,6 +4,7 @@ import "./globals.css";
 import { AppShell } from "@/components/app-shell";
 import { PickerBridge } from "@/components/picker-bridge";
 import { ProjectProvider } from "@/components/project-provider";
+import { RuntimeBridge } from "@/components/runtime-bridge";
 
 const demoSans = DM_Sans({
   variable: "--font-demo-sans",
@@ -35,6 +36,7 @@ export default function RootLayout({
         <ProjectProvider>
           <AppShell>{children}</AppShell>
           <PickerBridge />
+          <RuntimeBridge />
         </ProjectProvider>
       </body>
     </html>

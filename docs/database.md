@@ -5,7 +5,7 @@
 | Item | Status |
 | --- | --- |
 | Supabase project linked (via connection string) | ✅ Reachable |
-| Migrations applied to Supabase | ✅ `20261215033804_init`, `20261215034901_m1_accounts_projects` |
+| Migrations applied to Supabase | ✅ `20261215033804_init`, `20261215034901_m1_accounts_projects`, `20261215041545_m2_picker_sessions` |
 | Prisma client generation | ✅ `7.10.1`, output in `apps/web/src/generated/prisma` |
 | Health check against live DB | ✅ `GET /api/health` → `200`, 10/10 tables |
 | Isolation check (`npm run verify:isolation`) | ✅ Passing against Supabase |
@@ -42,7 +42,7 @@ curl http://localhost:3000/api/health
    `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never use the service-role key.
 3. Apply migrations from a machine that can reach the database:
    `npm run db:deploy`.
-4. Confirm `GET /api/health` returns `200` with `tables: 9`.
+4. Confirm `GET /api/health` returns `200` with `tables: 10`.
 5. Run `npm run verify:isolation` to confirm tenant scoping still holds.
 6. Enable the Google provider (the only sign-in method, ADR 0007):
    - Google Cloud Console → OAuth client (Web); authorized redirect URI
@@ -60,22 +60,31 @@ curl http://localhost:3000/api/health
 Until `DIRECT_URL` is set, the Prisma CLI falls back to `DATABASE_URL`, which is
 why migrations work today over the session pooler.
 
-## Schema in Milestone 2
+## Schema in Milestone 3
 
 - `users` (id = Supabase `sub`) → `memberships` → `organizations`
 - `organizations` → `projects` → `environments`
 - `projects` → `flows` → `flow_steps` (draft) / `flow_versions` (snapshots)
 - `environments` → `end_users` (anonymous id, optional external id, traits)
-- `picker_sessions` → one environment, project, draft flow and dashboard
+- `picker_sessions` → one environment, project, flow and dashboard
   origin, with `expires_at` and `consumed_at` for the single-use picker
   capability (migration `20261215041545_m2_picker_sessions`)
+- `flow_versions` → append-only published snapshots. The delivery API reads the
+  latest valid row per `PUBLISHED` flow; drafts never reach a customer.
+- `environments.allowed_origins` → exact browser origins allowed to load that
+  environment's flows (edited from the project page).
+
+Milestone 3 added no migration: publishing, origins and run state use columns
+and tables that already existed.
 
 `end_users` is unique on `[environment_id, anonymous_id]` and
 `[environment_id, external_id]`, so the same opaque external id can exist in two
 environments without colliding.
 
-Not modelled yet, by design: `flow_runs`, `flow_events`, activation rules,
-theming, billing. Each is added by the milestone that needs it.
+Not modelled yet, by design: server-side `flow_runs`/`flow_events` (the runtime
+currently keeps run state in `localStorage`), activation rules, version
+pinning/rollback, theming, billing. Each is added by the milestone that needs
+it.
 
 ## Notes
 

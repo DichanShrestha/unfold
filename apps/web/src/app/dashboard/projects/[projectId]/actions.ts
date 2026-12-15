@@ -1,9 +1,13 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { getDb } from "@/lib/db";
 import { createPickerSession, getDemoOrigin } from "@/lib/picker";
+import { buildPublishedDefinition } from "@/lib/publish";
 import { getRequestOrigin } from "@/lib/request-origin";
+import { getProjectForUser } from "@/lib/tenancy";
 
 async function demoIsReachable(origin: string): Promise<boolean> {
   try {
@@ -49,4 +53,202 @@ export async function startPickerSession(formData: FormData) {
   }
 
   redirect(session.demoUrl);
+}
+
+/**
+ * Freezes the current draft steps into an immutable version. The runtime only
+ * ever reads `flow_versions`, so editing the draft afterwards cannot change a
+ * tour that is already live.
+ */
+export async function publishFlow(formData: FormData) {
+  const user = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "");
+  const flowId = String(formData.get("flowId") ?? "");
+
+  if (!projectId || !flowId) {
+    redirect("/dashboard");
+  }
+
+  const project = await getProjectForUser(user.id, projectId);
+
+  if (!project) {
+    redirect("/dashboard");
+  }
+
+  const db = getDb();
+  const flow = await db.flow.findFirst({
+    where: { id: flowId, projectId: project.id },
+    select: {
+      id: true,
+      name: true,
+      activationEvent: true,
+      steps: {
+        orderBy: { position: "asc" },
+        select: {
+          id: true,
+          position: true,
+          type: true,
+          title: true,
+          body: true,
+          placement: true,
+          routePattern: true,
+          routeMatch: true,
+          targetSelector: true,
+          targetMetadata: true,
+          navigationMode: true,
+          navigationUrl: true,
+          completionType: true,
+          completionEvent: true,
+          presentation: true,
+        },
+      },
+    },
+  });
+
+  if (!flow) {
+    redirect(`/dashboard/projects/${project.id}?publish=missing`);
+  }
+
+  const latest = await db.flowVersion.findFirst({
+    where: { flowId: flow.id },
+    orderBy: { version: "desc" },
+    select: { version: true },
+  });
+
+  const publishedAt = new Date();
+  const built = buildPublishedDefinition({
+    flowId: flow.id,
+    name: flow.name,
+    activationEvent: flow.activationEvent,
+    version: (latest?.version ?? 0) + 1,
+    publishedAt,
+    steps: flow.steps,
+  });
+
+  if (!built.ok) {
+    redirect(
+      `/dashboard/projects/${project.id}?publish=${encodeURIComponent(built.error)}`,
+    );
+  }
+
+  await db.$transaction([
+    db.flowVersion.create({
+      data: {
+        flowId: flow.id,
+        version: built.definition.version,
+        definition: built.definition,
+        publishedAt,
+      },
+    }),
+    db.flow.update({
+      where: { id: flow.id },
+      data: { status: "PUBLISHED" },
+    }),
+  ]);
+
+  revalidatePath(`/dashboard/projects/${project.id}`);
+  redirect(`/dashboard/projects/${project.id}?published=${built.definition.version}`);
+}
+
+/**
+ * Origins are exact scheme/host/port matches. A path or query is discarded so
+ * the stored value is always a canonical origin the browser sends in `Origin`.
+ */
+function normalizeOrigin(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return null;
+    }
+
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+async function getEditableEnvironment(
+  userId: string,
+  projectId: string,
+  environmentId: string,
+) {
+  return getDb().environment.findFirst({
+    where: {
+      id: environmentId,
+      projectId,
+      project: { organization: { memberships: { some: { userId } } } },
+    },
+    select: { id: true, allowedOrigins: true },
+  });
+}
+
+export async function addAllowedOrigin(formData: FormData) {
+  const user = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "");
+  const environmentId = String(formData.get("environmentId") ?? "");
+  const origin = normalizeOrigin(String(formData.get("origin") ?? ""));
+
+  if (!projectId || !environmentId) {
+    redirect("/dashboard");
+  }
+
+  if (!origin) {
+    redirect(
+      `/dashboard/projects/${projectId}?origin=${encodeURIComponent("Enter an origin like http://localhost:3001.")}`,
+    );
+  }
+
+  const environment = await getEditableEnvironment(
+    user.id,
+    projectId,
+    environmentId,
+  );
+
+  if (!environment) {
+    redirect("/dashboard");
+  }
+
+  if (!environment.allowedOrigins.includes(origin)) {
+    await getDb().environment.update({
+      where: { id: environment.id },
+      data: { allowedOrigins: { push: origin } },
+    });
+  }
+
+  revalidatePath(`/dashboard/projects/${projectId}`);
+  redirect(`/dashboard/projects/${projectId}?origin=added`);
+}
+
+export async function removeAllowedOrigin(formData: FormData) {
+  const user = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "");
+  const environmentId = String(formData.get("environmentId") ?? "");
+  const origin = String(formData.get("origin") ?? "");
+
+  if (!projectId || !environmentId || !origin) {
+    redirect("/dashboard");
+  }
+
+  const environment = await getEditableEnvironment(
+    user.id,
+    projectId,
+    environmentId,
+  );
+
+  if (!environment) {
+    redirect("/dashboard");
+  }
+
+  await getDb().environment.update({
+    where: { id: environment.id },
+    data: {
+      allowedOrigins: environment.allowedOrigins.filter(
+        (item) => item !== origin,
+      ),
+    },
+  });
+
+  revalidatePath(`/dashboard/projects/${projectId}`);
+  redirect(`/dashboard/projects/${projectId}?origin=removed`);
 }

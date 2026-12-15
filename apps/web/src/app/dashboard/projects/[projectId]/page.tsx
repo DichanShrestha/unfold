@@ -1,7 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Crosshair, KeyRound, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Crosshair,
+  KeyRound,
+  Rocket,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { Badge } from "@onboarding/ui/components/badge";
 import { Button } from "@onboarding/ui/components/button";
 import { CopyButton } from "@/components/copy-button";
@@ -10,7 +17,12 @@ import {
   getProjectForUser,
   listDraftFlowsForProject,
 } from "@/lib/workspace";
-import { startPickerSession } from "./actions";
+import {
+  addAllowedOrigin,
+  publishFlow,
+  removeAllowedOrigin,
+  startPickerSession,
+} from "./actions";
 
 export const metadata = {
   title: "Project — Onboarding Builder",
@@ -31,12 +43,19 @@ const environmentLabels = {
   },
 } as const;
 
+type SearchParams = {
+  picker?: string;
+  published?: string;
+  publish?: string;
+  origin?: string;
+};
+
 export default function ProjectPage({
   params,
   searchParams,
 }: {
   params: Promise<{ projectId: string }>;
-  searchParams: Promise<{ picker?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   return (
     <Suspense fallback={<ProjectSkeleton />}>
@@ -61,10 +80,10 @@ async function ProjectContent({
   searchParams,
 }: {
   params: Promise<{ projectId: string }>;
-  searchParams: Promise<{ picker?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const { projectId } = await params;
-  const { picker } = await searchParams;
+  const { picker, published, publish, origin } = await searchParams;
   const { user } = await requireWorkspace();
   const project = await getProjectForUser(user.id, projectId);
 
@@ -73,9 +92,7 @@ async function ProjectContent({
   }
 
   const flows = await listDraftFlowsForProject(user.id, project.id);
-  const steps = flows.flatMap((flow) =>
-    flow.steps.map((step) => ({ ...step, flowName: flow.name })),
-  );
+  const stepCount = flows.reduce((total, flow) => total + flow.steps.length, 0);
 
   return (
     <div className="space-y-8">
@@ -100,6 +117,45 @@ async function ProjectContent({
           <Badge variant="secondary">{project.environments.length} environments</Badge>
         </div>
       </div>
+
+      {published ? (
+        <p
+          role="status"
+          className="rounded-lg border border-emerald-600/20 bg-emerald-50 px-3 py-2 text-[12px] leading-relaxed text-emerald-800"
+        >
+          Published version {published}. The delivery API now serves this
+          immutable snapshot; later draft edits do not change it until you
+          publish again.
+        </p>
+      ) : null}
+
+      {publish ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] leading-relaxed text-destructive"
+        >
+          {publish === "missing"
+            ? "That flow no longer exists."
+            : `Could not publish: ${publish}`}
+        </p>
+      ) : null}
+
+      {origin ? (
+        <p
+          role="status"
+          className={
+            origin === "added" || origin === "removed"
+              ? "rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12px] leading-relaxed text-muted-foreground"
+              : "rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12px] leading-relaxed text-destructive"
+          }
+        >
+          {origin === "added"
+            ? "Origin allowed. The delivery API will serve flows to it."
+            : origin === "removed"
+              ? "Origin removed. Delivery from it is rejected immediately."
+              : origin}
+        </p>
+      ) : null}
 
       <section
         aria-labelledby="picker-heading"
@@ -153,7 +209,7 @@ async function ProjectContent({
             id="environments-heading"
             className="text-sm font-semibold tracking-tight"
           >
-            Environments
+            Delivery and origins
           </h2>
           <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <KeyRound className="size-3" />
@@ -199,21 +255,59 @@ async function ProjectContent({
                   {environment.allowedOrigins.length === 0 ? (
                     <p className="mt-1 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
                       <ShieldCheck className="mt-0.5 size-3 shrink-0" />
-                      None configured. The delivery API will reject requests from
-                      unknown origins until these are set.
+                      None configured. The delivery API rejects requests from
+                      every origin until one is allowed.
                     </p>
                   ) : (
-                    <ul className="mt-1 space-y-0.5">
-                      {environment.allowedOrigins.map((origin) => (
-                        <li
-                          key={origin}
-                          className="truncate font-mono text-[11px] text-muted-foreground"
-                        >
-                          {origin}
+                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                      {environment.allowedOrigins.map((allowed) => (
+                        <li key={allowed}>
+                          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 py-1 pl-2 pr-1 font-mono text-[10px]">
+                            {allowed}
+                            <form action={removeAllowedOrigin}>
+                              <input
+                                type="hidden"
+                                name="projectId"
+                                value={project.id}
+                              />
+                              <input
+                                type="hidden"
+                                name="environmentId"
+                                value={environment.id}
+                              />
+                              <input type="hidden" name="origin" value={allowed} />
+                              <button
+                                type="submit"
+                                className="grid size-4 place-items-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                aria-label={`Remove ${allowed}`}
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </form>
+                          </span>
                         </li>
                       ))}
                     </ul>
                   )}
+
+                  <form action={addAllowedOrigin} className="mt-2 flex gap-1.5">
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <input
+                      type="hidden"
+                      name="environmentId"
+                      value={environment.id}
+                    />
+                    <input
+                      name="origin"
+                      type="url"
+                      required
+                      placeholder="http://localhost:3001"
+                      className="h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2 font-mono text-[11px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                    />
+                    <Button type="submit" variant="outline" size="sm" className="h-7 px-2 text-[11px]">
+                      Allow
+                    </Button>
+                  </form>
                 </div>
               </article>
             );
@@ -230,52 +324,99 @@ async function ProjectContent({
             Draft tour
           </h2>
           <span className="text-[11px] text-muted-foreground">
-            {steps.length === 0
+            {stepCount === 0
               ? "No steps yet"
-              : `${steps.length} step${steps.length === 1 ? "" : "s"}`}
+              : `${stepCount} step${stepCount === 1 ? "" : "s"}`}
           </span>
         </div>
 
-        {steps.length === 0 ? (
+        {flows.length === 0 || stepCount === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-border bg-muted/20 px-5 py-6 text-[12px] leading-relaxed text-muted-foreground">
-            Pick an element in the demo app to create the first step. Published
-            flows and the runtime that renders them come later.
+            Pick an element in the demo app to create the first step, then
+            publish the flow to serve it to the runtime.
           </p>
         ) : (
-          <ol className="mt-3 overflow-hidden rounded-xl border border-border/80 bg-card">
-            {steps.map((step, index) => {
-              const metadata = readMetadata(step.targetMetadata);
+          <div className="mt-3 space-y-3">
+            {flows.map((flow) => (
+              <article
+                key={flow.id}
+                className="overflow-hidden rounded-xl border border-border/80 bg-card"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-[13px] font-medium">{flow.name}</h3>
+                    {flow.latestVersion ? (
+                      <Badge variant="secondary" className="font-mono text-[10px]">
+                        live v{flow.latestVersion.version}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px] uppercase tracking-[0.08em]">
+                        draft
+                      </Badge>
+                    )}
+                    <span className="text-[11px] text-muted-foreground">
+                      {flow.steps.length} step{flow.steps.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
 
-              return (
-                <li
-                  key={step.id}
-                  className={
-                    index > 0
-                      ? "flex flex-wrap items-center gap-3 border-t border-border/70 px-4 py-3"
-                      : "flex flex-wrap items-center gap-3 px-4 py-3"
-                  }
-                >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-md border border-border bg-muted/40 font-mono text-[10px]">
-                    {step.position + 1}
-                  </span>
-                  <code className="min-w-0 flex-1 truncate font-mono text-[11px]">
-                    {step.targetSelector}
-                  </code>
-                  <code className="font-mono text-[11px] text-muted-foreground">
-                    {step.routePattern}
-                  </code>
-                  {metadata.health ? (
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] uppercase tracking-[0.08em]"
+                  <form action={publishFlow}>
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <input type="hidden" name="flowId" value={flow.id} />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      className="h-7 gap-1.5 px-2.5 text-[11px]"
+                      disabled={flow.steps.length === 0}
                     >
-                      {metadata.health.replace("_", " ")}
-                    </Badge>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
+                      <Rocket className="size-3" />
+                      {flow.latestVersion ? "Publish new version" : "Publish"}
+                    </Button>
+                  </form>
+                </div>
+
+                {flow.steps.length === 0 ? (
+                  <p className="px-4 py-3 text-[12px] text-muted-foreground">
+                    No steps yet.
+                  </p>
+                ) : (
+                  <ol>
+                    {flow.steps.map((step, index) => {
+                      const metadata = readMetadata(step.targetMetadata);
+
+                      return (
+                        <li
+                          key={step.id}
+                          className={
+                            index > 0
+                              ? "flex flex-wrap items-center gap-3 border-t border-border/70 px-4 py-3"
+                              : "flex flex-wrap items-center gap-3 px-4 py-3"
+                          }
+                        >
+                          <span className="grid size-6 shrink-0 place-items-center rounded-md border border-border bg-muted/40 font-mono text-[10px]">
+                            {step.position + 1}
+                          </span>
+                          <code className="min-w-0 flex-1 truncate font-mono text-[11px]">
+                            {step.targetSelector}
+                          </code>
+                          <code className="font-mono text-[11px] text-muted-foreground">
+                            {step.routePattern}
+                          </code>
+                          {metadata.health ? (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] uppercase tracking-[0.08em]"
+                            >
+                              {metadata.health.replace("_", " ")}
+                            </Badge>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </article>
+            ))}
+          </div>
         )}
       </section>
 
@@ -284,15 +425,18 @@ async function ProjectContent({
           What these keys are for
         </h2>
         <p className="mt-1.5 max-w-2xl text-[12px] leading-relaxed text-muted-foreground">
-          The runtime SDK will identify a project and its environment with the
-          public key. The picker already runs inside the demo app through a
-          single-use session; the delivery API and published-flow runtime are
-          the next milestone.
+          The runtime SDK identifies a project and its environment with the
+          public key. It fetches published snapshots from{" "}
+          <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+            GET /api/sdk/flows?key=…
+          </code>
+          , and the API only answers origins listed above. Nothing about the
+          draft — unpublished steps included — is delivered.
         </p>
         <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-          The draft tour above is edited by the picker. Publishing, reordering
-          and editing steps, rotating keys and restricting origins are not part
-          of this milestone.
+          Publishing is append-only: each publish stores a new immutable
+          version. Reordering and editing steps, rotating keys and per-step
+          copy controls are later milestones.
         </p>
       </section>
     </div>

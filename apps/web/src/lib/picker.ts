@@ -59,7 +59,7 @@ export async function createPickerSession(input: {
 
   const flow =
     (await db.flow.findFirst({
-      where: { projectId: project.id, status: "DRAFT" },
+      where: { projectId: project.id },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true },
     })) ??

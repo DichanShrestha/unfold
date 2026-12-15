@@ -20,7 +20,8 @@
     "db:deploy": "npm run db:deploy --workspace @onboarding/web",
     "db:studio": "npm run db:studio --workspace @onboarding/web",
     "verify:isolation": "npm run verify:isolation --workspace @onboarding/web",
-    "verify:picker": "npm run verify:picker --workspace @onboarding/web"
+    "verify:picker": "npm run verify:picker --workspace @onboarding/web",
+    "verify:delivery": "npm run verify:delivery --workspace @onboarding/web"
   },
   "devDependencies": {
     "eslint": "^10",

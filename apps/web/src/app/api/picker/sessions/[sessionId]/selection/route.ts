@@ -114,7 +114,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         data: {
           flowId: session.flowId,
           position: (last?.position ?? -1) + 1,
-          type: "tooltip",
+          type: "spotlight_tooltip",
           routePattern: selection.route,
           routeMatch: "exact",
           targetSelector: selection.selector,

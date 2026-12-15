@@ -4,10 +4,11 @@ A design-first platform for building interactive product onboarding: pick real
 elements in your app, attach steps, and publish flows that run inside your own
 product — no CSS or JavaScript required.
 
-**Status: Milestone 2 slice (picker proof of concept).** Google sign-in through
-Supabase, workspace and project creation with three environment keys, and an
-SDK-only picker that runs inside the demo app: hover, click, ranked selector,
-persisted draft step. The flow builder, publishing and the delivery runtime are
+**Status: Milestone 3 slice (runtime MVP).** Google sign-in through Supabase,
+workspace and project creation with three environment keys, an SDK-only picker
+that saves ranked selectors, and a published-flow runtime that runs inside the
+demo app: spotlight tooltips, two-route journeys, reload resume, pause on
+browser history, and an explicit Resume. The flow builder and analytics are
 next. See `docs/roadmap.md`.
 
 ## Repository layout
@@ -16,7 +17,7 @@ next. See `docs/roadmap.md`.
 apps/web         Dashboard + delivery API (Next.js 16, Tailwind 4, shadcn/ui, Prisma 7)
 apps/demo        Acme Studio — a small SaaS used as the customer's app
 packages/schemas Shared Zod contracts for flows, events, identity, picker
-packages/runtime Framework-independent runtime (route matching, selector ranking)
+packages/runtime Framework-independent runtime SDK: fetch, route match, spotlight, run state
 packages/picker  In-app element picker: overlay, capture, ranked selectors, no extension
 packages/ui      shadcn/ui primitives, dashboard only
 docs             Architecture, roadmap, risks, ADRs
@@ -35,6 +36,7 @@ npm install
 cp apps/web/.env.example apps/web/.env   # then edit the two URLs
 createdb onboarding_builder_dev          # if using local Postgres
 npm run db:migrate -- --name init        # creates tables
+cp apps/demo/.env.example apps/demo/.env.local   # then paste the development public key
 npm run dev                              # dashboard on http://localhost:3000
 npm run dev:demo                         # demo app on http://localhost:3001
 ```
@@ -58,6 +60,7 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run db:studio` | Open Prisma Studio |
 | `npm run verify:isolation` | Two-account tenant isolation check against the real DB |
 | `npm run verify:picker` | Picker session scope, expiry, single use and selector fallback |
+| `npm run verify:delivery` | Published-flow delivery, CORS/origin rules, snapshots and run-state guards |
 
 ## Verify the foundation
 
@@ -73,6 +76,14 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 - Project page → **Open picker in demo** — sends the browser to the demo with a
   30-minute, single-use picker session. Hover to highlight, click to save a
   draft step, then read it back under **Draft tour**. Both apps must be running.
+- Project page → **Publish** — snapshots the draft into an immutable
+  `flow_versions` row and marks the flow live. **Delivery and origins** edits
+  the exact origins the runtime may load from (`http://localhost:3001` for the
+  demo).
+- `http://localhost:3001` with a published flow and the demo's runtime key set
+  shows the tour: Back/Next/Finish, cross-route steps, reload resume, pause on
+  browser back, and a missing-target card. Open a picker session instead and the
+  runtime stays off.
 
 ## Environment
 
@@ -83,6 +94,8 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` also accepted) |
 | `NEXT_PUBLIC_DEMO_URL` | Link target for the dashboard's "demo app" button |
+| `NEXT_PUBLIC_ONBOARDING_KEY` | Demo app only: development environment public key |
+| `NEXT_PUBLIC_ONBOARDING_API_ORIGIN` | Demo app only: dashboard origin serving `/api/sdk/flows` |
 | `ALLOW_DEV_AUTH`, `DEV_AUTH_EMAIL`, `DEV_AUTH_PASSWORD` | Local-only session seam for automation; 404 in production |
 
 ## Documentation
@@ -99,5 +112,11 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 - The picker is SDK-only. There is no Chrome extension; this is a deliberate
   reversal of the original brief (ADR 0002). The session handoff uses a URL
   fragment capability, not `postMessage` (ADR 0008).
+- The runtime has no React or Next.js dependency. It injects inline-styled DOM
+  nodes from `packages/runtime` and is started by a small client component in
+  the demo (`RuntimeBridge`).
+- Published flows are public content. The environment key selects a project and
+  the origin allow-list keeps tours from running on other sites; neither is an
+  authentication secret (ADR 0009).
 - `packages/*` currently export TypeScript source directly. Publishable bundles
-  are deferred until the runtime exists in a form worth shipping.
+  and a measured KB budget are deferred until the runtime API stabilises.

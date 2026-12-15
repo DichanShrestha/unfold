@@ -21,7 +21,7 @@ export function pauseRun(
   reason: PauseReason,
   now: string = new Date().toISOString(),
 ): FlowRunState {
-  if (state.status === "paused") {
+  if (state.status !== "active") {
     return state;
   }
 
@@ -33,6 +33,10 @@ export function resumeRun(
   route: string,
   now: string = new Date().toISOString(),
 ): FlowRunState {
+  if (state.status === "completed") {
+    return state;
+  }
+
   return {
     ...state,
     status: "active",
@@ -69,4 +73,19 @@ export function canStartFlow(
   state: { completedAt?: string | null } | null,
 ): boolean {
   return state?.completedAt == null;
+}
+
+/** Marks the run finished and remembers when, so it is never replayed. */
+export function completeRun(
+  state: FlowRunState,
+  now: string = new Date().toISOString(),
+): FlowRunState {
+  return {
+    ...state,
+    status: "completed",
+    completedAt: now,
+    pausedReason: undefined,
+    pausedAt: undefined,
+    updatedAt: now,
+  };
 }

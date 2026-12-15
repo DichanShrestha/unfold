@@ -17,7 +17,8 @@
     "verify:picker": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-picker.ts",
     "predev": "prisma generate",
     "prebuild": "prisma generate",
-    "pretypecheck": "prisma generate"
+    "pretypecheck": "prisma generate",
+    "verify:delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-delivery.ts"
   },
   "dependencies": {
     "@onboarding/schemas": "*",

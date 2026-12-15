@@ -1,6 +1,6 @@
 # Architecture
 
-## What exists today (Milestone 2 slice)
+## What exists today (Milestone 3 slice)
 
 ```
 onboarding-builder/
@@ -9,7 +9,7 @@ onboarding-builder/
 │   └── demo/           A small customer-like SaaS used to test the product
 ├── packages/
 │   ├── schemas/        Shared Zod contracts (flow, events, identity, picker)
-│   ├── runtime/        Framework-independent runtime; pure helpers so far
+│   ├── runtime/        Framework-independent runtime SDK (fetch, route, spotlight)
 │   ├── picker/         In-app element picker (overlay, capture, API client)
 │   └── ui/             shadcn/ui primitives for the dashboard
 └── docs/               This architecture, roadmap, risks, ADRs
@@ -20,7 +20,7 @@ Boundaries are enforced by convention and by imports, not by tooling yet:
 | Package | May import | Must never import |
 | --- | --- | --- |
 | `apps/web` | `schemas`, `ui` | `runtime` internals, `demo` |
-| `apps/demo` | `picker` (the SDK a customer would install) | `ui`, `schemas`, `runtime`, `web` |
+| `apps/demo` | `picker`, `runtime` (the SDKs a customer would install) | `ui`, `schemas`, `web` |
 | `packages/runtime` | `schemas` | React, Next.js, `ui`, `web` |
 | `packages/picker` | `schemas` | React, Next.js, `ui`, `web` |
 | `packages/ui` | React, Base UI | `web`, `runtime`, `picker` |
@@ -39,9 +39,11 @@ runtime leakage.
    the picker highlights hovered elements, captures a click, and sends the
    ranked selection straight to the dashboard's picker API. There is no browser
    extension and no `window.opener` dependency (ADR 0008).
-3. **Runtime — `packages/runtime`.** Loads published flows, resolves targets,
-   renders steps, handles same-origin route transitions, and emits a narrow
-   event stream.
+3. **Runtime — `packages/runtime`.** `startRuntime()` fetches published flows
+   from the delivery API, resolves targets, renders spotlight tooltips, keeps
+   same-origin multi-route runs alive, and stores run state in `localStorage`.
+   It depends on no React, Next.js or UI package. The event stream is not sent
+   anywhere yet; the SDK only exposes an `onEvent` hook.
 
 ## Accounts and sessions
 
@@ -132,10 +134,12 @@ per-step writes, ordering, and partial updates. Publishing serialises the
 current draft into an immutable `flow_versions.definition` JSON document,
 validated against `publishedFlowDefinitionSchema`.
 
-The runtime only ever reads published versions. Editing a live flow therefore
-cannot change a run that is already in progress, and rolling back is a pointer
-change rather than a data migration. A draft that cannot be validated cannot be
-published.
+The runtime only ever reads published versions through the delivery API.
+Publishing is append-only: each publish creates the next version, so earlier
+snapshots stay intact and draft edits never alter them. A draft that cannot be
+validated cannot be published. Version pinning per run and rollback are
+Milestone 4; today a run that reloads after a re-publish continues against the
+latest snapshot.
 
 ## Picker sessions
 
@@ -143,8 +147,9 @@ The picker is a capability flow, not a login:
 
 1. The project page's Server Action checks membership, then creates a
    `PickerSession` row: random id, development environment (falling back to the
-   first), the project's oldest draft flow (created on demand), the demo origin,
-   the dashboard origin, and a 30-minute expiry.
+   first), the project's oldest flow (created on demand, reused after publish
+   so picks keep landing in the same draft), the demo origin, the dashboard
+   origin, and a 30-minute expiry.
 2. The browser is redirected to
    `<demo>/#onboarding_picker=<id>&dashboard_origin=<origin>`. The fragment is
    not sent to the demo server, `Referer`, or access logs.
@@ -161,8 +166,35 @@ The picker is a capability flow, not a login:
 Selector generation happens in the customer page (`packages/picker`): the click
 becomes ranked candidates, the best unique one is stored, and
 `targetMetadata` keeps the full candidate list plus the element description and
-health for later fallback and diagnostics. `packages/runtime` already exports
-`resolveTarget`, which walks that list in ranked order.
+health for later fallback and diagnostics. `packages/runtime` exports
+`resolveTarget`, which walks that list in ranked order; the runtime uses it, so
+a renamed element falls back instead of breaking the step.
+
+## Delivery and the runtime
+
+The customer adds the SDK with a public environment key. That key is not a
+secret: it selects the environment, and the request `Origin` must exactly match
+one of the environment's allow-listed origins (ADR 0009).
+
+1. `RuntimeBridge` starts `startRuntime({ projectKey, apiOrigin })` once the
+   page is hydrated. It stays off while a picker session is active.
+2. The SDK calls `GET <apiOrigin>/api/sdk/flows?key=…` with
+   `credentials: "omit"`. The dashboard resolves the environment, checks the
+   origin, and returns the latest valid `flow_versions` snapshot of every
+   `PUBLISHED` flow with `Vary: Origin`, no cookies, and a short private cache.
+3. The SDK matches `location.pathname` against the first step of each flow and
+   starts the first eligible one, or resumes a stored run for the current route.
+4. Run state is persisted per `projectKey` + flow in `localStorage`, with a
+   seven-day expiry and the browser origin recorded. A reload continues the
+   same step; browser back/forward pauses it; a finished or dismissed run is
+   never chosen again.
+5. Cross-route steps use tour-initiated `location.assign`, which keeps the run
+   active. After the next page loads, the persisted step matches the new route
+   and renders immediately.
+
+CORS here protects customers from tours executing on the wrong site; it is not
+a confidentiality boundary. Published flow definitions are public content, and
+a non-browser client can forge an `Origin`.
 
 ## Multi-route journeys
 
@@ -182,9 +214,9 @@ session-continuity model.
 - A completed flow never restarts because of a history change.
 
 The executable contract is `packages/runtime/src/run-state.ts`
-(`pauseRun`, `resumeRun`, `shouldAutoResume`, `canStartFlow`); the persisted
-shape is `flowRunStateSchema` (`status`, `pausedReason`, `completedStepIds`,
-`expiresAt`, `lastRoute`).
+(`pauseRun`, `resumeRun`, `completeRun`, `shouldAutoResume`, `canStartFlow`);
+the persisted shape is `flowRunStateSchema` (`status`, `pausedReason`,
+`completedStepIds`, `completedAt`, `expiresAt`, `lastRoute`).
 
 ## Selector strategy
 
@@ -204,7 +236,7 @@ are rejected rather than stored.
 
 ## Data model
 
-Milestone 1 schema (`apps/web/prisma/schema.prisma`):
+Milestone 3 schema (`apps/web/prisma/schema.prisma`):
 
 - `User` (id = Supabase `sub`) → `Membership` → `Organization`
 - `Organization` → `Project` → `Environment`
@@ -214,10 +246,12 @@ Milestone 1 schema (`apps/web/prisma/schema.prisma`):
   expiry, `consumedAt` for single use
 
 Each `Environment` has a public key and `allowedOrigins`. Public keys identify
-an environment; they do not authorise writes. Rotation and origin editing are
-not part of this milestone.
+an environment and are safe in the browser; they do not authorise writes.
+Origins are editable per environment from the project page. Key rotation is not
+built yet.
 
-Still deferred: `FlowRun`, `FlowEvent`, activation rules, theming, and billing.
+Still deferred: server-side `FlowRun`/`FlowEvent` storage, activation rules,
+version pinning/rollback, theming, and billing.
 
 ## Rendering and caching
 

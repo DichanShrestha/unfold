@@ -43,14 +43,21 @@ scope for the runtime MVP.
 redirect, or a client-side transition that fails. The runtime must survive all
 four without showing a step on the wrong page or resuming twice.
 
-**Mitigation.** Persist `{ stepId, lastRoute, expiresAt }` in `sessionStorage`,
-mirror to the server, and only resume when the current route matches the step's
-route rule and the run has not expired. The demo app deliberately includes a
-full-page reload link and a delayed-rendering target so this is tested against
-real behaviour rather than a mock.
+**Mitigation.** Run state is persisted per project and flow in `localStorage`
+(`stepId`, `completedStepIds`, `lastRoute`, `expiresAt`, `completedAt`) and only
+resumes when the current route matches the step's route rule and the run has not
+expired. Tour-initiated navigation marks the run active before `location.assign`
+so the next document continues the same step. SPA route changes the tour did not
+initiate, and browser back/forward, pause the run and show an explicit Resume;
+completed runs are never selected again. The Milestone 3 slice was exercised on
+the demo across `/` and `/projects/new`, including a mid-flow reload and a
+history back.
 
-**Unresolved.** Browser-back during a run. The current plan pauses instead of
-replaying; this needs a product decision in Milestone 3.
+**Unresolved.** The runtime polls `location.pathname` every 400ms rather than
+subscribing to a router. That is framework-agnostic and adequate for the demo,
+but a host app that changes routes without changing the path, or uses heavy
+view transitions, may pause at an awkward moment. A documented adapter hook is
+the likely follow-up.
 
 ### 4. Cross-origin journeys
 
@@ -159,10 +166,28 @@ read the project name and flow name.
 **Mitigation.** The id is random (uuid v4), deleted from the URL's query string
 and carried in the fragment so third-party assets and access logs never see it,
 expires after 30 minutes, and is consumed inside the same transaction that
-writes the step. CORS is limited to the recorded origin with no credentials, so
+writes the step. The picker is disabled while a published tour is running, and
+vice versa, so the two overlays cannot both act on one click. CORS is limited to the recorded origin with no credentials, so
 a leaked id is useless from any other site. The dashboard requires a real
 session and membership before minting one.
 
 **Unresolved.** If the demo origin is compromised, the token is replayable
 within its lifetime. Shortening the TTL or binding the session to a nonce
 returned by the overlay would narrow that window; neither is needed yet.
+
+### 11. Published flows are public content
+
+**Risk.** Anyone who learns an environment public key can call the delivery API
+with a forged `Origin` header and read every published step. The origin
+allow-list is a CORS rule that browsers enforce; it is not authentication.
+
+**Mitigation.** Published flow definitions are content the customer already
+ships to every visitor's browser, so confidentiality was never the goal. Keys
+only select an environment; they cannot write, publish, or read drafts. The
+dashboard requires a real session and membership before anything is published
+or an origin is changed. Responses are `Vary: Origin` with a short private
+cache so a shared cache cannot cross origins.
+
+**Unresolved.** If a customer ever puts sensitive copy in a tour (an internal
+URL, a promo code), a signed delivery token or a proxy is required. Do not
+describe the public key as secret in UI or docs.

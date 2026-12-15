@@ -1,10 +1,10 @@
 /**
  * @onboarding/runtime
  *
- * Milestone 0: shared route matching and selector ranking only.
- * Milestone 1 adds the executable run-state contract for pause/resume.
- * The SDK entry point (mounting spotlights, resuming runs across routes,
- * sending events) is intentionally not implemented yet — see docs/roadmap.md.
+ * Milestone 0: shared route matching and selector ranking.
+ * Milestone 1: the executable run-state contract for pause/resume.
+ * Milestone 3: `startRuntime`, the DOM-only SDK that fetches published flows
+ * from the delivery API and renders spotlight tooltips inside a customer app.
  */
 export { matchRoute, normalizePath } from "./route";
 export {
@@ -17,8 +17,15 @@ export {
 } from "./selector";
 export {
   canStartFlow,
+  completeRun,
   pauseRun,
   resumeRun,
   shouldAutoResume,
   type PauseReason,
 } from "./run-state";
+export {
+  startRuntime,
+  type RuntimeEvent,
+  type RuntimeHandle,
+  type RuntimeOptions,
+} from "./sdk";

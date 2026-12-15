@@ -128,6 +128,8 @@ export type DraftStepSummary = {
 export type DraftFlowSummary = {
   id: string;
   name: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  latestVersion: { version: number; publishedAt: Date } | null;
   steps: DraftStepSummary[];
 };
 
@@ -139,7 +141,7 @@ export async function listDraftFlowsForProject(
   userId: string,
   projectId: string,
 ): Promise<DraftFlowSummary[]> {
-  return getDb().flow.findMany({
+  const flows = await getDb().flow.findMany({
     where: {
       projectId,
       project: { organization: { memberships: { some: { userId } } } },
@@ -148,6 +150,12 @@ export async function listDraftFlowsForProject(
     select: {
       id: true,
       name: true,
+      status: true,
+      versions: {
+        orderBy: { version: "desc" },
+        take: 1,
+        select: { version: true, publishedAt: true },
+      },
       steps: {
         orderBy: { position: "asc" },
         select: {
@@ -163,4 +171,9 @@ export async function listDraftFlowsForProject(
       },
     },
   });
+
+  return flows.map(({ versions, ...flow }) => ({
+    ...flow,
+    latestVersion: versions[0] ?? null,
+  }));
 }

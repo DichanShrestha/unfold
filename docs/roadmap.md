@@ -97,17 +97,59 @@ capture, session handshake, selector ranking, and a saved target. No extension.
 step copy, spotlights and the runtime overlay. Those stay behind Milestone 3 so
 the picker is proven before a builder is designed around it.
 
-## Milestone 3 — Runtime MVP
+## Milestone 3 — Runtime MVP 🟡 Slice shipped
 
-Published flow delivery, spotlight and modal steps, same-origin multi-route
-continuity, completion conditions, and the event stream.
+Published flow delivery, spotlight steps, same-origin multi-route continuity,
+and the pause/resume/completion guarantees.
+
+**Delivered**
+
+- Project page actions publish the oldest draft into a validated,
+  append-only `flow_versions` snapshot and update the flow to `PUBLISHED`.
+  Re-publishing creates the next version; earlier snapshots stay immutable,
+  and draft edits never alter them. A run that reloads after a re-publish
+  resumes against the latest snapshot because the runtime does not pin a
+  version yet (Milestone 4).
+- Environment cards edit `allowed_origins` in place (add/remove chips). Origins
+  are canonicalized to scheme/host/port.
+- `GET /api/sdk/flows?key=…` resolves the environment public key, requires the
+  request origin to be on that environment's allow-list, and serves the latest
+  valid snapshot of every published flow with `Vary: Origin` and no
+  credentials (ADR 0009). `OPTIONS` answers preflight for allowed origins only.
+- `startRuntime({ projectKey, apiOrigin })` in `packages/runtime` fetches flows,
+  matches `location.pathname`, and renders a spotlit target plus tooltip with
+  Back/Next/Finish. It depends on no framework and no React.
+- Runs persist in `localStorage` per project and flow: a reload resumes the
+  same step; a completed or dismissed flow never starts again.
+- Browser back/forward and ordinary SPA navigation pause the run, keep its step
+  and completed steps, and show an explicit Resume. Tour-initiated Next/Resume
+  navigation stays active across a full page load.
+- A selector that no longer resolves shows an in-page "couldn't find this
+  element" card with Skip step / Close tour. `resolveTarget` walks the ranked
+  candidates first.
+- `npm run verify:delivery` checks authorization, CORS/HTTP, latest-version
+  selection, draft immutability and the run-state guards against the real
+  database.
 
 **Acceptance criteria**
 
-- A three-step, two-route flow runs end to end in `apps/demo`.
-- A full page reload mid-flow resumes at the correct step.
-- A missing target shows a sensible fallback instead of a broken overlay.
-- The runtime ships no React dependency and stays under the agreed KB budget.
+- ✅ A four-step, two-route flow runs end to end in `apps/demo` (`/` → step 1,
+  step 2; step 3 on `/projects/new`; step 4 back on `/`).
+- ✅ A full page reload mid-flow resumes at the correct step with the run still
+  active.
+- ✅ A missing target shows a readable fallback card instead of a broken
+  overlay.
+- ✅ Pausing on browser back preserves two completed steps; Resume returns to
+  the paused step instead of replaying them.
+- ✅ The runtime package has no React dependency (it imports only
+  `@onboarding/schemas`). A KB budget has not been set or measured yet.
+- ⏳ Completion conditions beyond the button (`target_click`, `event`,
+  `route_reached`) and the event stream are not implemented; analytics is
+  Milestone 4.
+
+**Not in this milestone:** editing or reordering steps, step copy controls,
+welcome-modal steps, version history/rollback, activation rules, event
+ingestion, and key rotation.
 
 ## Milestone 4 — Publishing and analytics
 

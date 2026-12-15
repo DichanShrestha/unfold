@@ -86,7 +86,56 @@ without `Access-Control-Allow-Origin`, an invalid body gets `422`, and a
 consumed session gets a readable `404`. These were verified by hand with `curl`;
 `verify:picker` covers the same rules at the data layer.
 
+## Runtime checks (Milestone 3)
+
+### Automated
+
+```bash
+npm run verify:delivery
+```
+
+Seeds a project with two environments and publishes real snapshots, then
+asserts: public-key lookup, exact-origin authorization (allowed, other, missing
+`Origin`), CORS headers, latest-version selection, draft edits not mutating a
+published snapshot, draft flows excluded, malformed snapshots skipped, and the
+run-state guards (pause keeps the step and completed ids, completion blocks
+every restart, two-route matching). When the dashboard is running it also checks
+the HTTP contract: `200` + `Access-Control-Allow-Origin` for an allowed origin,
+`403` without it for another origin, `403` with no origin, `204` preflight,
+`404` for an unknown key, and `Vary: Origin`. It deletes its rows afterwards.
+
+The demo needs its runtime configuration in `apps/demo/.env.local`:
+
+```bash
+NEXT_PUBLIC_ONBOARDING_KEY="<development public key>"
+NEXT_PUBLIC_ONBOARDING_API_ORIGIN="http://localhost:3000"
+```
+
+### In a real browser
+
+Publish a flow and allow `http://localhost:3001` from the project page, then
+open the demo:
+
+- Step 1 appears spotlit; Next walks the steps on `/`.
+- Next on a step whose route is `/projects/new` navigates there and step 3
+  renders on the new page, still active.
+- Reload mid-flow: the same step reappears from `localStorage`.
+- Browser back: the tour pauses with a "Tour paused" pill, the persisted state
+  keeps `completedStepIds`, and **Resume** returns to the paused step. It never
+  replays finished steps.
+- Finish: the run becomes `completed` with `completedAt`; reloading the demo
+  shows no tour.
+- A step whose selector no longer resolves shows the "couldn't find this
+  element" card with Skip step / Close tour instead of a broken overlay.
+- A page with no published flow, or the demo opened before a flow is published,
+  injects nothing.
+
+These were verified end to end against `apps/demo` on :3001. The runtime is not
+covered by a DOM test suite yet; the state machine and delivery rules are
+covered by `verify:delivery`.
+
 ## Later
 
 Replace the dev seam with a proper Playwright login (service-role-created
-session or storage-state) when there is an E2E suite.
+session or storage-state) when there is an E2E suite. Add a Playwright spec for
+the runtime once there is one; today the browser walkthrough is manual.

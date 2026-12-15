@@ -34,9 +34,12 @@ shape in `flowRunStateSchema`.
 
 - The runtime must know whether a navigation was tour-initiated. That is a flag
   set before it navigates, not a heuristic based on timing.
-- Auto-resume is narrow: only a `browser_history` pause, on the same route the
-  step belongs to, resumes without asking. Everything else waits for the user.
+- The first runtime does not auto-resume: even a `browser_history` pause waits
+  for the user's explicit **Resume**. `shouldAutoResume` stays in the contract
+  in case a later milestone wants a narrow exception, but it is not used today.
 - Users can abandon a paused run by navigating on; it expires via `expiresAt`
   rather than resuming days later.
-- Analytics receives `flow_paused` / `flow_resumed`, so drop-off caused by
-  history navigation is visible instead of hidden.
+- Once event ingestion lands, analytics will receive `flow_paused` /
+  `flow_resumed`, so drop-off caused by history navigation is visible instead
+  of hidden. The runtime currently only exposes these through its `onEvent`
+  hook.

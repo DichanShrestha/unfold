@@ -1,0 +1,977 @@
+import {
+  flowRunStateSchema,
+  publishedFlowsResponseSchema,
+  type FlowRunState,
+  type FlowStep,
+  type PublishedFlowDefinition,
+  type SelectorCandidate,
+  type StepTarget,
+} from "@onboarding/schemas";
+import { matchRoute, normalizePath } from "./route";
+import { canStartFlow, completeRun, pauseRun, resumeRun } from "./run-state";
+import { resolveTarget } from "./selector";
+
+/**
+ * Framework-independent runtime SDK.
+ *
+ * The SDK only reads `location.pathname` and the DOM, so it behaves the same
+ * in Next.js, React Router, SvelteKit or a server-rendered page. It never asks
+ * the host app for a component tree.
+ *
+ * Guarantees this milestone implements:
+ * - a tour is chosen by route and resumes across full page loads
+ * - browser back/forward PAUSES the run; only Resume continues it
+ * - tour-initiated navigation (Next on a step that lives on another route)
+ *   keeps the run active
+ * - a completed or dismissed flow never restarts
+ * - a missing target is reported on the page instead of throwing
+ */
+
+export type RuntimeOptions = {
+  /** Public environment key. Not a secret; safe in the browser. */
+  projectKey: string;
+  /** Origin of the onboarding dashboard, e.g. https://app.example.com. */
+  apiOrigin: string;
+  /** Optional diagnostic hook; never receives page content. */
+  onEvent?: (event: RuntimeEvent) => void;
+};
+
+export type RuntimeEvent = {
+  name:
+    | "flow_started"
+    | "step_viewed"
+    | "step_completed"
+    | "step_skipped"
+    | "target_missing"
+    | "flow_completed"
+    | "flow_dismissed"
+    | "flow_paused"
+    | "flow_resumed";
+  flowId: string;
+  stepId?: string;
+  route: string;
+};
+
+export type RuntimeHandle = {
+  /** Explicit resume, same as the paused pill's button. */
+  resume: () => void;
+  destroy: () => void;
+};
+
+const RUN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const Z_SPOTLIGHT = 2147483000;
+const Z_TOOLTIP = 2147483001;
+const Z_PILL = 2147483002;
+const FALLBACK_CANDIDATE_SCORE = 50;
+
+type ActiveRun = {
+  flow: PublishedFlowDefinition;
+  state: FlowRunState;
+};
+
+type StoredState = FlowRunState;
+
+export function startRuntime(options: RuntimeOptions): RuntimeHandle {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { resume() {}, destroy() {} };
+  }
+
+  let destroyed = false;
+  let flows: PublishedFlowDefinition[] = [];
+  let active: ActiveRun | null = null;
+  let spotlight: HTMLDivElement | null = null;
+  let tooltip: HTMLDivElement | null = null;
+  let missingCard: HTMLDivElement | null = null;
+  let pausedPill: HTMLDivElement | null = null;
+  let trackedElement: Element | null = null;
+  let watchedPath = normalizePath(window.location.pathname);
+  let frame = 0;
+  let interval = 0;
+  let pendingResume = false;
+
+  const runKey = (flowId: string) =>
+    `onboarding:run:${options.projectKey}:${flowId}`;
+
+  const visitorId = (() => {
+    const key = `onboarding:visitor:${options.projectKey}`;
+    const existing = readRaw(key);
+
+    if (existing && existing.length >= 8) {
+      return existing;
+    }
+
+    const id =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `visitor-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    writeRaw(key, id);
+    return id;
+  })();
+
+  function emit(event: Omit<RuntimeEvent, "route">) {
+    try {
+      options.onEvent?.({ ...event, route: normalizePath(window.location.pathname) });
+    } catch {
+      // A host callback must never break the tour.
+    }
+  }
+
+  function readState(flowId: string): StoredState | null {
+    const raw = readRaw(runKey(flowId));
+
+    if (!raw) {
+      return null;
+    }
+
+    try {
+      const parsed = flowRunStateSchema.safeParse(JSON.parse(raw));
+
+      if (!parsed.success) {
+        removeRaw(runKey(flowId));
+        return null;
+      }
+
+      if (
+        parsed.data.origin !== window.location.origin ||
+        Date.parse(parsed.data.expiresAt) <= Date.now()
+      ) {
+        removeRaw(runKey(flowId));
+        return null;
+      }
+
+      return parsed.data;
+    } catch {
+      removeRaw(runKey(flowId));
+      return null;
+    }
+  }
+
+  function saveState(state: FlowRunState) {
+    writeRaw(runKey(state.flowId), JSON.stringify(state));
+  }
+
+  function stepIndex(flow: PublishedFlowDefinition, state: FlowRunState): number {
+    const index = flow.steps.findIndex((step) => step.id === state.stepId);
+    return index === -1 ? 0 : index;
+  }
+
+  function stepRouteMatches(step: FlowStep): boolean {
+    return step.target
+      ? matchRoute(window.location.pathname, step.target.route)
+      : false;
+  }
+
+  function candidatesFor(target: StepTarget): SelectorCandidate[] {
+    if (target.candidates.length > 0) {
+      return [...target.candidates];
+    }
+
+    return [
+      {
+        selector: target.selector,
+        strategy: "semantic",
+        score: FALLBACK_CANDIDATE_SCORE,
+        unique: true,
+      },
+    ];
+  }
+
+  function clearStepUi() {
+    spotlight?.remove();
+    tooltip?.remove();
+    missingCard?.remove();
+    spotlight = null;
+    tooltip = null;
+    missingCard = null;
+    trackedElement = null;
+  }
+
+  function clearPill() {
+    pausedPill?.remove();
+    pausedPill = null;
+  }
+
+  function clearAll() {
+    clearStepUi();
+    clearPill();
+  }
+
+  function createState(flow: PublishedFlowDefinition, now = Date.now()): FlowRunState {
+    const iso = new Date(now).toISOString();
+    const first = flow.steps[0];
+
+    return flowRunStateSchema.parse({
+      runId:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `run-${Math.random().toString(36).slice(2)}`,
+      flowId: flow.flowId,
+      flowVersion: flow.version,
+      userId: visitorId,
+      origin: window.location.origin,
+      stepId: first?.id ?? "step-1",
+      completedStepIds: [],
+      status: "active",
+      startedAt: iso,
+      updatedAt: iso,
+      lastRoute: normalizePath(window.location.pathname),
+      expiresAt: new Date(now + RUN_TTL_MS).toISOString(),
+    });
+  }
+
+  function findExistingRun(): ActiveRun | null {
+    let candidate: ActiveRun | null = null;
+
+    for (const flow of flows) {
+      const state = readState(flow.flowId);
+
+      if (!state || state.status === "completed" || !canStartFlow(state)) {
+        continue;
+      }
+
+      if (
+        !candidate ||
+        Date.parse(state.updatedAt) > Date.parse(candidate.state.updatedAt)
+      ) {
+        candidate = { flow, state };
+      }
+    }
+
+    return candidate;
+  }
+
+  function eligibleFlowForRoute(): PublishedFlowDefinition | null {
+    for (const flow of flows) {
+      const state = readState(flow.flowId);
+
+      if (state && !canStartFlow(state)) {
+        // Completed or dismissed: never auto-start again.
+        continue;
+      }
+
+      const first = flow.steps[0];
+
+      if (first?.target && stepRouteMatches(first)) {
+        return flow;
+      }
+    }
+
+    return null;
+  }
+
+  function evaluate() {
+    if (destroyed) return;
+
+    if (active && active.state.status === "completed") {
+      active = null;
+    }
+
+    if (pendingResume) {
+      pendingResume = false;
+      void resumeActive();
+      return;
+    }
+
+    if (active) {
+      if (active.state.status === "paused") {
+        clearStepUi();
+        renderPausedPill();
+        return;
+      }
+
+      const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+      if (step && stepRouteMatches(step)) {
+        renderStep();
+      } else {
+        active.state = pauseRun(active.state, "browser_history");
+        saveState(active.state);
+        emit({ name: "flow_paused", flowId: active.flow.flowId });
+        clearStepUi();
+        renderPausedPill();
+      }
+
+      return;
+    }
+
+    const existing = findExistingRun();
+
+    if (existing) {
+      active = existing;
+
+      if (existing.state.status === "active") {
+        const step = existing.flow.steps[stepIndex(existing.flow, existing.state)];
+
+        if (step && stepRouteMatches(step)) {
+          renderStep();
+          return;
+        }
+
+        // The stored step belongs to another route. That is what a browser
+        // back or a restored tab looks like after a full page load, so pause
+        // instead of drawing the step on the wrong page.
+        active.state = pauseRun(active.state, "browser_history");
+        saveState(active.state);
+        emit({ name: "flow_paused", flowId: active.flow.flowId });
+      }
+
+      renderPausedPill();
+      return;
+    }
+
+    const flow = eligibleFlowForRoute();
+
+    if (!flow) {
+      return;
+    }
+
+    const state = createState(flow);
+    saveState(state);
+    active = { flow, state };
+    emit({ name: "flow_started", flowId: flow.flowId });
+    renderStep();
+  }
+
+  function renderStep() {
+    if (!active || destroyed) return;
+
+    const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+    if (!step) {
+      finish(false);
+      return;
+    }
+
+    clearStepUi();
+    clearPill();
+
+    if (step.type === "spotlight_tooltip" && step.target) {
+      const result = resolveTarget(document, candidatesFor(step.target));
+
+      if (!result || !(result.element instanceof Element)) {
+        emit({ name: "target_missing", flowId: active.flow.flowId, stepId: step.id });
+        renderMissing(step);
+        return;
+      }
+
+      trackedElement = result.element;
+      const rect = result.element.getBoundingClientRect();
+      spotlight = document.createElement("div");
+      spotlight.setAttribute("aria-hidden", "true");
+      spotlight.style.cssText = [
+        "position:fixed",
+        "pointer-events:none",
+        "border-radius:10px",
+        `box-shadow:0 0 0 9999px rgba(9,9,11,0.55)`,
+        "outline:2px solid rgba(99,102,241,0.9)",
+        "outline-offset:2px",
+        `z-index:${Z_SPOTLIGHT}`,
+        "transition:all 120ms ease",
+      ].join(";");
+      placeSpotlight(rect);
+      document.body.appendChild(spotlight);
+      tooltip = renderTooltip(step, rect);
+      emit({ name: "step_viewed", flowId: active.flow.flowId, stepId: step.id });
+      return;
+    }
+
+    missingCard = renderCenteredCard(step);
+    missingCard.dataset.state = "welcome";
+
+    const actions = missingCard.querySelector("[data-runtime-actions]");
+
+    if (actions) {
+      const index = stepIndex(active.flow, active.state);
+
+      if (index > 0) {
+        const back = actionButton(
+          step.presentation.secondaryActionLabel ?? "Back",
+          "ghost",
+        );
+        back.addEventListener("click", goBack);
+        actions.appendChild(back);
+      }
+
+      const label =
+        step.presentation.primaryActionLabel ??
+        (index >= active.flow.steps.length - 1 ? "Finish" : "Next");
+      const next = actionButton(label, "primary");
+      next.addEventListener("click", () => advance(true));
+      actions.appendChild(next);
+    }
+  }
+
+  function placeSpotlight(rect: DOMRect) {
+    if (!spotlight) return;
+
+    spotlight.style.left = `${rect.left - 6}px`;
+    spotlight.style.top = `${rect.top - 6}px`;
+    spotlight.style.width = `${Math.max(rect.width + 12, 4)}px`;
+    spotlight.style.height = `${Math.max(rect.height + 12, 4)}px`;
+  }
+
+  function renderTooltip(step: FlowStep, rect: DOMRect): HTMLDivElement {
+    const card = buildCard(step);
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "false");
+    card.setAttribute("aria-label", step.title ?? "Onboarding step");
+    card.style.position = "fixed";
+    card.style.zIndex = String(Z_TOOLTIP);
+    card.style.maxWidth = "min(340px, calc(100vw - 24px))";
+    card.style.pointerEvents = "auto";
+    document.body.appendChild(card);
+    positionTooltip(card, step, rect);
+
+    return card;
+  }
+
+  function positionTooltip(card: HTMLElement, step: FlowStep, rect: DOMRect) {
+    const width = card.offsetWidth;
+    const height = card.offsetHeight;
+    const margin = 12;
+    const gap = 14;
+
+    let top = rect.bottom + gap;
+    let left = rect.left;
+
+    if (step.placement === "top") {
+      top = rect.top - height - gap;
+    } else if (step.placement === "auto" && top + height > window.innerHeight - margin) {
+      top = rect.top - height - gap;
+    }
+
+    if (step.placement === "center") {
+      top = (window.innerHeight - height) / 2;
+      left = (window.innerWidth - width) / 2;
+    }
+
+    if (step.placement === "left") {
+      left = rect.left - width - gap;
+      top = rect.top;
+    } else if (step.placement === "right") {
+      left = rect.right + gap;
+      top = rect.top;
+    }
+
+    left = Math.min(Math.max(left, margin), window.innerWidth - width - margin);
+    top = Math.min(Math.max(top, margin), window.innerHeight - height - margin);
+
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+  }
+
+  function renderMissing(step: FlowStep) {
+    if (!active) return;
+
+    clearStepUi();
+    const card = renderCenteredCard(
+      step,
+      "We couldn't find this element on this page. It may have changed since the step was recorded.",
+    );
+    card.dataset.state = "missing";
+
+    const actions = card.querySelector("[data-runtime-actions]");
+
+    if (actions) {
+      const skip = actionButton("Skip step", "primary");
+      skip.addEventListener("click", () => {
+        emit({
+          name: "step_skipped",
+          flowId: active?.flow.flowId ?? "",
+          stepId: step.id,
+        });
+        advance(false);
+      });
+
+      const close = actionButton("Close tour", "ghost");
+      close.addEventListener("click", () => finish(true));
+
+      actions.appendChild(skip);
+      actions.appendChild(close);
+    }
+
+    missingCard = card;
+  }
+
+  function renderCenteredCard(step: FlowStep, message?: string): HTMLDivElement {
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText = [
+      "position:fixed",
+      "inset:0",
+      "display:grid",
+      "place-items:center",
+      "padding:16px",
+      "pointer-events:none",
+      `z-index:${Z_TOOLTIP}`,
+    ].join(";");
+
+    const card = buildCard(step, false);
+    card.style.position = "relative";
+    card.style.pointerEvents = "auto";
+    card.style.maxWidth = "380px";
+
+    if (message) {
+      const copy = document.createElement("p");
+      copy.textContent = message;
+      copy.style.cssText =
+        "margin:8px 0 0;font-size:13px;line-height:1.55;color:#52525b;";
+      card.appendChild(copy);
+    }
+
+    const actions = document.createElement("div");
+    actions.dataset.runtimeActions = "";
+    actions.style.cssText =
+      "display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;";
+    card.appendChild(actions);
+
+    wrapper.appendChild(card);
+    document.body.appendChild(wrapper);
+    return wrapper;
+  }
+
+  function buildCard(step: FlowStep, withActions = true): HTMLDivElement {
+    const card = document.createElement("div");
+    card.style.cssText = [
+      "box-sizing:border-box",
+      "padding:14px 16px",
+      "border-radius:14px",
+      "border:1px solid rgba(9,9,11,0.08)",
+      "background:#ffffff",
+      "color:#18181b",
+      "font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif",
+      "box-shadow:0 18px 48px rgba(9,9,11,0.24)",
+      "width:320px",
+    ].join(";");
+
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;align-items:flex-start;gap:8px;";
+
+    const heading = document.createElement("div");
+    heading.style.cssText = "min-width:0;flex:1;";
+
+    if (step.presentation.showProgress && active) {
+      const progress = document.createElement("p");
+      const total = active.flow.steps.length;
+      const current = stepIndex(active.flow, active.state) + 1;
+      progress.textContent = `Step ${current} of ${total}`;
+      progress.style.cssText =
+        "margin:0;font-size:10px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#71717a;";
+      heading.appendChild(progress);
+    }
+
+    const title = document.createElement("h2");
+    title.textContent = step.title ?? active?.flow.name ?? "Onboarding";
+    title.style.cssText =
+      "margin:4px 0 0;font-size:14px;font-weight:600;line-height:1.35;";
+    heading.appendChild(title);
+    header.appendChild(heading);
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.setAttribute("aria-label", "Close tour");
+    close.textContent = "×";
+    close.style.cssText =
+      "flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:#71717a;font-size:16px;line-height:1;cursor:pointer;";
+    close.addEventListener("click", () => finish(true));
+    header.appendChild(close);
+    card.appendChild(header);
+
+    if (step.body) {
+      const body = document.createElement("p");
+      body.textContent = step.body;
+      body.style.cssText =
+        "margin:8px 0 0;font-size:12.5px;line-height:1.55;color:#52525b;white-space:pre-wrap;";
+      card.appendChild(body);
+    }
+
+    if (withActions) {
+      const actions = document.createElement("div");
+      actions.dataset.runtimeActions = "";
+      actions.style.cssText =
+        "display:flex;align-items:center;gap:8px;margin-top:14px;";
+      const spacer = document.createElement("span");
+      spacer.style.cssText = "flex:1;";
+      actions.appendChild(spacer);
+
+      const index = active ? stepIndex(active.flow, active.state) : 0;
+      const total = active?.flow.steps.length ?? 1;
+
+      if (index > 0) {
+        const back = actionButton(
+          step.presentation.secondaryActionLabel ?? "Back",
+          "ghost",
+        );
+        back.addEventListener("click", goBack);
+        actions.insertBefore(back, spacer);
+      }
+
+      const label =
+        step.presentation.primaryActionLabel ??
+        (index >= total - 1 ? "Finish" : "Next");
+      const next = actionButton(label, "primary");
+      next.addEventListener("click", () => advance(true));
+      actions.appendChild(next);
+      card.appendChild(actions);
+    }
+
+    return card;
+  }
+
+  function actionButton(label: string, kind: "primary" | "ghost"): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.style.cssText =
+      kind === "primary"
+        ? "border:0;border-radius:8px;background:#4f46e5;color:#ffffff;font-size:12px;font-weight:600;padding:7px 12px;cursor:pointer;"
+        : "border:1px solid #e4e4e7;border-radius:8px;background:#ffffff;color:#3f3f46;font-size:12px;font-weight:500;padding:7px 12px;cursor:pointer;";
+    return button;
+  }
+
+  function renderPausedPill() {
+    if (!active || pausedPill || destroyed) return;
+
+    if (!active.flow.steps[stepIndex(active.flow, active.state)]) return;
+
+    const pill = document.createElement("div");
+    pill.setAttribute("role", "status");
+    pill.style.cssText = [
+      "position:fixed",
+      "left:16px",
+      "bottom:16px",
+      `z-index:${Z_PILL}`,
+      "display:flex",
+      "align-items:center",
+      "gap:10px",
+      "padding:8px 10px 8px 14px",
+      "border-radius:12px",
+      "border:1px solid rgba(9,9,11,0.1)",
+      "background:#ffffff",
+      "color:#18181b",
+      "font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif",
+      "box-shadow:0 12px 32px rgba(9,9,11,0.18)",
+      "max-width:calc(100vw - 32px)",
+    ].join(";");
+
+    const text = document.createElement("span");
+    text.textContent = "Tour paused";
+    text.style.cssText = "font-size:12px;font-weight:500;";
+    pill.appendChild(text);
+
+    const button = actionButton("Resume", "primary");
+    button.addEventListener("click", resumeActive);
+    pill.appendChild(button);
+
+    document.body.appendChild(pill);
+    pausedPill = pill;
+  }
+
+  function resumeActive() {
+    if (destroyed) return;
+
+    if (!active) {
+      active = findExistingRun();
+    }
+
+    if (!active) return;
+
+    const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+    if (!step) {
+      finish(false);
+      return;
+    }
+
+    if (!stepRouteMatches(step)) {
+      const pattern = step.target?.route.pattern;
+
+      if (pattern && pattern.startsWith("/") && !pattern.includes("*")) {
+        // Tour-initiated navigation: mark the run active before leaving so the
+        // next page load continues this same step instead of pausing again.
+        active.state = resumeRun(
+          active.state,
+          normalizePath(window.location.pathname),
+        );
+        saveState(active.state);
+        window.location.assign(pattern);
+        return;
+      }
+
+      renderPausedPill();
+      return;
+    }
+
+    active.state = resumeRun(
+      active.state,
+      normalizePath(window.location.pathname),
+    );
+    saveState(active.state);
+    emit({ name: "flow_resumed", flowId: active.flow.flowId, stepId: step.id });
+    clearPill();
+    renderStep();
+  }
+
+  function advance(markCompleted: boolean) {
+    if (!active) return;
+
+    const index = stepIndex(active.flow, active.state);
+    const step = active.flow.steps[index];
+
+    if (!step) {
+      finish(false);
+      return;
+    }
+
+    if (markCompleted && !active.state.completedStepIds.includes(step.id)) {
+      active.state = {
+        ...active.state,
+        completedStepIds: [...active.state.completedStepIds, step.id],
+        updatedAt: new Date().toISOString(),
+      };
+      emit({ name: "step_completed", flowId: active.flow.flowId, stepId: step.id });
+    }
+
+    const next = active.flow.steps[index + 1];
+
+    if (!next) {
+      finish(false);
+      return;
+    }
+
+    active.state = {
+      ...active.state,
+      stepId: next.id,
+      lastRoute: normalizePath(window.location.pathname),
+      updatedAt: new Date().toISOString(),
+    };
+    saveState(active.state);
+
+    if (next.target && !stepRouteMatches(next)) {
+      const pattern = next.target.route.pattern;
+
+      if (pattern.startsWith("/") && !pattern.includes("*")) {
+        window.location.assign(pattern);
+        return;
+      }
+
+      clearStepUi();
+      missingCard = renderCenteredCard(
+        next,
+        "The next step lives on another page. Open that page to continue the tour.",
+      );
+      return;
+    }
+
+    renderStep();
+  }
+
+  function goBack() {
+    if (!active) return;
+
+    const index = stepIndex(active.flow, active.state);
+
+    if (index <= 0) return;
+
+    const previous = active.flow.steps[index - 1];
+
+    if (!previous) return;
+
+    active.state = {
+      ...active.state,
+      stepId: previous.id,
+      lastRoute: normalizePath(window.location.pathname),
+      updatedAt: new Date().toISOString(),
+    };
+    saveState(active.state);
+
+    if (previous.target && !stepRouteMatches(previous)) {
+      const pattern = previous.target.route.pattern;
+
+      if (pattern.startsWith("/") && !pattern.includes("*")) {
+        window.location.assign(pattern);
+        return;
+      }
+    }
+
+    renderStep();
+  }
+
+  function finish(dismissed: boolean) {
+    if (!active) return;
+
+    const flowId = active.flow.flowId;
+    const stepId = active.state.stepId;
+    active.state = completeRun(active.state);
+    saveState(active.state);
+    emit({
+      name: dismissed ? "flow_dismissed" : "flow_completed",
+      flowId,
+      stepId,
+    });
+    active = null;
+    clearAll();
+  }
+
+  function onScrollOrResize() {
+    if (!active || !spotlight || !trackedElement || frame) return;
+
+    frame = window.requestAnimationFrame(() => {
+      frame = 0;
+
+      if (!spotlight || !active) return;
+
+      if (!trackedElement || !trackedElement.isConnected) {
+        const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+        if (step) {
+          renderMissing(step);
+        }
+
+        return;
+      }
+
+      const rect = trackedElement.getBoundingClientRect();
+      placeSpotlight(rect);
+
+      if (tooltip && active) {
+        const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+        if (step) {
+          positionTooltip(tooltip, step, rect);
+        }
+      }
+    });
+  }
+
+  function onPopState() {
+    if (!active || active.state.status !== "active") return;
+
+    active.state = pauseRun(
+      active.state,
+      "browser_history",
+      new Date().toISOString(),
+    );
+    saveState(active.state);
+    emit({ name: "flow_paused", flowId: active.flow.flowId });
+    clearStepUi();
+    renderPausedPill();
+  }
+
+  function watchPath() {
+    const current = normalizePath(window.location.pathname);
+
+    if (current === watchedPath) return;
+
+    watchedPath = current;
+
+    if (active && active.state.status === "active") {
+      // A route change the tour did not initiate (Next.js link, client router,
+      // back/forward on an SPA) pauses instead of skipping or replaying.
+      active.state = pauseRun(
+        active.state,
+        "browser_history",
+        new Date().toISOString(),
+      );
+      saveState(active.state);
+      emit({ name: "flow_paused", flowId: active.flow.flowId });
+      clearStepUi();
+      renderPausedPill();
+      return;
+    }
+
+    if (!active) {
+      evaluate();
+    }
+  }
+
+  async function load() {
+    const endpoint = new URL("/api/sdk/flows", options.apiOrigin);
+    endpoint.searchParams.set("key", options.projectKey);
+
+    try {
+      const response = await fetch(endpoint, {
+        credentials: "omit",
+      });
+
+      if (!response.ok) {
+        console.warn(
+          `[onboarding] delivery returned ${response.status}; no flows shown`,
+        );
+        return;
+      }
+
+      const parsed = publishedFlowsResponseSchema.safeParse(
+        await response.json(),
+      );
+
+      if (!parsed.success) {
+        console.warn("[onboarding] ignoring an invalid delivery response");
+        return;
+      }
+
+      flows = parsed.data.flows;
+    } catch (error) {
+      console.warn("[onboarding] could not load flows", error);
+    }
+  }
+
+  window.addEventListener("scroll", onScrollOrResize, true);
+  window.addEventListener("resize", onScrollOrResize);
+  window.addEventListener("popstate", onPopState);
+  interval = window.setInterval(watchPath, 400);
+
+  void load().then(() => {
+    if (!destroyed) {
+      evaluate();
+    }
+  });
+
+  return {
+    resume() {
+      if (!flows.length) {
+        pendingResume = true;
+        return;
+      }
+
+      resumeActive();
+    },
+    destroy() {
+      destroyed = true;
+      active = null;
+      window.removeEventListener("scroll", onScrollOrResize, true);
+      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("popstate", onPopState);
+      window.clearInterval(interval);
+
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+
+      clearAll();
+    },
+  };
+}
+
+function readRaw(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeRaw(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Private mode or blocked storage: the tour still works for this page.
+  }
+}
+
+function removeRaw(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Nothing to clean up.
+  }
+}
