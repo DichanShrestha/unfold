@@ -18,7 +18,8 @@
     "predev": "prisma generate",
     "prebuild": "prisma generate",
     "pretypecheck": "prisma generate",
-    "verify:delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-delivery.ts"
+    "verify:delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-delivery.ts",
+    "verify:builder": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-builder.ts"
   },
   "dependencies": {
     "@onboarding/schemas": "*",

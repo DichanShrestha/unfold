@@ -4,12 +4,13 @@ A design-first platform for building interactive product onboarding: pick real
 elements in your app, attach steps, and publish flows that run inside your own
 product — no CSS or JavaScript required.
 
-**Status: Milestone 4 (publishing and analytics).** Google sign-in through
-Supabase, workspace and project creation with three environment keys, an
-SDK-only picker that saves ranked selectors, a published-flow runtime (spotlight
-tooltips, two-route journeys, reload resume, pause on browser history), version
-history with rollback, and per-step analytics fed by an anonymous event stream.
-The flow builder is next. See `docs/roadmap.md`.
+**Status: Milestone 5 slice (builder).** Google sign-in through Supabase,
+workspace and project creation with three environment keys, an SDK-only picker
+that saves ranked selectors, a published-flow runtime (spotlight tooltips,
+two-route journeys, reload resume, pause on browser history), version history
+with rollback, per-step analytics, and a flow editor for copy, placement,
+ordering and deletion. An embedded preview and activation rules are next. See
+`docs/roadmap.md`.
 
 ## Repository layout
 
@@ -61,6 +62,7 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run verify:isolation` | Two-account tenant isolation check against the real DB |
 | `npm run verify:picker` | Picker session scope, expiry, single use and selector fallback |
 | `npm run verify:delivery` | Delivery/CORS, active-version rollback, event ingestion, funnel math and run-state guards |
+| `npm run verify:builder` | Draft step ordering, delete compaction and cross-flow refusal |
 
 ## Verify the foundation
 
@@ -76,6 +78,9 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 - Project page → **Open picker in demo** — sends the browser to the demo with a
   30-minute, single-use picker session. Hover to highlight, click to save a
   draft step, then read it back under **Draft tour**. Both apps must be running.
+- Project page → **Edit steps** — renames the flow, edits each step's copy,
+  placement and progress label, moves steps up/down, and deletes one. Every
+  save is draft-only; publish to update the live tour.
 - Project page → **Publish** — snapshots the draft into an immutable
   `flow_versions` row and points live traffic at it. **Make live** on an older
   version rolls back by moving that pointer; it never rewrites history.
@@ -127,5 +132,8 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   anonymous events (ADR 0011); analytics is not a billing record.
 - `flows.active_version_id` is what customers receive. Rollback is a pointer
   change, not a new snapshot (ADR 0010).
+- Builder actions edit drafts only. `flow_versions` is append-only, and
+  `flow_steps` positions are unique, so reordering swaps under a transaction
+  (ADR 0012). The editor has no embedded preview yet.
 - `packages/*` currently export TypeScript source directly. Publishable bundles
   and a measured KB budget are deferred until the runtime API stabilises.

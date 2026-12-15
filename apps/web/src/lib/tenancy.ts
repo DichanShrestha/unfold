@@ -118,10 +118,15 @@ export type DraftStepSummary = {
   id: string;
   position: number;
   type: string;
+  title: string | null;
+  body: string | null;
+  placement: string;
+  completionType: string;
   routePattern: string;
   routeMatch: string;
   targetSelector: string | null;
   targetMetadata: unknown;
+  presentation: unknown;
   updatedAt: Date;
 };
 
@@ -170,10 +175,15 @@ export async function listDraftFlowsForProject(
           id: true,
           position: true,
           type: true,
+          title: true,
+          body: true,
+          placement: true,
+          completionType: true,
           routePattern: true,
           routeMatch: true,
           targetSelector: true,
           targetMetadata: true,
+          presentation: true,
           updatedAt: true,
         },
       },

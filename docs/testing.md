@@ -168,6 +168,38 @@ A run whose stored step no longer exists in the active snapshot resumes at the
 first uncompleted step rather than restarting; this is the fallback when a flow
 is republished mid-run. True per-run version pinning is still deferred.
 
+## Builder checks (Milestone 5)
+
+### Automated
+
+```bash
+npm run verify:builder
+```
+
+Seeds a flow with three steps, then asserts against the real database: moving a
+step up swaps it under the unique `(flow_id, position)` constraint, the first
+step cannot move up, the last cannot move down, moving through another flow id
+is refused, deleting the middle step compacts positions to `0..n-1`, no
+duplicate positions remain, and deleting twice reports no change. It deletes
+its rows afterwards.
+
+### In a real browser
+
+Open a project → **Edit steps**:
+
+- Rename the flow; the heading changes and the project page picks it up.
+- Edit a step's title and body, save, publish a new version, and open the demo:
+  the tooltip shows the new copy.
+- Move a step up and back down; the order changes and the toast confirms.
+- Add a temporary step through the database, then delete it in the editor: the
+  disclosure reveals the action, the step disappears, and positions compact.
+- Confirm the version list and live funnel do not change until a publish.
+
+These were verified against the demo flow: step 1 saved "Create your first
+project" plus body, v3 was published and the runtime rendered both, the second
+step was moved up and back, and a temporary step was deleted with positions
+left at 0, 1, 2, 3.
+
 ## Later
 
 Replace the dev seam with a proper Playwright login (service-role-created

@@ -227,3 +227,20 @@ collected by the runtime. The runtime never reads DOM text into an event.
 **Unresolved.** `FlowEvent.metadata` exists in the schema for a future
 server-side enrichment but is not written by ingestion today. Keep it that way
 until there is a documented purpose and a retention rule.
+
+### 14. The builder has no preview and no concurrency control
+
+**Risk.** A user edits a step, publishes, and only then sees the result in the
+demo. Two people editing the same flow are last-write-wins, and deleting a step
+immediately changes the draft for everyone. A deleted live step stays in older
+published snapshots, so the live tour is safe, but the next publish drops it.
+
+**Mitigation.** Every save is draft-only, the editor states that the live tour
+changes on publish, deletion sits behind a disclosure, and the project page
+keeps **Make live** for rolling back a bad publish. Step writes are scoped
+through the flow to the project and membership, and ordering is transaction-
+safe against the unique position constraint.
+
+**Unresolved.** An embedded preview that renders the draft with the real
+runtime, and an `updatedAt`/version precondition on writes, are Milestone 6.
+Until then, treat the editor as single-editor and publish deliberately.

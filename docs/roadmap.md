@@ -199,21 +199,61 @@ skipped, target missing).
 modals, activation rules, session replay, A/B tests, key rotation, and
 per-run version pinning.
 
-## Milestone 5 — Builder
+## Milestone 5 — Builder 🟡 Slice shipped
 
-The dashboard surface that turns a pick into a designed flow: rename flows,
-edit step copy, reorder and delete steps, choose placement and actions, and
-publish with a preview.
+The dashboard surface that turns picks into a designed flow: rename flows, edit
+step copy, choose placement, reorder, delete, and publish.
+
+**Delivered**
+
+- `/dashboard/projects/[projectId]/flows/[flowId]` renames the flow and edits
+  each step's title, body, placement (`auto/top/bottom/left/right/center`) and
+  progress label. Every save is a draft edit; a banner says the live tour
+  changes only on the next publish.
+- Steps move up/down and delete behind a disclosure. Ordering swaps under the
+  unique `(flow_id, position)` constraint; deleting closes the gap, so
+  positions stay `0..n-1` (ADR 0012).
+- The editor publishes with the same validated `publishFlow` action as the
+  project page, and links to the demo, which runs the real SDK.
+- The project page links each flow to the editor and keeps the read-only list
+  with routes, selectors and health.
+- Step edits are scoped through the flow to the project and the caller's
+  membership in one query; a guessed step id cannot cross a workspace.
+- `npm run verify:builder` covers the swap, edge no-ops, delete compaction,
+  unique positions and cross-flow refusal against the real database.
 
 **Acceptance criteria**
 
-- A non-technical user can rename the flow and every step, reorder steps, and
-  delete one without touching the database.
-- The preview uses the same runtime the customer ships, not a mock.
-- Publishing from the builder produces the same validated snapshot the current
-  publish action does.
-- Activation rules (`target_click`, `event`, `route_reached`) are authored and
-  enforced by the runtime.
+- ✅ A non-technical user can rename the flow and every step, change
+  placement/progress, reorder steps, and delete one without touching the
+  database (browser-verified: copy saved, step 2 moved up and back, a temporary
+  step deleted and positions compacted).
+- ✅ Publishing from the editor produces the same validated snapshot as the
+  project page; the runtime then shows the new title and body (browser-proven
+  with v3 of the demo tour).
+- ✅ Draft edits never change a published version; the version list and live
+  funnel are unchanged until a publish or **Make live**.
+- ⏳ There is no embedded preview. "Open demo" plus a publish is the preview,
+  and it runs the shipped SDK rather than a mock.
+- ⏳ Activation rules (`target_click`, `event`, `route_reached`), welcome-modal
+  steps, creating steps from scratch, and drag-and-drop are not implemented.
+
+**Not in this milestone:** embedded preview, activation rules, step types other
+than the picked spotlight, drag-and-drop, optimistic concurrency, key rotation,
+and analytics beyond the live version.
+
+## Milestone 6 — Activation and preview
+
+Step completion beyond the Next button, plus a preview that renders a draft
+without publishing it.
+
+**Acceptance criteria**
+
+- A step can complete on `target_click`, a named `event`, or `route_reached`,
+  and the runtime enforces it.
+- A flow can be previewed in the dashboard against a real page without writing
+  a published version.
+- Two editors cannot silently overwrite each other.
 
 ## Deliberately deferred
 

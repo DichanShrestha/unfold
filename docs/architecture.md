@@ -146,6 +146,25 @@ loaded document keeps the definition it fetched. A reload follows the pointer,
 and if the stored step id is gone the runtime continues at the first
 uncompleted step instead of restarting the tour.
 
+## Builder and draft edits
+
+The flow editor lives at
+`/dashboard/projects/[projectId]/flows/[flowId]`. It renames the flow and edits
+each draft step's title, body, placement and progress label, and it can move
+steps up/down or delete one (ADR 0012).
+
+- Every action writes `flows` or `flow_steps`; `flow_versions` is untouched.
+  The page says the live tour changes on the next publish.
+- Step actions resolve the step through `flow → project → membership` in one
+  query, so a guessed id from another workspace finds nothing.
+- `flow_steps` is unique on `(flow_id, position)`. A swap parks the moved step
+  on `-1`, moves the neighbour, then sets the moved step. Deletion renumbers
+  the remainder `0..n-1`.
+- Publishing from the editor calls the same `publishFlow` action as the project
+  page, so the snapshot contract is identical.
+- There is no embedded preview. The editor links to the demo, which runs the
+  shipped SDK against the live version.
+
 ## Picker sessions
 
 The picker is a capability flow, not a login:

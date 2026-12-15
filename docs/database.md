@@ -81,6 +81,9 @@ why migrations work today over the session pooler.
   idempotent; each row carries flow/version, optional step, route, name,
   anonymous id, and `occurred_at`/`received_at`.
 
+Milestone 5 added no migration: the builder edits existing `flows` and
+`flow_steps` columns, and `flow_versions` stays append-only.
+
 Migration `20261215060000_m4_analytics_active_version` added
 `flows.active_version_id` (unique, `ON DELETE SET NULL`), `flow_runs`,
 `flow_events`, their indexes, and a backfill that points every already-published

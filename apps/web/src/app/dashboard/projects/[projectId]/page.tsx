@@ -7,6 +7,7 @@ import {
   Crosshair,
   History,
   KeyRound,
+  Pencil,
   Rocket,
   ShieldCheck,
   X,
@@ -409,19 +410,28 @@ async function ProjectContent({
                     </span>
                   </div>
 
-                  <form action={publishFlow}>
-                    <input type="hidden" name="projectId" value={project.id} />
-                    <input type="hidden" name="flowId" value={flow.id} />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      className="h-7 gap-1.5 px-2.5 text-[11px]"
-                      disabled={flow.steps.length === 0}
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      href={`/dashboard/projects/${project.id}/flows/${flow.id}`}
+                      className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border px-2 text-[11px] font-medium transition-colors hover:bg-muted"
                     >
-                      <Rocket className="size-3" />
-                      {flow.versions.length > 0 ? "Publish new version" : "Publish"}
-                    </Button>
-                  </form>
+                      <Pencil className="size-3" />
+                      Edit steps
+                    </Link>
+                    <form action={publishFlow}>
+                      <input type="hidden" name="projectId" value={project.id} />
+                      <input type="hidden" name="flowId" value={flow.id} />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        className="h-7 gap-1.5 px-2.5 text-[11px]"
+                        disabled={flow.steps.length === 0}
+                      >
+                        <Rocket className="size-3" />
+                        {flow.versions.length > 0 ? "Publish new version" : "Publish"}
+                      </Button>
+                    </form>
+                  </div>
                 </div>
 
                 {flow.steps.length === 0 ? (
@@ -611,8 +621,9 @@ async function ProjectContent({
         </p>
         <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
           Publishing is append-only: each publish stores a new immutable
-          version. Reordering and editing steps, rotating keys and per-step
-          copy controls are later milestones.
+          version. Editing, reordering and deleting draft steps never changes
+          a published version until the next publish; key rotation and
+          activation rules are later milestones.
         </p>
       </section>
     </div>
