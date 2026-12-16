@@ -51,6 +51,40 @@ function snapshotOf(element: Element): ElementSnapshot {
 }
 
 /**
+ * Last-resort path through the element's ancestors. Parent/section selection
+ * often lands on a plain container without product attributes, an id, or stable
+ * classes; a full `body > …` path still resolves uniquely and is scored as a
+ * fragile positional selector so the UI can prompt the customer to improve it.
+ */
+function positionalSelectorFor(element: Element): string | null {
+  const doc = element.ownerDocument;
+  const segments: string[] = [];
+  let current: Element | null = element;
+
+  while (current && current !== doc.body && current !== doc.documentElement) {
+    const parent: Element | null = current.parentElement;
+    if (!parent) return null;
+
+    const tagName = current.tagName;
+    if (!tagName) return null;
+
+    const tag = tagName.toLowerCase();
+    const sameTag = Array.from(parent.children).filter(
+      (child) => child.tagName === tagName,
+    );
+    const index = sameTag.indexOf(current);
+    segments.unshift(
+      sameTag.length > 1 ? `${tag}:nth-of-type(${index + 1})` : tag,
+    );
+    current = parent;
+  }
+
+  if (segments.length === 0 || !doc.body) return null;
+
+  return `body > ${segments.join(" > ")}`;
+}
+
+/**
  * Generates ranked candidates for one element. Each candidate is scored against
  * the live document, so the ranking reflects what will actually resolve later
  * rather than what the element happened to look like in isolation.
@@ -58,6 +92,15 @@ function snapshotOf(element: Element): ElementSnapshot {
 export function buildCandidates(element: Element): SelectorCandidate[] {
   const scope = element.ownerDocument;
   const drafts = buildCandidateDrafts(snapshotOf(element));
+  const positional = positionalSelectorFor(element);
+
+  if (positional) {
+    drafts.push({
+      selector: positional,
+      strategy: "positional",
+      unique: false,
+    });
+  }
 
   const seen = new Set<string>();
   const candidates: SelectorCandidate[] = [];

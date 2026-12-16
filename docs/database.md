@@ -69,8 +69,8 @@ why migrations work today over the session pooler.
   (`completion_type`, `completion_event`, `completion_route`).
 - `environments` → `end_users` (anonymous id, optional external id, traits)
 - `picker_sessions` → one environment, project, flow and dashboard
-  origin, with `expires_at` and `consumed_at` for the single-use picker
-  capability (migration `20261215041545_m2_picker_sessions`)
+  origin, with `expires_at` and `consumed_at` revocation for the short-lived
+  multi-step picker capability (migration `20261215041545_m2_picker_sessions`)
 - `preview_sessions` → one project and draft flow, the demo origin that may
   read it, and a 15-minute `expires_at`. Unlike picker sessions it is reusable
   and has no `consumed_at`; it grants no write and never creates a version

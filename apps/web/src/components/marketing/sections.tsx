@@ -296,8 +296,9 @@ export function How() {
               <span className="mk-how-num">01</span>
               <h3>Pick the moment</h3>
               <p>
-                Open the picker in your app, click the real button or menu. The
-                overlay disappears and the step is saved to the draft.
+                Open the picker in your app and click the real button or menu —
+                or pick its parent section. It stays armed across routes so you
+                can save the whole flow in one sitting.
               </p>
             </div>
           </Reveal>

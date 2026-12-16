@@ -6,9 +6,9 @@ import { getProjectForUser } from "@/lib/tenancy";
 /**
  * Picker sessions are capability URLs: the random session id is the only
  * credential the customer's app receives. It is scoped to one environment and
- * one draft flow, expires quickly, and is consumed by the first selection.
+ * one draft flow, expires quickly, and can append several steps while active.
  *
- * Nothing from the launch URL is trusted for authorization; the recorded demo
+ * Nothing from the launch URL is trusted for authorization; the recorded app
  * origin and dashboard origin are re-checked on every request.
  */
 export const PICKER_SESSION_TTL_MS = 30 * 60 * 1000;
@@ -221,7 +221,7 @@ export function pickerCorsHeaders(
 }
 
 /**
- * An unknown, used or expired session has no recorded origin left to compare
+ * An unknown, revoked or expired session has no recorded origin left to compare
  * against. Without any CORS header the picker would only see an opaque
  * "Failed to fetch", so the error stays readable by reflecting the request
  * origin. The body carries one fixed sentence and grants no capability, and a

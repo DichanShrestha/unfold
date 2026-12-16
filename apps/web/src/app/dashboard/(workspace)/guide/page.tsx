@@ -61,7 +61,7 @@ const rules = [
 const faqs = [
   {
     q: "Do I need a browser extension?",
-    a: "No. The picker is part of the runtime you load in your own app. It records the element you clicked, closes itself, and never becomes part of the visitor's session.",
+    a: "No. The picker is part of the runtime you load in your own app. It records the element or section you selected, stays available so you can pick more steps or interact with your app, and never becomes part of the visitor's session.",
   },
   {
     q: "Do I have to change my markup?",
@@ -265,7 +265,7 @@ window.dispatchEvent(
 
             <div className="dsh-flowline">
               {[
-                ["Pick", "Click a real element in your app. A ranked selector is saved to the draft."],
+                ["Pick", "Click a real element or parent section in your app. A ranked selector is saved to the draft, and you can pick multiple steps across routes."],
                 ["Compose", "Write the copy, choose the placement and set the completion rule."],
                 ["Publish", "Freeze the draft into an immutable version. Delivery serves the live one."],
                 ["Prove", "Per-step views, completions and skips arrive from the real runtime."],

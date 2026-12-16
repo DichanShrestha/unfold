@@ -10,11 +10,11 @@ does not load the SDK cannot be served, and the handshake between the dashboard
 and the customer's window has to be built and secured by us.
 
 **Mitigation.** The picker runs from the same published runtime bundle that
-customers already add to their app, launched by a 30-minute single-use session
-id with an allow-listed demo origin; selections are validated and persisted by
-the dashboard API, never by the customer page (ADR 0008). The transport was
-proven on the demo app in the Milestone 2 slice: hover, click, persistence,
-origin refusal, expiry and single use all behave as designed.
+customers already add to their app, launched by a 30-minute session id with an
+allow-listed app origin; selections are validated and persisted by the
+dashboard API, never by the customer page (ADR 0008). The transport was proven
+on the demo app in the Milestone 2 slice: hover, selection, persistence, origin
+refusal and expiry all behave as designed.
 
 **Unresolved.** Whether customers will accept adding the SDK before they can
 author their first flow. If that turns out to be a blocker, a bookmarklet is a
@@ -162,19 +162,20 @@ outside `lib/`. Adding one is cheap and worth doing in Milestone 2.
 
 ### 10. Picker capabilities are bearer tokens
 
-**Risk.** The picker session id grants one write to one draft flow. If it leaks
-it can be replayed (once) from a page on the recorded demo origin, or used to
-read the project name and flow name.
+**Risk.** The picker session id can append steps to one draft flow. If it leaks
+it can be replayed from a page on the recorded app origin until it expires, or
+used to read the project name and flow name.
 
-**Mitigation.** The id is random (uuid v4), deleted from the URL's query string
-and carried in the fragment so third-party assets and access logs never see it,
-expires after 30 minutes, and is consumed inside the same transaction that
-writes the step. The picker is disabled while a published tour is running, and
-vice versa, so the two overlays cannot both act on one click. CORS is limited to the recorded origin with no credentials, so
-a leaked id is useless from any other site. The dashboard requires a real
-session and membership before minting one.
+**Mitigation.** The id is random (uuid v4), stripped from the address bar and
+stored in `sessionStorage` so third-party assets and access logs never see it,
+expires after 30 minutes, and can be revoked with `consumedAt`. Each save is
+still origin-checked against the database row. The picker is disabled while a
+published tour is running, and vice versa, so the two overlays cannot both act
+on one click. CORS is limited to the recorded origin with no credentials, so a
+leaked id is useless from any other site. The dashboard requires a real session
+and membership before minting one.
 
-**Unresolved.** If the demo origin is compromised, the token is replayable
+**Unresolved.** If the app origin is compromised, the token is replayable
 within its lifetime. Shortening the TTL or binding the session to a nonce
 returned by the overlay would narrow that window; neither is needed yet.
 

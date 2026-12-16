@@ -62,23 +62,23 @@ capture, session handshake, selector ranking, and a saved target. No extension.
 
 **Delivered**
 
-- `POST /dashboard/projects/[id]` mints a 30-minute, single-use `PickerSession`
-  scoped to one environment and one draft flow, then redirects to the demo with
-  the capability in the URL fragment (ADR 0008).
+- `POST /dashboard/projects/[id]` mints a 30-minute `PickerSession` scoped to
+  one environment and one draft flow, then redirects to the demo with the
+  capability in the URL fragment (ADR 0008).
 - `packages/picker` injects the overlay only when a session is present: hover
   highlight, selector preview, click capture, ranked candidates, health label,
   Esc/Cancel/Close, and a "Back to project" link. A no-session page is
   byte-for-byte unchanged.
 - `GET /api/picker/sessions/:id` returns the scope and `POST …/selection`
-  validates the Zod contract, enforces origin + single use, and appends the
-  draft step in a transaction.
+  validates the Zod contract, enforces origin and expiry, and appends the draft
+  step in a transaction. One session can append several steps while active.
 - The project page lists the draft tour with each step's selector, route and
   health, and links to a demo picker session.
 - The demo remembers the capability in `sessionStorage` so a full-page
   navigation resumes the pick for the remaining session lifetime.
 - `packages/runtime` exports `resolveTarget`, the ranked fallback walker the
   runtime will use.
-- `npm run verify:picker` covers session scope, expiry, single use,
+- `npm run verify:picker` covers session scope, expiry, revocation,
   cross-tenant refusal and selector fallback against the real database.
 
 **Acceptance criteria**

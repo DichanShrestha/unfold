@@ -10,7 +10,7 @@ import {
 
 type RouteContext = { params: Promise<{ sessionId: string }> };
 
-const INVALID_SESSION = "This picker session is invalid, used, or has expired.";
+const INVALID_SESSION = "This picker session is invalid or has expired.";
 
 function forbidden(session: ActivePickerSession, origin: string | null) {
   return NextResponse.json(
@@ -42,9 +42,9 @@ export async function OPTIONS(request: NextRequest, context: RouteContext) {
 }
 
 /**
- * Stores one picker selection on the session's draft flow and consumes the
- * session. The dashboard never trusts the launch URL: session scope, origin,
- * expiry and single-use are all enforced from the database row.
+ * Appends a picker selection to the session's draft flow. One session can add
+ * several steps while it is active; scope, origin and expiry are enforced from
+ * the database row on every request.
  */
 export async function POST(request: NextRequest, context: RouteContext) {
   const { sessionId } = await context.params;
@@ -95,15 +95,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   try {
     const step = await db.$transaction(async (transaction) => {
-      const consumed = await transaction.pickerSession.updateMany({
-        where: { id: session.id, consumedAt: null },
-        data: { consumedAt: new Date() },
-      });
-
-      if (consumed.count === 0) {
-        throw new Error("SESSION_ALREADY_USED");
-      }
-
       const last = await transaction.flowStep.findFirst({
         where: { flowId: session.flowId },
         orderBy: { position: "desc" },
@@ -139,21 +130,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
       { status: 201, headers: pickerCorsHeaders(session.origin, origin) },
     );
   } catch (error) {
-    const code =
-      error instanceof Error && error.message === "SESSION_ALREADY_USED"
-        ? 409
-        : 500;
-
     console.error("[picker] selection failed", error);
 
     return NextResponse.json(
-      {
-        error:
-          code === 409
-            ? "This picker session was already used."
-            : "Could not save the selection.",
-      },
-      { status: code, headers: pickerCorsHeaders(session.origin, origin) },
+      { error: "Could not save the selection." },
+      { status: 500, headers: pickerCorsHeaders(session.origin, origin) },
     );
   }
 }

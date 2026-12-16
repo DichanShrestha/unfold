@@ -22,7 +22,7 @@ contract.
 - No store review, no permission prompt, one codebase.
 - The picker can only run on pages that load the SDK. Customers must install it
   before authoring — onboarding for onboarding.
-- Security depends on a short-lived single-use session, origin checks on both
+- Security depends on a short-lived, revocable session, origin checks on both
   sides, and persisting selections through the dashboard's authenticated API
   (never from the customer's page).
 - A bookmarklet remains a possible fallback; an extension is not planned.

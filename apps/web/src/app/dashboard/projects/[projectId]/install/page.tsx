@@ -252,11 +252,13 @@ async function Install({
                 {hasSteps ? <Check /> : "03"}
               </span>
               <div className="dsh-step-body">
-                <h3>Pick the first real element</h3>
+                <h3>Pick real elements in your app</h3>
                 <p>
-                  Opens your app at the first allowed origin with a single-use
-                  picker session. Hover to highlight, click an element, and its
-                  ranked selector is saved to the draft.
+                  Opens your app at the first allowed origin with a 30-minute
+                  picker session. Hover to highlight, click to select (or
+                  Alt+click a parent section), then save the step. Navigate
+                  routes, pick another element, or switch to Interact to open
+                  menus and modals. The picker stays armed until you close it.
                 </p>
 
                 <div

@@ -67,7 +67,7 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run db:deploy` | Apply migrations (CI/production) |
 | `npm run db:studio` | Open Prisma Studio |
 | `npm run verify:isolation` | Two-account tenant isolation check against the real DB |
-| `npm run verify:picker` | Picker session scope, expiry, single use and selector fallback |
+| `npm run verify:picker` | Picker session scope, expiry, revocation and selector fallback |
 | `npm run verify:delivery` | Delivery/CORS, active-version rollback, event ingestion, funnel math and run-state guards |
 | `npm run verify:builder` | Draft step ordering, delete compaction, cross-flow refusal, the completion-rule publish contract and the stale-save guard |
 | `npm run verify:preview` | Preview capability scope, origin, expiry, draft-vs-published content and HTTP contract |
@@ -87,9 +87,13 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   hydration.
 - Project rail → **Install** — the environment key, the origin allow-list, the
   picker and a framework-tabbed snippet filled with that key. **Open picker**
-  opens the app at the environment's first allowed origin with a 30-minute,
-  single-use picker session; hover to highlight, click to save a draft step,
-  then read it back under **Tours**. Allow the origin your app actually runs on
+  opens the app at the environment's first allowed origin with a 30-minute
+  picker session. Hover to highlight, click to select (or Alt+click a parent
+  section), then confirm **Save step**. Use **Interact** to open menus and close
+  modals, type a route path or use **Reload**/**Back** to move around, and
+  **Pick another** to keep adding steps without reopening. The picker remembers
+  the session across full-page loads and clears it only when you **Close**.
+  Read steps back under **Tours**. Allow the origin your app actually runs on
   (the local demo at `http://localhost:3001` in development, or your real
   domain in production). The demo links only appear in development.
 - Project rail → **Tours** → **Edit steps** — renames the flow, edits each
@@ -112,7 +116,7 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 - `http://localhost:3001` with a published flow and the demo's runtime key set
   shows the tour: Back/Next/Finish, cross-route steps, reload resume, pause on
   browser back, and a missing-target card. Open a picker session instead and the
-  runtime stays off.
+  runtime stays off while the picker guides you through picking across routes.
 
 ## Environment
 

@@ -51,7 +51,10 @@ export type InstallOptions = {
    * preview, otherwise `null`. Render a banner when it is set.
    */
   onPreview?: (token: string | null) => void;
-  /** Called when a picker session ends, so an app can update its own UI. */
+  /**
+   * Called each time a step is saved (`"saved"`) and when the picker is closed
+   * (`"closed"`), so an app can update its own UI.
+   */
   onPicker?: (outcome: PickerOutcome) => void;
 };
 
@@ -256,7 +259,8 @@ export function install(options: InstallOptions): InstallHandle {
         sessionId: pickerHandoff.sessionId,
         dashboardOrigin: pickerHandoff.dashboardOrigin,
         onSaved: () => {
-          clearPickerHandoff();
+          // A picker session can save several steps and survive route changes,
+          // so the handoff stays until the user explicitly closes the overlay.
           options.onPicker?.("saved");
         },
         onClose: () => {

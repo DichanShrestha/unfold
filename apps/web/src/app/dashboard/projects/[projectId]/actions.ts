@@ -32,9 +32,9 @@ function projectSurface(
 }
 
 /**
- * Starts a single-use picker session and sends the browser to the app origin
- * configured for this environment. The session id is the only credential the
- * app receives; it expires after 30 minutes and cannot be replayed.
+ * Starts a picker session and sends the browser to the app origin configured
+ * for this environment. The session id is the only credential the app receives;
+ * it expires after 30 minutes and can save several steps while active.
  */
 export async function startPickerSession(formData: FormData) {
   const user = await requireUser();

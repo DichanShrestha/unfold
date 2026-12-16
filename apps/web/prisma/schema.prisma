@@ -266,11 +266,11 @@ model FlowEvent {
   @@map("flow_events")
 }
 
-// A short-lived capability that lets the in-app picker write exactly one
-// selection to a draft step. The `id` is the bearer token, so it is random
-// (uuid v4), single-use, short-lived, and scoped to one environment and draft
-// flow. The dashboard origin and demo origin are recorded at creation and
-// re-checked on every request; nothing from the URL is trusted for auth.
+// A short-lived capability that lets the in-app picker append draft steps. The
+// `id` is the bearer token, so it is random (uuid v4), short-lived, and scoped
+// to one environment and draft flow. The dashboard origin and app origin are
+// recorded at creation and re-checked on every request; `consumedAt` can revoke
+// a session, and nothing from the URL is trusted for auth.
 model PickerSession {
   id              String    @id @default(uuid())
   environmentId   String    @map("environment_id")

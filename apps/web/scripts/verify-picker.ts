@@ -3,7 +3,7 @@
  *
  * Seeds one account and project against the real database, then exercises the
  * same helpers the dashboard and picker API use: capability creation, scope,
- * expiry, single use, cross-tenant refusal, and selector fallback resolution.
+ * expiry, revocation, cross-tenant refusal, and selector fallback resolution.
  *
  * It does not touch the browser or the overlay; the overlay is verified in a
  * real tab (see docs/testing.md).
@@ -176,7 +176,7 @@ async function main() {
   });
 
   check(
-    "a consumed session does not resolve",
+    "a revoked (consumed) session does not resolve",
     (await getActivePickerSession(created.sessionId)) === null,
   );
 

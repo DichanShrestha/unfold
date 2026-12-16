@@ -56,7 +56,7 @@ npm run verify:picker
 
 Seeds one account, project and draft flow, then asserts against the real
 database: session scope (project, development environment, `First tour`), the
-fragment handoff, flow reuse, expiry, single use, refusal for a non-member, and
+fragment handoff, flow reuse, expiry, revocation, refusal for a non-member, and
 the ranked selector fallback (`resolveTarget`). It deletes its rows afterwards.
 
 `npm run verify:isolation` still covers the tenant boundary underneath it.
@@ -73,19 +73,30 @@ npm run dev:demo   # Acme Studio on :3001
 
 - Hover: the element is highlighted and the preview shows the best selector
   (`[data-tour="create-project"]` on the demo dashboard).
-- Click: the overlay shows `Saving…`, then `Target saved · step N`, and the
-  project page's **Draft tour** lists the step with its health label.
-- Reusing a consumed link shows "This picker session is invalid, used, or has
-  expired." instead of failing silently.
+- Click: the element is selected in the bottom panel with its selector, element
+  summary and route. `↑ Parent` / `↓ Child` (or ArrowUp/ArrowDown) walk the DOM
+  chain; Alt+click selects the parent section directly. `Re-pick` returns to
+  hover mode without saving.
+- **Save step**: the panel shows `Target saved · <selector> · step N` with
+  **Pick another**, **Back to tours ↗** and **Close**. Pick another resets to
+  hover without reopening the overlay; the session stays active.
+- **Interact**: the overlay stops capturing clicks, so menus/modals open and
+  links navigate normally. Switch back to **Pick** to capture elements in the
+  new app state; **Pick another** resumes picking after a save.
+- Route box + **Go**, **Reload** and **Back** move the app around. A full reload
+  or route change keeps the picker armed because the capability stays in
+  `sessionStorage` until **Close**.
+- **Close** (or Esc in Pick mode) clears the session handoff, so a later reload
+  injects nothing. An invalid, revoked or expired session shows "This picker
+  session is invalid or has expired." instead of failing silently.
 - Opening `http://localhost:3001/` without a session injects nothing.
-- Navigating the picker tab to another full-page route (for example
-  `/projects/new`) keeps the overlay, because the capability is kept in
-  `sessionStorage` until save or close.
 
 For API behaviour, a valid origin gets `200`/`201`, another origin gets `403`
-without `Access-Control-Allow-Origin`, an invalid body gets `422`, and a
-consumed session gets a readable `404`. These were verified by hand with `curl`;
-`verify:picker` covers the same rules at the data layer.
+without `Access-Control-Allow-Origin`, an invalid body gets `422`, and an
+invalid/revoked session gets a readable `404`. A single session accepts several
+`POST …/selection` calls and appends each step with the next position. These
+were verified by hand with `curl`; `verify:picker` covers the same rules at the
+data layer.
 
 ## Runtime checks (Milestone 3)
 

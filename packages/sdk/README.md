@@ -56,9 +56,10 @@ for the current URL:
 | `#onboarding_preview=<token>`  | the draft, with analytics off               |
 | anything else                  | your published tours                        |
 
-The picker handoff is remembered in `sessionStorage`, so a full page load in
-the middle of a picking session does not lose it. It is cleared when the
-selection is saved or the overlay is closed.
+The picker handoff is remembered in `sessionStorage`, so route changes and full
+page loads in the middle of a picking session do not lose it. A session can save
+several steps; the handoff is cleared only when the overlay is explicitly
+closed.
 
 ### Vanilla JavaScript
 
@@ -129,8 +130,12 @@ const picker = startPicker({
 });
 ```
 
-The session id is a short-lived bearer capability (30 minutes, single use). It
-is only valid from the app origin recorded when the dashboard created it.
+The session id is a short-lived bearer capability (30 minutes). It is only
+valid from the app origin recorded when the dashboard created it, and it can
+append multiple steps while active. Inside the overlay, use **Pick** to select
+elements or parent sections, **Interact** to click through to your app, the
+route box/**Reload**/**Back** to move around, and **Save step**/**Pick another**
+to keep building the draft. **Close** ends the session.
 
 ## Preview only
 
@@ -158,7 +163,7 @@ so reloads keep previewing without leaving the capability in a shareable URL.
 | `picker`    | `boolean`                           | no       | Adopt `#onboarding_picker` handoffs. Default `true`. |
 | `onEvent`   | `(event: RuntimeEvent) => void`     | no       | Diagnostic hook: `flow_started`, `step_viewed`, `step_completed`, `step_skipped`, `flow_completed`, `flow_dismissed`, `flow_paused`, `flow_resumed`, `target_missing`. Never receives page content. |
 | `onPreview` | `(token: string \| null) => void`   | no       | Called once with the preview token, so you can render a "draft preview" banner. |
-| `onPicker`  | `(outcome: "saved" \| "closed") => void` | no  | Called when a picker session ends. |
+| `onPicker`  | `(outcome: "saved" \| "closed") => void` | no  | Called after each saved step (`"saved"`) and when the picker is closed (`"closed"`). |
 
 \* `projectKey` may be omitted when the page carries a preview token.
 

@@ -11,8 +11,9 @@ import {
  * extension in the initial product.
  *
  * Security model:
- * - The dashboard opens the app with a short-lived, single-use `sessionId`.
- * - The picker only posts to the exact opener origin it was launched from.
+ * - The dashboard opens the app with a short-lived `sessionId` scoped to one
+ *   draft flow; it can append several steps while active.
+ * - The picker only posts to the exact dashboard origin it was launched with.
  * - The dashboard validates `event.origin`, the message schema, and the
  *   session before accepting a selection.
  * - The selection is persisted through the dashboard's authenticated API, not

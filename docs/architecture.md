@@ -37,10 +37,11 @@ runtime leakage.
 1. **Control plane — `apps/web`.** Authentication, workspaces, projects,
    environments, the flow builder, publishing, and the delivery API.
 2. **Authoring surface — `packages/picker`.** An SDK-only picker. The dashboard
-   redirects to the customer app with a single-use session id in the fragment;
-   the picker highlights hovered elements, captures a click, and sends the
-   ranked selection straight to the dashboard's picker API. There is no browser
-   extension and no `window.opener` dependency (ADR 0008).
+   redirects to the customer app with a short-lived session id in the fragment;
+   the picker lets you select elements or parent sections, interact with the app
+   and navigate routes, and sends each confirmed ranked selection straight to
+   the dashboard's picker API. One session can append several draft steps.
+   There is no browser extension and no `window.opener` dependency (ADR 0008).
 3. **Runtime — `packages/runtime`.** `startRuntime()` fetches published flows
    from the delivery API, resolves targets, renders spotlight tooltips, keeps
    same-origin multi-route runs alive, and stores run state in `localStorage`.
@@ -236,8 +237,9 @@ The picker is a capability flow, not a login:
    `<demo>/#onboarding_picker=<id>&dashboard_origin=<origin>`. The fragment is
    not sent to the demo server, `Referer`, or access logs.
 3. `PickerBridge` in the demo starts the overlay. `GET
-   /api/picker/sessions/:id` returns the scope, and `POST …/selection` persists
-   one step and marks the session consumed in the same transaction.
+   /api/picker/sessions/:id` returns the scope, and `POST …/selection` appends
+   one step per confirmed pick in a transaction; the session stays reusable
+   until it expires or is revoked.
 4. CORS is allowed only for the recorded demo origin, with no credentials. The
    dashboard cookie never reaches the customer origin; the session id is the
    only credential.
@@ -355,7 +357,7 @@ Milestone 4 schema (`apps/web/prisma/schema.prisma`):
 - `Project` → `Flow` → `FlowStep` (draft) / `FlowVersion` (published snapshot)
 - `Environment` → `EndUser` (anonymous id + optional external id + traits)
 - `PickerSession` → one environment, one flow, one dashboard origin, 30-minute
-  expiry, `consumedAt` for single use
+  expiry, `consumedAt` for revocation; multiple steps while active
 - `Flow` → `activeVersionId` → one `FlowVersion` (what delivery serves)
 - `Environment` / `Project` / `Flow` → `FlowRun` (one row per visit, keyed by
   the client run id) → `FlowEvent` (unique `eventKey`, step id, route,

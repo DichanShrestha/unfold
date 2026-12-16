@@ -9,8 +9,8 @@ import { useEffect } from "react";
  *
  * The session is remembered in `sessionStorage` so a full-page navigation on
  * the customer's site does not silently end the pick. It expires with the
- * server-side session (30 minutes) and is cleared on save or any explicit
- * close.
+ * server-side session (30 minutes), survives saved steps, and is cleared only
+ * on an explicit close.
  */
 
 const STORAGE_KEY = "onboarding:picker";
@@ -65,6 +65,26 @@ function clearHandoff() {
   }
 }
 
+/** Removes the bearer handoff from the address bar without adding history. */
+function stripHandoffFromUrl() {
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+
+  for (const key of ["onboarding_picker", "dashboard_origin"]) {
+    query.delete(key);
+    hash.delete(key);
+  }
+
+  const search = query.toString();
+  const fragment = hash.toString();
+
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}${search ? `?${search}` : ""}${fragment ? `#${fragment}` : ""}`,
+  );
+}
+
 export function PickerBridge() {
   useEffect(() => {
     // The dashboard hands the session over in the fragment, which browsers do
@@ -88,6 +108,7 @@ export function PickerBridge() {
         savedAt: Date.now(),
       };
       writeHandoff(handoff);
+      stripHandoffFromUrl();
     } else {
       handoff = readHandoff();
     }
@@ -107,7 +128,6 @@ export function PickerBridge() {
         handle = startPicker({
           sessionId: activeSession,
           dashboardOrigin,
-          onSaved: clearHandoff,
           onClose: clearHandoff,
         });
       })

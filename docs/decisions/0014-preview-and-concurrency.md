@@ -30,9 +30,10 @@ only credential.
 - The runtime sends it to `GET /api/sdk/preview?token=…`. The endpoint
   authorizes on the exact recorded `Origin` and answers `403` for anything
   else, `404` for an unknown or expired token, and `no-store` always.
-- Unlike a picker session, a preview session is **reusable** for its lifetime:
-  previewing means reloading, navigating and clicking through, and a
-  single-use token would die on the first step.
+- A preview session is **reusable** for its lifetime: previewing means
+  reloading, navigating and clicking through, so a token that died on first use
+  would break the flow. Picker sessions are similarly reusable until expiry or
+  explicit revocation, so a whole tour can be picked in one sitting.
 - The response is deliberately a different shape from delivery
   (`mode: "preview"`, one `flow`, `nextVersion`) so a preview can never be
   mistaken for a published response.

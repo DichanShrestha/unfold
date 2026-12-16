@@ -7,11 +7,11 @@ import {
 
 type RouteContext = { params: Promise<{ sessionId: string }> };
 
-const INVALID_SESSION = "This picker session is invalid, used, or has expired.";
+const INVALID_SESSION = "This picker session is invalid or has expired.";
 
 /**
  * Session bootstrap for the in-app picker. The session id is the capability; no
- * cookie is sent cross-origin. CORS is limited to the demo origin recorded when
+ * cookie is sent cross-origin. CORS is limited to the app origin recorded when
  * the dashboard created the session.
  */
 export async function GET(request: NextRequest, context: RouteContext) {
