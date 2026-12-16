@@ -26,6 +26,11 @@ const resources: RailSection = {
       icon: "guide",
     },
     {
+      label: "Docs",
+      href: "/dashboard/docs",
+      icon: "docs",
+    },
+    {
       label: "Demo app",
       href: demoUrl,
       icon: "demo",

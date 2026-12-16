@@ -959,6 +959,10 @@
   color: var(--d-ink);
 }
 
+.dsh-docs-card .dsh-hint {
+  display: block;
+}
+
 .dsh-docs-demo {
   transition: border-color 0.16s ease, background 0.16s ease;
 }
@@ -4290,4 +4294,42 @@ a.dsh-progress-item.is-next:hover {
   .dsh-tour-meta {
     display: block;
   }
+}
+
+/* --------------------------------------------------------------- docs options */
+
+.dsh-doc-options {
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.dsh-doc-option {
+  padding: 12px 14px;
+}
+
+.dsh-doc-option + .dsh-doc-option {
+  border-top: 1px solid var(--d-line);
+}
+
+.dsh-doc-option-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.dsh-doc-option-head code {
+  font-family: var(--d-mono);
+  font-size: 12px;
+  color: var(--d-ink);
+}
+
+.dsh-doc-option p {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--d-muted);
 }

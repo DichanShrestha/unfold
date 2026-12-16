@@ -155,7 +155,7 @@ tour.track("project_created");`;
   return (
     <>
       <PageHead
-        kicker="Docs"
+        kicker="Guide"
         title="Setup guide"
         description="Load one small runtime, pick real elements, publish an immutable version. This is the whole product."
         meta={
@@ -331,6 +331,14 @@ tour.track("project_created");`;
                 </span>
               }
             />
+
+            <p className="dsh-hint" style={{ marginTop: 12 }}>
+              Need every option and response shape?{" "}
+              <Link href="/dashboard/docs" className="dsh-link">
+                SDK reference
+                <ArrowRight aria-hidden />
+              </Link>
+            </p>
 
             <p style={{ marginTop: 14 }}>
               {hasProject ? (
