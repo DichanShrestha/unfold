@@ -23,7 +23,7 @@ import {
 import { ActionNotice, ProjectCrumbs, SetupBar } from "./project-head";
 
 export const metadata = {
-  title: "Project overview — Unfold",
+  title: "Project overview — Mavcue",
 };
 
 type SearchParams = {
@@ -79,20 +79,19 @@ async function Overview({
       <ProjectCrumbs name={project.name} />
 
       <PageHead
-        kicker={`Overview · ${project.organization.name}`}
         title={project.name}
         description="One project is one product surface. Connect it once, then build and publish the tours your new users see."
         meta={
-          <>
-            <span className="dsh-chip is-quiet">/{project.slug}</span>
-            <span className="dsh-chip is-quiet">
+          <span className="dsh-meta">
+            <span className="dsh-meta-mono">/{project.slug}</span>
+            <span>
               {project.environments.length} environment
               {project.environments.length === 1 ? "" : "s"}
             </span>
-            <span className="dsh-chip is-quiet">
+            <span>
               {stepCount} step{stepCount === 1 ? "" : "s"}
             </span>
-            <span className={`dsh-chip${liveFlows > 0 ? " is-green" : ""}`}>
+            <span className={liveFlows > 0 ? "dsh-meta-live" : undefined}>
               {liveFlows > 0 ? (
                 <>
                   <span className="dsh-live-dot" aria-hidden />
@@ -102,7 +101,7 @@ async function Overview({
                 "Not live"
               )}
             </span>
-          </>
+          </span>
         }
         actions={
           <>
@@ -142,25 +141,27 @@ async function Overview({
         <SectionHead
           id="surfaces-heading"
           title="Surfaces"
-          aside="Everything else in this project lives in one of these three"
+          aside="Install, publish, deliver"
         />
 
         <div className="dsh-grid-projects">
           <Link href={projectPath(project.id, "install")} className="dsh-project">
             <div className="dsh-project-top">
-              <span className="dsh-project-icon" aria-hidden>
-                <Code2 />
+              <span className="dsh-project-title">
+                <span className="dsh-project-icon" aria-hidden>
+                  <Code2 />
+                </span>
+                <h2 className="dsh-project-name">Install</h2>
               </span>
-              <span
-                className={`dsh-chip${doneCount > 0 ? " is-green" : " is-quiet"}`}
-              >
-                {originCount > 0 ? `${originCount} origin${originCount === 1 ? "" : "s"}` : "Not connected"}
+              <span className="dsh-card-stat">
+                {originCount > 0
+                  ? `${originCount} origin${originCount === 1 ? "" : "s"}`
+                  : "Not connected"}
               </span>
             </div>
-            <h2 className="dsh-project-name">Install</h2>
             <p className="dsh-surface-desc">
-              Public key, allowed origins and the snippet that starts the
-              runtime in {ENVIRONMENT_META[environment.kind].label.toLowerCase()}.
+              The public key, the origins allowed to load it, and the snippet
+              that starts the runtime.
             </p>
             <span className="dsh-project-foot">
               <span>{apiOrigin.replace(/^https?:\/\//, "")}</span>
@@ -173,21 +174,26 @@ async function Overview({
 
           <Link href={projectPath(project.id, "tours")} className="dsh-project">
             <div className="dsh-project-top">
-              <span className="dsh-project-icon" aria-hidden>
-                <CirclePlay />
+              <span className="dsh-project-title">
+                <span className="dsh-project-icon" aria-hidden>
+                  <CirclePlay />
+                </span>
+                <h2 className="dsh-project-name">Tours</h2>
               </span>
-              <span className={`dsh-chip${liveFlows > 0 ? " is-green" : " is-quiet"}`}>
+              <span className={`dsh-card-stat${liveFlows > 0 ? " is-live" : ""}`}>
                 {liveFlows > 0 ? `${liveFlows} live` : "No live tours"}
               </span>
             </div>
-            <h2 className="dsh-project-name">Tours</h2>
             <p className="dsh-surface-desc">
               {flows.length === 0
                 ? "No tours yet. Pick the first element in the demo and the draft appears here."
-                : `${flows.length} tour${flows.length === 1 ? "" : "s"} · ${stepCount} step${stepCount === 1 ? "" : "s"} · ${publishedVersions} version${publishedVersions === 1 ? "" : "s"} published.`}
+                : "Drafts, versions and the live funnel for every tour in this environment."}
             </p>
             <span className="dsh-project-foot">
-              <span>Draft → publish → live</span>
+              <span>
+                {flows.length} draft{flows.length === 1 ? "" : "s"} ·{" "}
+                {publishedVersions} published
+              </span>
               <span className="dsh-project-open">
                 Manage tours
                 <ArrowRight aria-hidden />
@@ -197,18 +203,20 @@ async function Overview({
 
           <Link href={projectPath(project.id, "delivery")} className="dsh-project">
             <div className="dsh-project-top">
-              <span className="dsh-project-icon" aria-hidden>
-                <Rocket />
+              <span className="dsh-project-title">
+                <span className="dsh-project-icon" aria-hidden>
+                  <Rocket />
+                </span>
+                <h2 className="dsh-project-name">Delivery</h2>
               </span>
-              <span className="dsh-chip is-quiet">
+              <span className="dsh-card-stat">
                 {project.environments.length} key
                 {project.environments.length === 1 ? "" : "s"}
               </span>
             </div>
-            <h2 className="dsh-project-name">Delivery</h2>
             <p className="dsh-surface-desc">
-              What each environment serves, which origins may load it and how
-              rollback moves the live pointer without rewriting a version.
+              What each environment serves, which origins may load it, and how
+              rollback moves the live pointer.
             </p>
             <span className="dsh-project-foot">
               <span>Published snapshots only</span>

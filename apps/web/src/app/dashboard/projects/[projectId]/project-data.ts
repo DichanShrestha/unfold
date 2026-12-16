@@ -153,7 +153,7 @@ export function runtimeSnippets(apiOrigin: string, projectKey: string) {
 import { useEffect } from "react";
 import { startRuntime } from "@onboarding/runtime";
 
-export function UnfoldTour() {
+export function MavcueTour() {
   useEffect(() => {
     const tour = startRuntime({
       apiOrigin: "${apiOrigin}",
@@ -174,7 +174,7 @@ const tour = startRuntime({
 
 // When the app finishes a real action:
 tour.track("project_created");`,
-    events: `// No handle needed — any part of your app can signal Unfold.
+    events: `// No handle needed — any part of your app can signal Mavcue.
 window.dispatchEvent(
   new CustomEvent("onboarding:event", {
     detail: { name: "project_created" },

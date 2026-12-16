@@ -6,7 +6,6 @@ import {
   Crosshair,
   ExternalLink,
   KeyRound,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { CodePanel, CopyButton } from "@/components/app/copy";
@@ -23,7 +22,7 @@ import {
 import { ActionNotice, ProjectCrumbs } from "../project-head";
 
 export const metadata = {
-  title: "Install — Unfold",
+  title: "Install — Mavcue",
 };
 
 type SearchParams = {
@@ -67,26 +66,16 @@ async function Install({
       <ProjectCrumbs name={project.name} />
 
       <PageHead
-        kicker={`Install · ${environmentMeta.label}`}
         title="Connect your app"
         description={`Paste one snippet and allow your origin. Everything here is scoped to the ${environmentMeta.label.toLowerCase()} environment — switch environment in the rail to install another.`}
         meta={
-          <>
-            <span className={`dsh-chip${originConfigured ? " is-green" : " is-quiet"}`}>
-              {originConfigured ? (
-                <>
-                  <Check aria-hidden />
-                  Origin allowed
-                </>
-              ) : (
-                <>
-                  <ShieldCheck aria-hidden />
-                  No origin yet
-                </>
-              )}
+          <span className="dsh-meta">
+            <span>{environmentMeta.label} environment</span>
+            <span className={originConfigured ? "dsh-meta-live" : undefined}>
+              {originConfigured ? "origin allowed" : "no origin yet"}
             </span>
-            <span className="dsh-chip is-quiet">{environmentMeta.description}</span>
-          </>
+            <span>{environmentMeta.description}</span>
+          </span>
         }
         actions={
           <>
@@ -298,7 +287,7 @@ async function Install({
                 {
                   id: "react",
                   label: "React / Next.js",
-                  filename: "unfold-tour.tsx",
+                  filename: "mavcue-tour.tsx",
                   code: snippets.react,
                 },
                 {

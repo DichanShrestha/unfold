@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, LogOut } from "lucide-react";
-import { UnfoldMark } from "@/components/marketing/brand";
+import { MavcueMark } from "@/components/marketing/brand";
 import { demoUrl } from "@/components/marketing/config";
 import { getProjectForUser } from "@/lib/tenancy";
 import { requireWorkspace } from "@/lib/workspace";
@@ -148,9 +148,9 @@ export async function ProjectRail({
 
 function RailBrand() {
   return (
-    <Link href="/dashboard" className="dsh-rail-brand" aria-label="Unfold dashboard">
-      <UnfoldMark className="dsh-brand-mark" />
-      <span>Unfold</span>
+    <Link href="/dashboard" className="dsh-rail-brand" aria-label="Mavcue dashboard">
+      <MavcueMark className="dsh-brand-mark" />
+      <span>Mavcue</span>
     </Link>
   );
 }

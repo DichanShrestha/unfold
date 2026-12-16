@@ -39,26 +39,29 @@ export function SetupBar({
   nextCheck: Check | null;
 }) {
   return (
-    <div className="dsh-setupbar">
-      <div className="dsh-setupbar-copy">
-        <span className="dsh-setupbar-title">
+    <div className="dsh-setup">
+      <div className="dsh-setup-head">
+        <span className="dsh-setup-title">
           Setup {doneCount}/{checks.length}
         </span>
-        <span className="dsh-setupbar-note">
+        <span className="dsh-setup-note">
           {doneCount === checks.length
             ? "Everything is in place. Publish a new version or check the funnel."
             : nextCheck
               ? `Next: ${nextCheck.label.toLowerCase()}.`
               : "The highlighted step is next."}
         </span>
+        <span className="dsh-setup-meter">
+          <ProgressBar value={(doneCount / checks.length) * 100} />
+        </span>
       </div>
-      <div className="dsh-setupbar-checks" aria-label="Project setup progress">
+      <div className="dsh-setup-checks" aria-label="Project setup progress">
         {checks.map((check) => (
           <Link
             key={check.key}
             href={projectPath(projectId, check.section)}
             className={[
-              "dsh-progress-item",
+              "dsh-setup-check",
               check.done ? "is-done" : "",
               !check.done && nextCheck?.key === check.key ? "is-next" : "",
             ]
@@ -83,7 +86,6 @@ export function SetupBar({
           </Link>
         ))}
       </div>
-      <ProgressBar value={(doneCount / checks.length) * 100} />
     </div>
   );
 }

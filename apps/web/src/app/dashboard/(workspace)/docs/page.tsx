@@ -4,7 +4,7 @@ import { CodePanel } from "@/components/app/copy";
 import { PageHead } from "@/components/app/ui";
 
 export const metadata = {
-  title: "Docs — Unfold",
+  title: "Docs — Mavcue",
 };
 
 const sections = [
@@ -20,7 +20,7 @@ const options = [
     name: "apiOrigin",
     type: "string",
     required: "yes",
-    notes: "Origin of your Unfold dashboard, e.g. https://app.example.com.",
+    notes: "Origin of your Mavcue dashboard, e.g. https://app.example.com.",
   },
   {
     name: "projectKey",
@@ -99,14 +99,13 @@ export default function DocsPage() {
   return (
     <>
       <PageHead
-        kicker="Docs"
         title="SDK and API reference"
         description="The runtime is one function with three methods. Delivery and analytics are two endpoints keyed by a public environment key and an exact origin."
         meta={
-          <>
-            <span className="dsh-chip is-quiet">Runtime · v0</span>
-            <span className="dsh-chip is-quiet">No framework dependency</span>
-          </>
+          <span className="dsh-meta">
+            <span className="dsh-meta-mono">Runtime v0</span>
+            <span>No framework dependency</span>
+          </span>
         }
         actions={
           <Link href="/dashboard/guide" className="dsh-btn dsh-btn-dark">
@@ -190,13 +189,13 @@ tour.destroy();`,
                 {
                   id: "react",
                   label: "React",
-                  filename: "unfold-tour.tsx",
+                  filename: "mavcue-tour.tsx",
                   code: `"use client";
 
 import { useEffect } from "react";
 import { startRuntime } from "@onboarding/runtime";
 
-export function UnfoldTour() {
+export function MavcueTour() {
   useEffect(() => {
     const tour = startRuntime({
       apiOrigin: "https://app.example.com",

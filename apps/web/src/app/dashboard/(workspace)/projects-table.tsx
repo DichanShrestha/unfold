@@ -39,11 +39,11 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
             className="dsh-input"
           />
         </div>
-        <span className="dsh-section-aside">
-          {filtered.length === projects.length
-            ? `${projects.length} total`
-            : `${filtered.length} of ${projects.length} shown`}
-        </span>
+        {trimmed ? (
+          <span className="dsh-section-aside">
+            {filtered.length} of {projects.length} shown
+          </span>
+        ) : null}
       </div>
 
       {filtered.length === 0 ? (

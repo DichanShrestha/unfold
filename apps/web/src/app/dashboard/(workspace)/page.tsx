@@ -7,7 +7,7 @@ import { NewProjectTrigger } from "./create-project-form";
 import { ProjectsTable } from "./projects-table";
 
 export const metadata = {
-  title: "Projects — Unfold",
+  title: "Projects — Mavcue",
 };
 
 export default function DashboardPage() {
@@ -25,7 +25,7 @@ const createdAtFormat = new Intl.DateTimeFormat("en", {
 });
 
 async function DashboardContent() {
-  const { user, workspace } = await requireWorkspace();
+  const { user } = await requireWorkspace();
   const projects = await listProjectsForUser(user.id);
   const environmentCount = projects.reduce(
     (total, project) => total + project.environmentCount,
@@ -53,7 +53,6 @@ async function DashboardContent() {
   return (
     <>
       <PageHead
-        kicker={workspace.organization.slug}
         title="Projects"
         description="One project per product surface. Each carries its own environments, public keys and tours."
         actions={
@@ -124,10 +123,9 @@ function DashboardSkeleton() {
     <div aria-hidden>
       <div className="dsh-page-head">
         <div style={{ flex: 1 }}>
-          <span className="dsh-skel" style={{ display: "block", width: 90, height: 10 }} />
           <span
             className="dsh-skel"
-            style={{ display: "block", width: 220, height: 28, marginTop: 12 }}
+            style={{ display: "block", width: 200, height: 24 }}
           />
           <span
             className="dsh-skel"

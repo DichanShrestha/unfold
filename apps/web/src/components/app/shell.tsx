@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Menu, X } from "lucide-react";
-import { UnfoldMark } from "@/components/marketing/brand";
+import { MavcueMark } from "@/components/marketing/brand";
 
 /**
  * The workspace frame: a fixed rail on desktop and the same rail in a drawer
@@ -122,8 +122,8 @@ export function AppFrame({
           <Menu aria-hidden />
         </button>
         <Link href="/dashboard" className="dsh-mobilebar-brand">
-          <UnfoldMark className="dsh-brand-mark" />
-          <span>Unfold</span>
+          <MavcueMark className="dsh-brand-mark" />
+          <span>Mavcue</span>
         </Link>
       </header>
 
@@ -165,8 +165,8 @@ export function RailSkeleton() {
   return (
     <aside className="dsh-rail" aria-hidden>
       <span className="dsh-rail-brand">
-        <UnfoldMark className="dsh-brand-mark" />
-        <span>Unfold</span>
+        <MavcueMark className="dsh-brand-mark" />
+        <span>Mavcue</span>
       </span>
       <div className="dsh-ws">
         <span className="dsh-skel" style={{ width: 32, height: 32, borderRadius: 8 }} />

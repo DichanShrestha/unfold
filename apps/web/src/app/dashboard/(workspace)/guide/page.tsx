@@ -18,7 +18,7 @@ import {
 } from "@/lib/workspace";
 
 export const metadata = {
-  title: "Setup guide — Unfold",
+  title: "Setup guide — Mavcue",
 };
 
 const sections = [
@@ -64,7 +64,7 @@ const faqs = [
   },
   {
     q: "Do I have to change my markup?",
-    a: "No. Unfold stores a ranked list of selectors for the element you picked and walks that list at runtime. Data attributes make it more durable, but they are optional.",
+    a: "No. Mavcue stores a ranked list of selectors for the element you picked and walks that list at runtime. Data attributes make it more durable, but they are optional.",
   },
   {
     q: "Why is nothing showing in my app yet?",
@@ -109,7 +109,7 @@ async function GuideContent() {
 import { useEffect } from "react";
 import { startRuntime } from "@onboarding/runtime";
 
-export function UnfoldTour() {
+export function MavcueTour() {
   useEffect(() => {
     const tour = startRuntime({
       apiOrigin: "${apiOrigin}",
@@ -135,7 +135,7 @@ tour.track("project_created");
 // Clean up when the page unmounts:
 tour.destroy();`;
 
-  const eventSnippet = `// No handle needed — any part of your app can signal Unfold.
+  const eventSnippet = `// No handle needed — any part of your app can signal Mavcue.
 window.dispatchEvent(
   new CustomEvent("onboarding:event", {
     detail: { name: "project_created" },
@@ -147,22 +147,21 @@ tour.track("project_created");`;
 
   const originCount = first
     ? first.environments.reduce(
-        (total, item) => total + item.allowedOrigins.length,
-        0,
-      )
+      (total, item) => total + item.allowedOrigins.length,
+      0,
+    )
     : 0;
 
   return (
     <>
       <PageHead
-        kicker="Guide"
         title="Setup guide"
         description="Load one small runtime, pick real elements, publish an immutable version. This is the whole product."
         meta={
-          <>
-            <span className="dsh-chip is-quiet">5 min read</span>
-            <span className="dsh-chip is-quiet">Runtime · private beta</span>
-          </>
+          <span className="dsh-meta">
+            <span>5 min read</span>
+            <span>Runtime · private beta</span>
+          </span>
         }
       />
 
@@ -308,7 +307,7 @@ tour.track("project_created");`;
                 {
                   id: "react",
                   label: "React / Next.js",
-                  filename: "unfold-tour.tsx",
+                  filename: "mavcue-tour.tsx",
                   code: reactSnippet,
                 },
                 {
@@ -326,7 +325,7 @@ tour.track("project_created");`;
               ]}
               footer={
                 <span>
-                  Private beta: the package ships with the Unfold repository
+                  Private beta: the package ships with the Mavcue repository
                   today; a published npm package is next.
                 </span>
               }

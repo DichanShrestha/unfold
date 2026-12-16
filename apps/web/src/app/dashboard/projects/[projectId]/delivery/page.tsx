@@ -7,7 +7,7 @@ import { ENVIRONMENT_META, loadProject, projectPath } from "../project-data";
 import { ProjectCrumbs } from "../project-head";
 
 export const metadata = {
-  title: "Delivery — Unfold",
+  title: "Delivery — Mavcue",
 };
 
 type SearchParams = { env?: string };
@@ -54,21 +54,19 @@ async function Delivery({
       <ProjectCrumbs name={project.name} />
 
       <PageHead
-        kicker="Delivery"
         title="Delivery and keys"
         description="Each environment has its own key and origin list. A published version is what delivery serves — drafts are never sent to a browser."
         meta={
-          <>
-            <span className="dsh-chip is-quiet">
+          <span className="dsh-meta">
+            <span>
               {project.environments.length} environment
               {project.environments.length === 1 ? "" : "s"}
             </span>
-            <span className={`dsh-chip${totalOrigins > 0 ? " is-green" : " is-quiet"}`}>
-              <ShieldCheck aria-hidden />
+            <span className={totalOrigins > 0 ? "dsh-meta-live" : undefined}>
               {totalOrigins} allowed origin{totalOrigins === 1 ? "" : "s"}
             </span>
-            <span className="dsh-chip is-quiet">GET /api/sdk/flows</span>
-          </>
+            <span className="dsh-meta-mono">GET /api/sdk/flows</span>
+          </span>
         }
         actions={
           <Link href={projectPath(project.id, "install")} className="dsh-btn dsh-btn-dark">

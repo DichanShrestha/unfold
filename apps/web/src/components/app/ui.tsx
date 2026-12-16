@@ -12,13 +12,11 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 
 /** Compact header at the top of every workspace page. */
 export function PageHead({
-  kicker,
   title,
   description,
   meta,
   actions,
 }: {
-  kicker?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   meta?: ReactNode;
@@ -27,7 +25,6 @@ export function PageHead({
   return (
     <header className="dsh-page-head">
       <div className="dsh-page-head-copy">
-        {kicker ? <span className="dsh-page-kicker">{kicker}</span> : null}
         <h1 className="dsh-page-title">{title}</h1>
         {description ? <p className="dsh-page-desc">{description}</p> : null}
         {meta ? <div className="dsh-page-meta">{meta}</div> : null}

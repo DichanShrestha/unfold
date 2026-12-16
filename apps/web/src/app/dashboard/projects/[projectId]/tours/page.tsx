@@ -21,7 +21,7 @@ import {
 import { ActionNotice, ProjectCrumbs } from "../project-head";
 
 export const metadata = {
-  title: "Tours — Unfold",
+  title: "Tours — Mavcue",
 };
 
 type SearchParams = {
@@ -77,18 +77,18 @@ async function Tours({
       <ProjectCrumbs name={project.name} />
 
       <PageHead
-        kicker={`Tours · ${environmentMeta.label}`}
         title="Tours"
         description="Drafts are what you edit; publishing freezes a version the runtime can serve. Delivery and funnel numbers below are scoped to the environment selected in the rail."
         meta={
-          <>
-            <span className="dsh-chip is-quiet">
+          <span className="dsh-meta">
+            <span>{environmentMeta.label} environment</span>
+            <span>
               {flows.length} tour{flows.length === 1 ? "" : "s"}
             </span>
-            <span className="dsh-chip is-quiet">
+            <span>
               {stepCount} step{stepCount === 1 ? "" : "s"}
             </span>
-            <span className={`dsh-chip${liveFlows > 0 ? " is-green" : ""}`}>
+            <span className={liveFlows > 0 ? "dsh-meta-live" : undefined}>
               {liveFlows > 0 ? (
                 <>
                   <span className="dsh-live-dot" aria-hidden />
@@ -98,7 +98,7 @@ async function Tours({
                 "Nothing live"
               )}
             </span>
-          </>
+          </span>
         }
         actions={
           <>

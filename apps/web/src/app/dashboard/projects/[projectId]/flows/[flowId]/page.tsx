@@ -24,7 +24,7 @@ import { deleteStep, moveStep, renameFlow, updateStep } from "./actions";
 import { PreviewButton } from "./preview-button";
 
 export const metadata = {
-  title: "Flow — Unfold",
+  title: "Flow — Mavcue",
 };
 
 type SearchParams = {
@@ -127,26 +127,7 @@ async function FlowContent({
       </div>
 
       <PageHead
-        kicker="Tours · flow editor"
         title={flow.name}
-        meta={
-          <>
-            <span
-              className={`dsh-chip${live ? " is-brand" : ""}`}
-            >
-              {live ? <span className="dsh-live-dot" aria-hidden /> : null}
-              {live ? `live v${live.version}` : flow.status.toLowerCase()}
-            </span>
-            <span className="dsh-chip is-quiet">
-              {stepCount} step{stepCount === 1 ? "" : "s"} in draft
-            </span>
-            {flow.versions.length > 0 ? (
-              <span className="dsh-chip is-quiet">
-                {flow.versions.length} published
-              </span>
-            ) : null}
-          </>
-        }
         actions={
           <>
             <a
