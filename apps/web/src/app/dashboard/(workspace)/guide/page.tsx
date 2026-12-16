@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { CodePanel } from "@/components/app/copy";
 import { PageHead } from "@/components/app/ui";
+import { demoUrl } from "@/components/marketing/config";
 import { getRequestOrigin } from "@/lib/request-origin";
 import {
   getProjectForUser,
@@ -233,22 +234,24 @@ window.dispatchEvent(
             )}
           </div>
 
-          <a
-            href={process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001"}
-            target="_blank"
-            rel="noreferrer"
-            className="dsh-docs-card dsh-docs-demo"
-          >
-            <span className="dsh-docs-card-label">Demo app</span>
-            <span className="dsh-docs-card-title">Try a real tour</span>
-            <span className="dsh-hint">
-              Acme Studio already has the runtime wired up.
-            </span>
-            <span className="dsh-link">
-              Open demo
-              <ArrowUpRight aria-hidden />
-            </span>
-          </a>
+          {demoUrl ? (
+            <a
+              href={demoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="dsh-docs-card dsh-docs-demo"
+            >
+              <span className="dsh-docs-card-label">Demo app</span>
+              <span className="dsh-docs-card-title">Try a real tour</span>
+              <span className="dsh-hint">
+                Acme Studio already has the runtime wired up.
+              </span>
+              <span className="dsh-link">
+                Open demo
+                <ArrowUpRight aria-hidden />
+              </span>
+            </a>
+          ) : null}
         </aside>
 
         <article className="dsh-doc">
@@ -281,8 +284,10 @@ window.dispatchEvent(
           <section id="install" className="dsh-doc-section">
             <h2>Install the runtime</h2>
             <p>
-              The runtime has no framework dependency. Add it to a client
-              component, a script tag or the root of your SPA. It only reads the
+              Install <code>@mavcue/sdk</code> (<code>npm install @mavcue/sdk</code>),
+              paste the component into your app, and render{" "}
+              <code>&lt;MavcueTour /&gt;</code> once in your root layout
+              (<code>app/layout.tsx</code> in Next.js). It only reads the
               pathname and the DOM.
             </p>
 
@@ -328,8 +333,7 @@ window.dispatchEvent(
               ]}
               footer={
                 <span>
-                  Private beta: the package ships with the Mavcue repository
-                  today; a published npm package is next.
+                  @mavcue/sdk · public key, not a secret · one call per page
                 </span>
               }
             />
@@ -451,10 +455,10 @@ window.dispatchEvent(
             <h2>Notes</h2>
             <ul className="dsh-facts">
               <li>
-                <b>Exact origins.</b> Delivery and events accept only the exact
-                scheme, host and port you allow. Add{" "}
-                <code>http://localhost:3001</code> for the demo and your real
-                domain for production.
+                <b>Exact origins.</b> Delivery, events and the picker accept
+                only the exact scheme, host and port you allow. Add the origin
+                your app actually runs on, for example{" "}
+                <code>https://app.example.com</code> in production.
               </li>
               <li>
                 <b>Versions, not edits.</b> Draft edits never change a live tour.

@@ -75,31 +75,32 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 
 ## Verify the foundation
 
-- `http://localhost:3000` — marketing landing page. `/status` keeps the
-  public overview with live environment checks.
+- `http://localhost:3000` — marketing landing page.
 - `http://localhost:3000/api/health` — JSON health endpoint; `200` when the
   schema is current, `503` when the database is unreachable or incomplete.
 - `http://localhost:3000/login` — "Continue with Google". A first-time account
   lands on `/onboarding` to create a workspace, then `/dashboard` to create
   projects. No passwords are involved.
-- `http://localhost:3001` — demo workspace: overview, new project, integrations.
-  It includes stable `data-tour` attributes, SPA navigation, one deliberately
-  full-page-load link, and a target that renders 900ms after hydration.
+- `http://localhost:3001` — optional demo workspace: overview, new project,
+  integrations. It includes stable `data-tour` attributes, SPA navigation, one
+  deliberately full-page-load link, and a target that renders 900ms after
+  hydration.
 - Project rail → **Install** — the environment key, the origin allow-list, the
-  picker and a framework-tabbed snippet filled with that key. **Open picker in
-  demo** sends the browser to the demo with a 30-minute, single-use picker
-  session; hover to highlight, click to save a draft step, then read it back
-  under **Tours**. Both apps must be running.
+  picker and a framework-tabbed snippet filled with that key. **Open picker**
+  opens the app at the environment's first allowed origin with a 30-minute,
+  single-use picker session; hover to highlight, click to save a draft step,
+  then read it back under **Tours**. Allow the origin your app actually runs on
+  (the local demo at `http://localhost:3001` in development, or your real
+  domain in production). The demo links only appear in development.
 - Project rail → **Tours** → **Edit steps** — renames the flow, edits each
   step's copy, placement, progress label and completion rule, moves steps
-  up/down, deletes one, and previews the draft in the demo. Every save is
-  draft-only; publish to update the live tour.
+  up/down, deletes one, and previews the draft in your allowed app origin. Every
+  save is draft-only; publish to update the live tour.
 - Project rail → **Tours** → **Publish** — snapshots the draft into an immutable
   `flow_versions` row and points live traffic at it. **Make live** on an older
   version rolls back by moving that pointer; it never rewrites history. The
   environment selector at the top of the rail scopes every surface, and
-  **Delivery** edits the exact origins the runtime may load from
-  (`http://localhost:3001` for the demo).
+  **Delivery** edits the exact origins the runtime may load from.
 - The **Live funnel** on Tours shows started/completed/dismissed runs and
   per-step viewed/completed/skipped/missing for the version that is live, for
   the environment selected in the rail. Numbers are version- and
@@ -121,7 +122,6 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `DIRECT_URL` | Direct/session URL used by Prisma migrations |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` also accepted) |
-| `NEXT_PUBLIC_DEMO_URL` | Link target for the dashboard's "demo app" button |
 | `NEXT_PUBLIC_ONBOARDING_KEY` | Demo app only: development environment public key |
 | `NEXT_PUBLIC_ONBOARDING_API_ORIGIN` | Demo app only: dashboard origin serving `/api/sdk/flows` |
 | `ALLOW_DEV_AUTH`, `DEV_AUTH_EMAIL`, `DEV_AUTH_PASSWORD` | Local-only session seam for automation; 404 in production |
@@ -165,9 +165,9 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   (ADR 0012). Each form carries the `updatedAt` it rendered, so a second editor
   is refused instead of silently overwriting (ADR 0014).
 - **Preview draft** mints a 15-minute, origin-bound capability and opens the
-  demo with the token in the URL fragment. The runtime fetches the draft,
-  skips analytics, and the demo shows a preview banner (ADR 0014). Publishing
-  is unaffected and no version is written.
+  preferred allowed app origin with the token in the URL fragment. The runtime
+  fetches the draft, skips analytics, and the app can show a preview banner via
+  `onPreview` (ADR 0014). Publishing is unaffected and no version is written.
 - **/pricing** sells one plan: $29/month after a 14-day trial, no card to
   start, 5,000 monthly active users. `lib/pricing.ts` is the only definition;
   the dashboard billing page, the Dodo checkout session and
@@ -179,4 +179,5 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   `runtime` and `picker` packages (including their types) into ESM, CommonJS
   and `.d.ts` with `zod` as its only runtime dependency. The internal packages
   still export TypeScript source directly. See `packages/sdk/README.md` for
-  installation, options, CSP and troubleshooting. Not yet published to npm.
+  installation, options, CSP and troubleshooting. Published to npm as
+  `@mavcue/sdk`.

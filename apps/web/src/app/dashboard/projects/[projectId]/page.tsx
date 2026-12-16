@@ -187,7 +187,7 @@ async function Overview({
             </div>
             <p className="dsh-surface-desc">
               {flows.length === 0
-                ? "No tours yet. Pick the first element in the demo and the draft appears here."
+                ? "No tours yet. Pick the first element in your app and the draft appears here."
                 : "Drafts, versions and the live funnel for every tour in this environment."}
             </p>
             <span className="dsh-project-foot">

@@ -32,9 +32,7 @@ const prisma = new PrismaClient({
 
 const run = Date.now().toString(36);
 const failures: string[] = [];
-const demoOrigin = new URL(
-  process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001",
-).origin;
+const demoOrigin = new URL("http://localhost:3001").origin;
 
 function check(label: string, condition: boolean, detail?: unknown) {
   if (condition) {

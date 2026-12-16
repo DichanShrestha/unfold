@@ -4,7 +4,6 @@ import { Check, History, ShieldCheck } from "lucide-react";
 import { Eyebrow } from "@/components/app/ui";
 import { MavcueMark } from "@/components/marketing/brand";
 import { marketingFontClass } from "@/components/marketing/fonts";
-// import { isAuthConfigured } from "@/lib/env";
 import { GoogleSignIn } from "./google-sign-in";
 import "@/components/app/app.css";
 
@@ -97,20 +96,6 @@ function SignInSkeleton() {
         className="dsh-skel"
         style={{ display: "block", width: 210, height: 10, marginTop: 12 }}
       />
-    </div>
-  );
-}
-
-function SetupNotice() {
-  return (
-    <div>
-      <p className="dsh-notice is-amber">
-        <ShieldCheck aria-hidden />
-        <span>
-          Sign-in is not configured for this deployment. Contact your workspace
-          administrator.
-        </span>
-      </p>
     </div>
   );
 }

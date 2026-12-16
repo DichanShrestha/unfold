@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpen, ShieldCheck } from "lucide-react";
 import { CodePanel } from "@/components/app/copy";
 import { PageHead } from "@/components/app/ui";
+import { demoUrl } from "@/components/marketing/config";
 
 export const metadata = {
   title: "Docs — Mavcue",
@@ -142,22 +143,24 @@ export default function DocsPage() {
             </span>
           </Link>
 
-          <a
-            href={process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001"}
-            target="_blank"
-            rel="noreferrer"
-            className="dsh-docs-card dsh-docs-demo"
-          >
-            <span className="dsh-docs-card-label">Demo app</span>
-            <span className="dsh-docs-card-title">See a real run</span>
-            <span className="dsh-hint">
-              The demo already loads the runtime and reports events.
-            </span>
-            <span className="dsh-link">
-              Open demo
-              <ArrowUpRight aria-hidden />
-            </span>
-          </a>
+          {demoUrl ? (
+            <a
+              href={demoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="dsh-docs-card dsh-docs-demo"
+            >
+              <span className="dsh-docs-card-label">Demo app</span>
+              <span className="dsh-docs-card-title">See a real run</span>
+              <span className="dsh-hint">
+                The demo already loads the runtime and reports events.
+              </span>
+              <span className="dsh-link">
+                Open demo
+                <ArrowUpRight aria-hidden />
+              </span>
+            </a>
+          ) : null}
         </aside>
 
         <article className="dsh-doc">

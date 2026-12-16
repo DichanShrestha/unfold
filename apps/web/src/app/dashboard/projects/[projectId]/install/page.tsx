@@ -214,7 +214,7 @@ async function Install({
                     type="url"
                     required
                     aria-label="Origin to allow"
-                    placeholder="http://localhost:3001"
+                    placeholder="https://app.example.com"
                     className="dsh-input"
                   />
                   <button
@@ -234,10 +234,11 @@ async function Install({
               <div className="dsh-step-body">
                 <h3>Start the runtime in your app</h3>
                 <p>
-                  Install <code>@mavcue/sdk</code> (<code>npm install @mavcue/sdk</code>)
-                  and paste the snippet from the code panel into a client
-                  component. It fetches published tours, matches the current
-                  route, renders the tour and accepts picker handoffs.
+                  Install <code>@mavcue/sdk</code> (<code>npm install @mavcue/sdk</code>),
+                  paste the component from the code panel into your app, and
+                  render <code>&lt;MavcueTour /&gt;</code> once in your root
+                  layout. It fetches published tours, matches the current route,
+                  renders the tour and accepts picker handoffs.
                 </p>
                 <p className="dsh-hint">
                   The <b>{environmentMeta.label.toLowerCase()}</b> key is already

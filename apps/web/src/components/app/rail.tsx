@@ -30,12 +30,16 @@ const resources: RailSection = {
       href: "/dashboard/docs",
       icon: "docs",
     },
-    {
-      label: "Demo app",
-      href: demoUrl,
-      icon: "demo",
-      external: true,
-    },
+    ...(demoUrl
+      ? [
+          {
+            label: "Demo app",
+            href: demoUrl,
+            icon: "demo" as const,
+            external: true,
+          },
+        ]
+      : []),
   ],
 };
 

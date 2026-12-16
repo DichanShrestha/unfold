@@ -918,11 +918,13 @@ export function Footer() {
               <li>
                 <a href="/login">Dashboard</a>
               </li>
-              <li>
-                <a href={demoUrl} target="_blank" rel="noreferrer">
-                  Demo app
-                </a>
-              </li>
+              {demoUrl ? (
+                <li>
+                  <a href={demoUrl} target="_blank" rel="noreferrer">
+                    Demo app
+                  </a>
+                </li>
+              ) : null}
             </ul>
           </div>
           <div>

@@ -63,7 +63,8 @@ the ranked selector fallback (`resolveTarget`). It deletes its rows afterwards.
 
 ### In a real browser
 
-Run both apps, open a project, and use **Open picker in demo**:
+Run both apps, allow `http://localhost:3001` as an origin on the project's
+Install surface, then use **Open picker**:
 
 ```bash
 npm run dev        # dashboard on :3000

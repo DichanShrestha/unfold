@@ -465,14 +465,16 @@ export function Hero() {
                 Start free
                 <span aria-hidden>→</span>
               </a>
-              <a
-                href={demoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mk-btn mk-btn-light"
-              >
-                See a live tour
-              </a>
+              {demoUrl ? (
+                <a
+                  href={demoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mk-btn mk-btn-light"
+                >
+                  See a live tour
+                </a>
+              ) : null}
               <a href="#how" className="mk-btn mk-btn-ghost">
                 How it works
               </a>

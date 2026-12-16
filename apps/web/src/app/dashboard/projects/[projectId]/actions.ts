@@ -294,7 +294,7 @@ export async function addAllowedOrigin(formData: FormData) {
     redirect(
       projectSurface(projectId, "install", {
         env: environmentId,
-        origin: "Enter an origin like http://localhost:3001.",
+        origin: "Enter an origin like https://app.example.com.",
       }),
     );
   }

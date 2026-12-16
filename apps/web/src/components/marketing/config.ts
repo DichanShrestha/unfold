@@ -1,3 +1,6 @@
-/** Where the customer-facing demo (the app Mavcue runs inside) lives. */
+/**
+ * Link to the local demo app (apps/demo). It only exists in development:
+ * a production deployment never shows or links to localhost.
+ */
 export const demoUrl =
-  process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001";
+  process.env.NODE_ENV === "production" ? null : "http://localhost:3001";

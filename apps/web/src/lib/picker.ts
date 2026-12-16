@@ -18,8 +18,8 @@ export const PICKER_SESSION_TTL_MS = 30 * 60 * 1000;
  *
  * It is the environment's first allowed origin — the same origin delivery is
  * checked against, and the one the Install surface tells the customer to add.
- * There is deliberately no global `NEXT_PUBLIC_DEMO_URL` fallback here: a
- * production dashboard must never send a customer to localhost.
+ * There is deliberately no global demo-origin fallback here: a production
+ * dashboard must never send a customer to localhost.
  */
 export function getAppOrigin(environment: {
   allowedOrigins: string[];

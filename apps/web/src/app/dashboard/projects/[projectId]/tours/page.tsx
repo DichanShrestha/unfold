@@ -166,8 +166,8 @@ async function Tours({
             <h2>No steps picked yet</h2>
             <p>
               One pick is enough to publish your first tour. Open the picker in
-              the demo, click the button a new user should start with, then come
-              back here.
+              your app, click the element a new user should start with, then
+              come back here.
             </p>
             <form action={startPickerSession} style={{ marginTop: 16 }}>
               <input type="hidden" name="projectId" value={project.id} />
