@@ -176,7 +176,7 @@ export default function DocsPage() {
                   id: "install",
                   label: "Install",
                   filename: "tour.ts",
-                  code: `import { startRuntime } from "@onboarding/runtime";
+                  code: `import { startRuntime } from "@mavcue/sdk";
 
 const tour = startRuntime({
   apiOrigin: "https://app.example.com",
@@ -193,7 +193,7 @@ tour.destroy();`,
                   code: `"use client";
 
 import { useEffect } from "react";
-import { startRuntime } from "@onboarding/runtime";
+import { startRuntime } from "@mavcue/sdk";
 
 export function MavcueTour() {
   useEffect(() => {

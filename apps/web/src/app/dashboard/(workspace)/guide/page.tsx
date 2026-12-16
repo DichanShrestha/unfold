@@ -107,11 +107,11 @@ async function GuideContent() {
   const reactSnippet = `"use client";
 
 import { useEffect } from "react";
-import { startRuntime } from "@onboarding/runtime";
+import { install } from "@mavcue/sdk";
 
 export function MavcueTour() {
   useEffect(() => {
-    const tour = startRuntime({
+    const tour = install({
       apiOrigin: "${apiOrigin}",
       projectKey: "${projectKey}",
     });
@@ -122,15 +122,19 @@ export function MavcueTour() {
   return null;
 }`;
 
-  const vanillaSnippet = `import { startRuntime } from "@onboarding/runtime";
+  const vanillaSnippet = `import { install } from "@mavcue/sdk";
 
-const tour = startRuntime({
+const tour = install({
   apiOrigin: "${apiOrigin}",
   projectKey: "${projectKey}",
 });
 
 // When your app finishes a real action:
-tour.track("project_created");
+window.dispatchEvent(
+  new CustomEvent("onboarding:event", {
+    detail: { name: "project_created" },
+  }),
+);
 
 // Clean up when the page unmounts:
 tour.destroy();`;
@@ -142,8 +146,7 @@ window.dispatchEvent(
   }),
 );
 
-// With the handle returned by startRuntime:
-tour.track("project_created");`;
+// If you use startRuntime directly, its handle has the same track method.`;
 
   const originCount = first
     ? first.environments.reduce(

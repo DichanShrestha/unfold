@@ -224,9 +224,10 @@ async function Install({
               <div className="dsh-step-body">
                 <h3>Start the runtime in your app</h3>
                 <p>
-                  Paste the snippet from the code panel into a client component.
-                  It fetches published tours, matches the current route and
-                  renders the tour.
+                  Install <code>@mavcue/sdk</code> (<code>npm install @mavcue/sdk</code>)
+                  and paste the snippet from the code panel into a client
+                  component. It fetches published tours, matches the current
+                  route, renders the tour and accepts picker handoffs.
                 </p>
                 <p className="dsh-hint">
                   The <b>{environmentMeta.label.toLowerCase()}</b> key is already

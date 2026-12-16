@@ -151,11 +151,11 @@ export function runtimeSnippets(apiOrigin: string, projectKey: string) {
     react: `"use client";
 
 import { useEffect } from "react";
-import { startRuntime } from "@onboarding/runtime";
+import { install } from "@mavcue/sdk";
 
 export function MavcueTour() {
   useEffect(() => {
-    const tour = startRuntime({
+    const tour = install({
       apiOrigin: "${apiOrigin}",
       projectKey: "${projectKey}",
     });
@@ -165,15 +165,19 @@ export function MavcueTour() {
 
   return null;
 }`,
-    vanilla: `import { startRuntime } from "@onboarding/runtime";
+    vanilla: `import { install } from "@mavcue/sdk";
 
-const tour = startRuntime({
+const tour = install({
   apiOrigin: "${apiOrigin}",
   projectKey: "${projectKey}",
 });
 
 // When the app finishes a real action:
-tour.track("project_created");`,
+window.dispatchEvent(
+  new CustomEvent("onboarding:event", {
+    detail: { name: "project_created" },
+  }),
+);`,
     events: `// No handle needed — any part of your app can signal Mavcue.
 window.dispatchEvent(
   new CustomEvent("onboarding:event", {
