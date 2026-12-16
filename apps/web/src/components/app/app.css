@@ -4333,3 +4333,53 @@ a.dsh-progress-item.is-next:hover {
   line-height: 1.55;
   color: var(--d-muted);
 }
+
+/* ------------------------------------------------------------- flow editor bar */
+
+.dsh-editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px -8px 0;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--d-line);
+  background: rgba(250, 250, 250, 0.92);
+  backdrop-filter: blur(10px);
+}
+
+.dsh-editor-bar-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dsh-editor-bar-note {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--d-soft);
+}
+
+.dsh-editor-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dsh-editor-bar-actions form {
+  display: contents;
+}
+
+@media (max-width: 900px) {
+  .dsh-editor-bar {
+    top: 56px;
+    margin-inline: -6px;
+  }
+}

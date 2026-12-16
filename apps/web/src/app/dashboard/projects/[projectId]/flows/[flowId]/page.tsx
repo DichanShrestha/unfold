@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Check,
   ExternalLink,
@@ -120,11 +121,13 @@ async function FlowContent({
         <span className="dsh-crumb-sep">/</span>
         <Link href={`/dashboard/projects/${project.id}`}>{project.name}</Link>
         <span className="dsh-crumb-sep">/</span>
+        <Link href={`/dashboard/projects/${project.id}/tours`}>Tours</Link>
+        <span className="dsh-crumb-sep">/</span>
         <span>{flow.name}</span>
       </div>
 
       <PageHead
-        kicker={`${project.name} · draft flow`}
+        kicker="Tours · flow editor"
         title={flow.name}
         meta={
           <>
@@ -155,26 +158,49 @@ async function FlowContent({
               <ExternalLink aria-hidden />
               Open demo
             </a>
-            <PreviewButton
-              projectId={project.id}
-              flowId={flow.id}
-              disabled={stepCount === 0}
-            />
-            <form action={publishFlow}>
-              <input type="hidden" name="projectId" value={project.id} />
-              <input type="hidden" name="flowId" value={flow.id} />
-              <button
-                type="submit"
-                className="dsh-btn dsh-btn-dark"
-                disabled={stepCount === 0}
-              >
-                <Rocket aria-hidden />
-                {live ? "Publish new version" : "Publish"}
-              </button>
-            </form>
+            <Link
+              href={`/dashboard/projects/${project.id}/tours`}
+              className="dsh-btn dsh-btn-light"
+            >
+              All tours
+              <ArrowRight aria-hidden />
+            </Link>
           </>
         }
       />
+
+      <div className="dsh-editor-bar">
+        <div className="dsh-editor-bar-copy">
+          <span className={`dsh-chip${live ? " is-brand" : ""}`}>
+            {live ? <span className="dsh-live-dot" aria-hidden /> : null}
+            {live ? `live v${live.version}` : "draft"}
+          </span>
+          <span className="dsh-editor-bar-note">
+            {stepCount === 0
+              ? "No steps yet — preview and publish unlock after the first pick."
+              : `${stepCount} step${stepCount === 1 ? "" : "s"} · draft edits never change the live version`}
+          </span>
+        </div>
+        <div className="dsh-editor-bar-actions">
+          <PreviewButton
+            projectId={project.id}
+            flowId={flow.id}
+            disabled={stepCount === 0}
+          />
+          <form action={publishFlow}>
+            <input type="hidden" name="projectId" value={project.id} />
+            <input type="hidden" name="flowId" value={flow.id} />
+            <button
+              type="submit"
+              className="dsh-btn dsh-btn-dark dsh-btn-sm"
+              disabled={stepCount === 0}
+            >
+              <Rocket aria-hidden />
+              {live ? "Publish new version" : "Publish"}
+            </button>
+          </form>
+        </div>
+      </div>
 
       <div className="dsh-notices">
         {newerThanLive ? (
@@ -182,8 +208,8 @@ async function FlowContent({
             <History aria-hidden />
             <span>
               v{latest?.version} is published but v{live?.version} is still live.
-              Make v{latest?.version} live from the project page, or publish the
-              current draft as a new version.
+              Make v{latest?.version} live from Tours, or publish the current draft as
+              a new version.
             </span>
           </p>
         ) : null}
@@ -244,7 +270,7 @@ async function FlowContent({
               ? "none yet"
               : `${stepCount} step${stepCount === 1 ? "" : "s"}`
           }
-          aside="Editing the draft never changes a published version"
+          aside="Reorder with the arrows — positions apply to the draft"
         />
 
         {stepCount === 0 ? (
