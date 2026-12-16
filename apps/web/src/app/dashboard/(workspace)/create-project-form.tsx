@@ -1,8 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { FolderPlus, X } from "lucide-react";
+import { slugify } from "@/lib/slug";
 import { createProject } from "./actions";
+
+const focusable =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function NewProjectTrigger({
   label = "New project",
@@ -12,6 +16,7 @@ export function NewProjectTrigger({
   variant?: "dark" | "brand";
 }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -19,6 +24,7 @@ export function NewProjectTrigger({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
+        window.requestAnimationFrame(() => triggerRef.current?.focus());
       }
     }
 
@@ -26,9 +32,15 @@ export function NewProjectTrigger({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
+  function close() {
+    setOpen(false);
+    window.requestAnimationFrame(() => triggerRef.current?.focus());
+  }
+
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
         className={`dsh-btn ${variant === "brand" ? "dsh-btn-brand" : "dsh-btn-dark"}`}
@@ -37,13 +49,65 @@ export function NewProjectTrigger({
         {label}
       </button>
 
-      {open ? <CreateProjectModal onClose={() => setOpen(false)} /> : null}
+      {open ? <CreateProjectModal onClose={close} /> : null}
     </>
   );
 }
 
 function CreateProjectModal({ onClose }: { onClose: () => void }) {
   const [state, formAction, pending] = useActionState(createProject, {});
+  const [name, setName] = useState("");
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Keep keyboard focus inside the dialog and stop the page behind it.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+
+    if (!dialog) {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Tab") {
+        return;
+      }
+
+      const nodes = Array.from(
+        dialog?.querySelectorAll<HTMLElement>(focusable) ?? [],
+      ).filter((node) => node.offsetParent !== null);
+
+      if (nodes.length === 0) {
+        return;
+      }
+
+      const first = nodes[0];
+      const last = nodes.at(-1);
+
+      if (!first || !last) {
+        return;
+      }
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    dialog.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      dialog.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  const preview = slugify(name.trim() || "project-name");
 
   return (
     <div
@@ -51,19 +115,20 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-project-modal-title"
+      aria-describedby="new-project-modal-desc"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
         }
       }}
     >
-      <div className="dsh-modal">
+      <div className="dsh-modal" ref={dialogRef}>
         <div className="dsh-modal-head">
           <div>
             <h2 id="new-project-modal-title" className="dsh-modal-title">
               Create project
             </h2>
-            <p className="dsh-modal-desc">
+            <p id="new-project-modal-desc" className="dsh-modal-desc">
               Each project gets isolated Development, Staging, and Production
               environments with public keys.
             </p>
@@ -91,13 +156,17 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
                 autoFocus
                 minLength={2}
                 maxLength={80}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
                 placeholder="e.g. Marketing site or Web app"
                 className="dsh-input"
                 style={{ marginTop: 8 }}
                 autoComplete="off"
+                aria-describedby="project-slug-preview"
               />
-              <p className="dsh-hint">
-                You&apos;ll land directly on setup with your SDK snippet ready.
+              <p className="dsh-hint" id="project-slug-preview">
+                Slug <code className="dsh-inline-code">/{preview}</code> — you
+                land on setup with the SDK snippet ready.
               </p>
             </div>
 

@@ -59,22 +59,21 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
           </button>
         </div>
       ) : (
-        <div className="dsh-table-wrap">
-          <table className="dsh-data">
+        <div className="dsh-table-wrap is-projects">
+          <table className="dsh-data is-projects">
             <thead>
               <tr>
                 <th>Project</th>
-                <th>Slug</th>
-                <th>Flows</th>
-                <th>Environments</th>
+                <th className="dsh-col-flows">Flows</th>
+                <th className="dsh-col-envs">Environments</th>
                 <th className="dsh-col-date">Created</th>
-                <th aria-label="Open" />
+                <th className="dsh-col-open" aria-label="Open" />
               </tr>
             </thead>
             <tbody>
               {filtered.map((project) => (
-                <tr key={project.id}>
-                  <td>
+                <tr key={project.id} className="dsh-row">
+                  <td className="dsh-cell-project">
                     <Link
                       href={`/dashboard/projects/${project.id}`}
                       className="dsh-row-project"
@@ -84,11 +83,18 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
                       </span>
                       <span className="dsh-row-name">{project.name}</span>
                     </Link>
+                    <span className="dsh-row-meta">
+                      <code>/{project.slug}</code>
+                      <span className="dsh-row-meta-extra">
+                        <span aria-hidden>·</span>
+                        {project.environmentCount} env
+                        {project.environmentCount === 1 ? "" : "s"}
+                        <span aria-hidden>·</span>
+                        {project.createdAtLabel}
+                      </span>
+                    </span>
                   </td>
-                  <td>
-                    <code className="dsh-row-slug">/{project.slug}</code>
-                  </td>
-                  <td>
+                  <td className="dsh-cell-flows">
                     {project.liveFlowCount > 0 ? (
                       <span className="dsh-chip is-green">
                         <span className="dsh-live-dot" aria-hidden />
@@ -103,7 +109,7 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
                       <span className="dsh-chip is-quiet">No flows</span>
                     )}
                   </td>
-                  <td>
+                  <td className="dsh-cell-envs dsh-col-envs">
                     <span className="dsh-row-envs">
                       {project.environmentCount} env
                       {project.environmentCount === 1 ? "" : "s"}
@@ -112,15 +118,11 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
                   <td className="dsh-row-date dsh-col-date">
                     {project.createdAtLabel}
                   </td>
-                  <td className="dsh-row-action">
-                    <Link
-                      href={`/dashboard/projects/${project.id}`}
-                      className="dsh-btn dsh-btn-light dsh-btn-xs"
-                      aria-label={`Open ${project.name}`}
-                    >
+                  <td className="dsh-row-action" aria-hidden>
+                    <span className="dsh-btn dsh-btn-light dsh-btn-xs">
                       Open
-                      <ArrowRight aria-hidden />
-                    </Link>
+                      <ArrowRight />
+                    </span>
                   </td>
                 </tr>
               ))}

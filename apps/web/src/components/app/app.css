@@ -3747,10 +3747,6 @@
 }
 
 @media (max-width: 900px) {
-  .dsh-col-date {
-    display: none;
-  }
-
   .dsh-page-head {
     flex-direction: column;
     align-items: stretch;
@@ -3940,10 +3936,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dsh-stat:nth-child(3) {
-    display: none;
-  }
-
   .dsh-tabs {
     top: 45px;
     margin-inline: 0;
@@ -4102,4 +4094,222 @@
   margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid var(--d-line);
+}
+
+/* --------------------------------------------------------- projects list */
+
+.dsh-table-wrap.is-projects {
+  overflow: hidden;
+}
+
+.dsh-data.is-projects {
+  table-layout: fixed;
+}
+
+.dsh-data.is-projects .dsh-col-flows {
+  width: 172px;
+}
+
+.dsh-data.is-projects .dsh-col-envs {
+  width: 124px;
+}
+
+.dsh-data.is-projects .dsh-col-date {
+  width: 124px;
+}
+
+.dsh-data.is-projects .dsh-col-open {
+  width: 116px;
+}
+
+.dsh-data.is-projects .dsh-cell-project {
+  min-width: 0;
+}
+
+.dsh-data.is-projects .dsh-row-project {
+  max-width: 100%;
+}
+
+.dsh-data.is-projects .dsh-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 3px;
+  padding-left: 38px;
+  font-size: 12px;
+  color: var(--d-soft);
+}
+
+.dsh-row-meta code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--d-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+.dsh-row-meta-extra {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* The name link covers the whole row, so the row is one tab stop. */
+.dsh-data.is-projects tbody tr.dsh-row {
+  position: relative;
+  cursor: pointer;
+}
+
+.dsh-data.is-projects .dsh-row-project::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+.dsh-data.is-projects .dsh-row-project:focus-visible {
+  outline: none;
+}
+
+.dsh-data.is-projects .dsh-row-project:focus-visible::after {
+  outline: 2px solid var(--d-brand-line);
+  outline-offset: -2px;
+}
+
+.dsh-data.is-projects tr.dsh-row:hover {
+  background: #fbfbfd;
+}
+
+.dsh-data.is-projects tr.dsh-row:hover .dsh-btn {
+  border-color: var(--d-brand-line);
+  color: var(--d-brand);
+}
+
+.dsh-row-action {
+  pointer-events: none;
+}
+
+@media (max-width: 1240px) {
+  .dsh-data.is-projects .dsh-col-date {
+    display: none;
+  }
+}
+
+@media (max-width: 1040px) {
+  .dsh-data.is-projects .dsh-col-envs {
+    display: none;
+  }
+}
+
+/* Below the rail breakpoint each project becomes its own card. */
+@media (max-width: 900px) {
+  .dsh-table-wrap.is-projects {
+    margin-top: 12px;
+    overflow: visible;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dsh-data.is-projects,
+  .dsh-data.is-projects tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .dsh-data.is-projects thead {
+    display: none;
+  }
+
+  .dsh-data.is-projects tbody tr.dsh-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "project action"
+      "flows action";
+    align-items: center;
+    gap: 10px 14px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: var(--d-shadow-xs);
+  }
+
+  .dsh-data.is-projects tbody tr.dsh-row + tr.dsh-row {
+    margin-top: 10px;
+  }
+
+  .dsh-data.is-projects tbody td {
+    display: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .dsh-data.is-projects td.dsh-cell-project {
+    display: block;
+    grid-area: project;
+  }
+
+  .dsh-data.is-projects td.dsh-cell-flows {
+    display: block;
+    grid-area: flows;
+  }
+
+  .dsh-data.is-projects td.dsh-row-action {
+    display: block;
+    grid-area: action;
+    align-self: center;
+  }
+
+  .dsh-data.is-projects .dsh-row-meta {
+    padding-left: 0;
+  }
+
+  .dsh-data.is-projects .dsh-row-meta-extra {
+    display: inline-flex;
+  }
+
+  .dsh-data.is-projects tr.dsh-row:hover {
+    background: #fff;
+  }
+
+  .dsh-data.is-projects tr.dsh-row:active {
+    background: #fbfbfd;
+  }
+}
+
+@media (max-width: 700px) {
+  .dsh-statrow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dsh-stat {
+    padding: 14px 12px;
+  }
+
+  .dsh-stat dt {
+    font-size: 9.5px;
+    letter-spacing: 0.05em;
+  }
+
+  .dsh-stat dd {
+    font-size: 22px;
+  }
+
+  .dsh-stat-note {
+    display: none;
+  }
+}
+
+.dsh-modal-backdrop {
+  z-index: 90;
 }
