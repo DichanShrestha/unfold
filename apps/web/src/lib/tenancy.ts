@@ -44,6 +44,8 @@ export type ProjectSummary = {
   name: string;
   slug: string;
   environmentCount: number;
+  flowCount: number;
+  liveFlowCount: number;
   createdAt: Date;
 };
 
@@ -63,12 +65,17 @@ export async function listProjectsForUser(
       slug: true,
       createdAt: true,
       _count: { select: { environments: true } },
+      flows: {
+        select: { activeVersionId: true },
+      },
     },
   });
 
-  return projects.map(({ _count, ...project }) => ({
+  return projects.map(({ _count, flows, ...project }) => ({
     ...project,
     environmentCount: _count.environments,
+    flowCount: flows.length,
+    liveFlowCount: flows.filter((flow) => flow.activeVersionId !== null).length,
   }));
 }
 

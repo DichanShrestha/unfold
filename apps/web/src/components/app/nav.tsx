@@ -4,9 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import {
-  ArrowUpRight,
   BookOpen,
   FolderKanban,
+  Globe,
   type LucideIcon,
 } from "lucide-react";
 import { demoUrl } from "@/components/marketing/config";
@@ -72,7 +72,7 @@ function NavLinks({ pathname }: { pathname?: string }) {
 
       <p className="dsh-rail-label">Resources</p>
       <a href={demoUrl} target="_blank" rel="noreferrer" className="dsh-rail-link">
-        <ArrowUpRight aria-hidden />
+        <Globe aria-hidden />
         Demo app
         <span className="dsh-rail-ext">↗</span>
       </a>

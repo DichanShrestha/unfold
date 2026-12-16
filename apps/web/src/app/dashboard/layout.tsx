@@ -71,9 +71,13 @@ async function AccountMenu() {
         <span className="dsh-account-email">{user.email}</span>
       </span>
       <form action={signOut}>
-        <button type="submit" className="dsh-signout" aria-label="Sign out">
+        <button
+          type="submit"
+          className="dsh-signout"
+          aria-label="Sign out"
+          title="Sign out"
+        >
           <LogOut aria-hidden />
-          <span>Sign out</span>
         </button>
       </form>
     </div>

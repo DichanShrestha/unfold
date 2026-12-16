@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  transpilePackages: [
+    "@onboarding/runtime",
+    "@onboarding/picker",
+    "@onboarding/schemas",
+  ],
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
