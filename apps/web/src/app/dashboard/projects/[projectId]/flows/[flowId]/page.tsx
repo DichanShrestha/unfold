@@ -254,15 +254,15 @@ async function FlowContent({
             </span>
             <h2 style={{ fontSize: 20 }}>There are no steps yet.</h2>
             <p>
-              Open the picker on the project page and click the first element a
-              new user should see. It lands here as step one, ready to edit.
+              Open the picker and click the first element a new user should
+              see. It lands here as step one, ready to edit.
             </p>
             <Link
-              href={`/dashboard/projects/${project.id}#connect`}
+              href={`/dashboard/projects/${project.id}/install`}
               className="dsh-btn dsh-btn-dark"
               style={{ marginTop: 18 }}
             >
-              Back to project setup
+              Back to install
             </Link>
           </div>
         ) : (

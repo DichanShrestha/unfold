@@ -335,7 +335,7 @@ tour.track("project_created");`;
             <p style={{ marginTop: 14 }}>
               {hasProject ? (
                 <Link
-                  href={`/dashboard/projects/${first?.id}#connect`}
+                  href={`/dashboard/projects/${first?.id}/install`}
                   className="dsh-link"
                 >
                   Open {projectName} setup

@@ -9,6 +9,28 @@ import { buildPublishedDefinition } from "@/lib/publish";
 import { getRequestOrigin } from "@/lib/request-origin";
 import { getProjectForUser } from "@/lib/tenancy";
 
+/**
+ * Actions land back on the surface that owns the control, with `?env=` intact
+ * so the rail keeps showing the environment the change was made in.
+ */
+function projectSurface(
+  projectId: string,
+  section: "install" | "tours",
+  params: Record<string, string | number | undefined> = {},
+): string {
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") {
+      query.set(key, String(value));
+    }
+  }
+
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+
+  return `/dashboard/projects/${projectId}/${section}${suffix}`;
+}
+
 async function demoIsReachable(origin: string): Promise<boolean> {
   try {
     const response = await fetch(origin, {
@@ -36,10 +58,16 @@ export async function startPickerSession(formData: FormData) {
     redirect("/dashboard");
   }
 
+  const environmentId = String(formData.get("env") ?? "");
   const demoOrigin = getDemoOrigin();
 
   if (!(await demoIsReachable(demoOrigin))) {
-    redirect(`/dashboard/projects/${projectId}?picker=demo_unreachable`);
+    redirect(
+      projectSurface(projectId, "install", {
+        env: environmentId,
+        picker: "demo_unreachable",
+      }),
+    );
   }
 
   const session = await createPickerSession({
@@ -64,6 +92,7 @@ export async function publishFlow(formData: FormData) {
   const user = await requireUser();
   const projectId = String(formData.get("projectId") ?? "");
   const flowId = String(formData.get("flowId") ?? "");
+  const environmentId = String(formData.get("environmentId") ?? "");
 
   if (!projectId || !flowId) {
     redirect("/dashboard");
@@ -107,7 +136,12 @@ export async function publishFlow(formData: FormData) {
   });
 
   if (!flow) {
-    redirect(`/dashboard/projects/${project.id}?publish=missing`);
+    redirect(
+      projectSurface(project.id, "tours", {
+        env: environmentId,
+        publish: "missing",
+      }),
+    );
   }
 
   const latest = await db.flowVersion.findFirst({
@@ -128,7 +162,10 @@ export async function publishFlow(formData: FormData) {
 
   if (!built.ok) {
     redirect(
-      `/dashboard/projects/${project.id}?publish=${encodeURIComponent(built.error)}`,
+      projectSurface(project.id, "tours", {
+        env: environmentId,
+        publish: built.error,
+      }),
     );
   }
 
@@ -151,8 +188,13 @@ export async function publishFlow(formData: FormData) {
     return version;
   });
 
-  revalidatePath(`/dashboard/projects/${project.id}`);
-  redirect(`/dashboard/projects/${project.id}?published=${created.version}`);
+  revalidatePath(`/dashboard/projects/${project.id}`, "layout");
+  redirect(
+    projectSurface(project.id, "tours", {
+      env: environmentId,
+      published: created.version,
+    }),
+  );
 }
 
 /**
@@ -163,6 +205,7 @@ export async function activateFlowVersion(formData: FormData) {
   const user = await requireUser();
   const projectId = String(formData.get("projectId") ?? "");
   const flowId = String(formData.get("flowId") ?? "");
+  const environmentId = String(formData.get("environmentId") ?? "");
   const versionNumber = Number(formData.get("version") ?? 0);
 
   if (!projectId || !flowId || !Number.isInteger(versionNumber)) {
@@ -182,7 +225,12 @@ export async function activateFlowVersion(formData: FormData) {
   });
 
   if (!version) {
-    redirect(`/dashboard/projects/${project.id}?activate=missing`);
+    redirect(
+      projectSurface(project.id, "tours", {
+        env: environmentId,
+        activate: "missing",
+      }),
+    );
   }
 
   await db.flow.update({
@@ -190,8 +238,13 @@ export async function activateFlowVersion(formData: FormData) {
     data: { status: "PUBLISHED", activeVersionId: version.id },
   });
 
-  revalidatePath(`/dashboard/projects/${project.id}`);
-  redirect(`/dashboard/projects/${project.id}?activated=${version.version}`);
+  revalidatePath(`/dashboard/projects/${project.id}`, "layout");
+  redirect(
+    projectSurface(project.id, "tours", {
+      env: environmentId,
+      activated: version.version,
+    }),
+  );
 }
 
 /**
@@ -239,7 +292,10 @@ export async function addAllowedOrigin(formData: FormData) {
 
   if (!origin) {
     redirect(
-      `/dashboard/projects/${projectId}?origin=${encodeURIComponent("Enter an origin like http://localhost:3001.")}`,
+      projectSurface(projectId, "install", {
+        env: environmentId,
+        origin: "Enter an origin like http://localhost:3001.",
+      }),
     );
   }
 
@@ -260,8 +316,8 @@ export async function addAllowedOrigin(formData: FormData) {
     });
   }
 
-  revalidatePath(`/dashboard/projects/${projectId}`);
-  redirect(`/dashboard/projects/${projectId}?origin=added`);
+  revalidatePath(`/dashboard/projects/${projectId}`, "layout");
+  redirect(projectSurface(projectId, "install", { env: environmentId, origin: "added" }));
 }
 
 export async function removeAllowedOrigin(formData: FormData) {
@@ -293,6 +349,8 @@ export async function removeAllowedOrigin(formData: FormData) {
     },
   });
 
-  revalidatePath(`/dashboard/projects/${projectId}`);
-  redirect(`/dashboard/projects/${projectId}?origin=removed`);
+  revalidatePath(`/dashboard/projects/${projectId}`, "layout");
+  redirect(
+    projectSurface(projectId, "install", { env: environmentId, origin: "removed" }),
+  );
 }

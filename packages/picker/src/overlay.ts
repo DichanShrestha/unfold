@@ -234,8 +234,8 @@ export function startPicker(options: StartPickerOptions): PickerHandle {
 
     if (kind === "saved" && session) {
       const link = document.createElement("a");
-      link.href = `${session.dashboardOrigin}/dashboard/projects/${session.projectId}`;
-      link.textContent = "Back to project ↗";
+      link.href = `${session.dashboardOrigin}/dashboard/projects/${session.projectId}/tours`;
+      link.textContent = "Back to tours ↗";
       Object.assign(link.style, {
         padding: "5px 10px",
         borderRadius: "7px",

@@ -88,7 +88,24 @@ export async function ProjectRail({
           label: "Overview",
           href: base,
           icon: "overview",
-          match: [base, `${base}/*`],
+          match: [base],
+        },
+        {
+          label: "Install",
+          href: `${base}/install`,
+          icon: "install",
+        },
+        {
+          label: "Tours",
+          href: `${base}/tours`,
+          icon: "tours",
+          // The flow editor belongs to Tours, not to its own destination.
+          match: [`${base}/tours`, `${base}/flows/*`],
+        },
+        {
+          label: "Delivery",
+          href: `${base}/delivery`,
+          icon: "delivery",
         },
       ],
     },

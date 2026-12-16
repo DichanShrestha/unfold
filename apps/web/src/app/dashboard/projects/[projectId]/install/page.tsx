@@ -1,0 +1,369 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Check,
+  Crosshair,
+  ExternalLink,
+  KeyRound,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { CodePanel, CopyButton } from "@/components/app/copy";
+import { PageHead, SectionHead } from "@/components/app/ui";
+import { getRequestOrigin } from "@/lib/request-origin";
+import { addAllowedOrigin, removeAllowedOrigin, startPickerSession } from "../actions";
+import {
+  ENVIRONMENT_META,
+  getSetupChecks,
+  loadProject,
+  projectPath,
+  runtimeSnippets,
+} from "../project-data";
+import { ActionNotice, ProjectCrumbs } from "../project-head";
+
+export const metadata = {
+  title: "Install — Unfold",
+};
+
+type SearchParams = {
+  env?: string;
+  origin?: string;
+  picker?: string;
+};
+
+export default function ProjectInstallPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ projectId: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
+  return (
+    <Suspense fallback={<InstallSkeleton />}>
+      <Install params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Install({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ projectId: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
+  const { projectId } = await params;
+  const { env, origin, picker } = await searchParams;
+  const { project, environment, flows } = await loadProject(projectId, env);
+  const apiOrigin = await getRequestOrigin();
+  const demoUrl = process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001";
+  const environmentMeta = ENVIRONMENT_META[environment.kind];
+  const { originConfigured, hasSteps } = getSetupChecks(project, flows);
+  const snippets = runtimeSnippets(apiOrigin, environment.publicKey);
+
+  return (
+    <>
+      <ProjectCrumbs name={project.name} />
+
+      <PageHead
+        kicker={`Install · ${environmentMeta.label}`}
+        title="Connect your app"
+        description={`Paste one snippet and allow your origin. Everything here is scoped to the ${environmentMeta.label.toLowerCase()} environment — switch environment in the rail to install another.`}
+        meta={
+          <>
+            <span className={`dsh-chip${originConfigured ? " is-green" : " is-quiet"}`}>
+              {originConfigured ? (
+                <>
+                  <Check aria-hidden />
+                  Origin allowed
+                </>
+              ) : (
+                <>
+                  <ShieldCheck aria-hidden />
+                  No origin yet
+                </>
+              )}
+            </span>
+            <span className="dsh-chip is-quiet">{environmentMeta.description}</span>
+          </>
+        }
+        actions={
+          <>
+            <Link href={projectPath(project.id, "tours")} className="dsh-btn dsh-btn-light">
+              Tours
+              <ArrowRight aria-hidden />
+            </Link>
+            <form action={startPickerSession}>
+              <input type="hidden" name="projectId" value={project.id} />
+              <input type="hidden" name="env" value={environment.id} />
+              <button type="submit" className="dsh-btn dsh-btn-dark">
+                <Crosshair aria-hidden />
+                Open picker
+              </button>
+            </form>
+          </>
+        }
+      />
+
+      <div className="dsh-notices">
+        {origin === "added" ? (
+          <ActionNotice tone="green">
+            Origin allowed. The delivery API will serve published tours to it.
+          </ActionNotice>
+        ) : null}
+        {origin === "removed" ? (
+          <ActionNotice tone="green">
+            Origin removed. Delivery from it is rejected immediately.
+          </ActionNotice>
+        ) : null}
+        {origin && origin !== "added" && origin !== "removed" ? (
+          <ActionNotice tone="danger">{origin}</ActionNotice>
+        ) : null}
+        {picker === "demo_unreachable" ? (
+          <ActionNotice tone="danger">
+            The demo app is not responding. Start it with{" "}
+            <code>npm run dev:demo</code> (port 3001), then try again.
+          </ActionNotice>
+        ) : null}
+      </div>
+
+      <section className="dsh-block" aria-labelledby="connect-heading">
+        <SectionHead
+          id="connect-heading"
+          title="Three steps"
+          aside="Key, origin, runtime. Nothing else is required."
+        />
+
+        <div className="dsh-connect">
+          <div className="dsh-connect-steps">
+            <div className={originConfigured ? "dsh-step is-done" : "dsh-step"}>
+              <span className="dsh-step-num" aria-hidden>
+                {originConfigured ? <Check /> : "01"}
+              </span>
+              <div className="dsh-step-body">
+                <h3>Copy a key and allow your origin</h3>
+                <p>
+                  Public keys identify the project and environment. The origin
+                  allow-list is what keeps the tour on your site.
+                </p>
+
+                <p className="dsh-label" style={{ marginTop: 12 }}>
+                  {environmentMeta.label} public key
+                </p>
+                <div className="dsh-key">
+                  <KeyRound
+                    aria-hidden
+                    style={{
+                      width: 13,
+                      height: 13,
+                      flex: "none",
+                      color: "var(--d-soft)",
+                    }}
+                  />
+                  <code>{environment.publicKey}</code>
+                  <CopyButton value={environment.publicKey} />
+                </div>
+
+                <p className="dsh-label" style={{ marginTop: 14 }}>
+                  Allowed origins
+                </p>
+                {environment.allowedOrigins.length === 0 ? (
+                  <p className="dsh-hint" style={{ marginTop: 4 }}>
+                    None yet. Delivery rejects every origin until one is allowed.
+                    Add <code>{demoUrl}</code> to try the demo.
+                  </p>
+                ) : (
+                  <div className="dsh-origins">
+                    {environment.allowedOrigins.map((allowed) => (
+                      <span key={allowed} className="dsh-origin">
+                        {allowed}
+                        <form action={removeAllowedOrigin}>
+                          <input
+                            type="hidden"
+                            name="projectId"
+                            value={project.id}
+                          />
+                          <input
+                            type="hidden"
+                            name="environmentId"
+                            value={environment.id}
+                          />
+                          <input type="hidden" name="origin" value={allowed} />
+                          <button
+                            type="submit"
+                            className="dsh-origin-x"
+                            aria-label={`Remove ${allowed}`}
+                          >
+                            <X aria-hidden />
+                          </button>
+                        </form>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <form action={addAllowedOrigin} className="dsh-origin-form">
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <input
+                    type="hidden"
+                    name="environmentId"
+                    value={environment.id}
+                  />
+                  <input
+                    name="origin"
+                    type="url"
+                    required
+                    aria-label="Origin to allow"
+                    placeholder="http://localhost:3001"
+                    className="dsh-input"
+                  />
+                  <button
+                    type="submit"
+                    className="dsh-btn dsh-btn-light dsh-btn-sm"
+                  >
+                    Allow
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <div className="dsh-step">
+              <span className="dsh-step-num" aria-hidden>
+                02
+              </span>
+              <div className="dsh-step-body">
+                <h3>Start the runtime in your app</h3>
+                <p>
+                  Paste the snippet from the code panel into a client component.
+                  It fetches published tours, matches the current route and
+                  renders the tour.
+                </p>
+                <p className="dsh-hint">
+                  The <b>{environmentMeta.label.toLowerCase()}</b> key is already
+                  in the snippet. Switch environments in the rail and it follows.
+                </p>
+              </div>
+            </div>
+
+            <div className={hasSteps ? "dsh-step is-done" : "dsh-step"}>
+              <span className="dsh-step-num" aria-hidden>
+                {hasSteps ? <Check /> : "03"}
+              </span>
+              <div className="dsh-step-body">
+                <h3>Pick the first real element</h3>
+                <p>
+                  Opens the demo with a single-use picker session. Hover to
+                  highlight, click an element, and its ranked selector is saved
+                  to the draft.
+                </p>
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    marginTop: 12,
+                  }}
+                >
+                  <form action={startPickerSession}>
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <input type="hidden" name="env" value={environment.id} />
+                    <button
+                      type="submit"
+                      className="dsh-btn dsh-btn-brand dsh-btn-sm"
+                    >
+                      <Crosshair aria-hidden />
+                      Open picker in demo
+                    </button>
+                  </form>
+                  <a
+                    href={demoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="dsh-btn dsh-btn-light dsh-btn-sm"
+                  >
+                    <ExternalLink aria-hidden />
+                    Open demo
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="dsh-connect-code">
+            <CodePanel
+              heading="sdk · setup"
+              tabs={[
+                {
+                  id: "react",
+                  label: "React / Next.js",
+                  filename: "unfold-tour.tsx",
+                  code: snippets.react,
+                },
+                {
+                  id: "vanilla",
+                  label: "Any framework",
+                  filename: "tour.ts",
+                  code: snippets.vanilla,
+                },
+                {
+                  id: "events",
+                  label: "App events",
+                  filename: "after-save.ts",
+                  code: snippets.events,
+                },
+              ]}
+              footer={
+                <>
+                  <span>
+                    {environmentMeta.label} · {project.organization.slug}/
+                    {project.slug}
+                  </span>
+                  <span
+                    className="dsh-copy-btn"
+                    style={{
+                      color: "rgba(255,255,255,.7)",
+                      background: "rgba(255,255,255,.06)",
+                      borderColor: "rgba(255,255,255,.16)",
+                    }}
+                  >
+                    Public key, not a secret
+                  </span>
+                </>
+              }
+            />
+
+            <p className="dsh-hint" style={{ marginTop: 10 }}>
+              The runtime only ever receives published snapshots. The origin
+              allow-list decides which sites may load them.{" "}
+              <Link href="/dashboard/guide#install" className="dsh-link">
+                Full guide
+                <ArrowRight aria-hidden />
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function InstallSkeleton() {
+  return (
+    <div aria-hidden>
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 180, height: 11 }}
+      />
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 300, height: 26, marginTop: 18 }}
+      />
+      <div className="dsh-connect" style={{ marginTop: 26 }}>
+        <div className="dsh-card" style={{ height: 420 }} />
+        <div className="dsh-card" style={{ height: 420 }} />
+      </div>
+    </div>
+  );
+}

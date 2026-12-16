@@ -89,5 +89,7 @@ export async function createProject(
   }
 
   revalidatePath("/dashboard");
-  redirect(`/dashboard/projects/${projectId}`);
+  // A new project has nothing to look at yet; land where the first useful
+  // action is, with the environment's key and snippet already on screen.
+  redirect(`/dashboard/projects/${projectId}/install`);
 }

@@ -1,0 +1,412 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import {
+  Activity,
+  ArrowRight,
+  Crosshair,
+  History,
+  Pencil,
+  Rocket,
+  Sparkles,
+} from "lucide-react";
+import { PageHead, SectionHead } from "@/components/app/ui";
+import { activateFlowVersion, publishFlow, startPickerSession } from "../actions";
+import {
+  ENVIRONMENT_META,
+  getProjectAnalytics,
+  getSetupChecks,
+  loadProject,
+  projectPath,
+} from "../project-data";
+import { ActionNotice, ProjectCrumbs } from "../project-head";
+
+export const metadata = {
+  title: "Tours — Unfold",
+};
+
+type SearchParams = {
+  env?: string;
+  published?: string;
+  publish?: string;
+  activated?: string;
+  activate?: string;
+};
+
+export default function ProjectToursPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ projectId: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
+  return (
+    <Suspense fallback={<ToursSkeleton />}>
+      <Tours params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+type StepMetadata = {
+  health?: "stable" | "needs_review" | "fragile";
+  candidates?: Array<{ selector: string }>;
+};
+
+function readMetadata(value: unknown): StepMetadata {
+  return typeof value === "object" && value !== null
+    ? (value as StepMetadata)
+    : {};
+}
+
+async function Tours({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ projectId: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
+  const { projectId } = await params;
+  const { env, published, publish, activated, activate } = await searchParams;
+  const { project, environment, flows } = await loadProject(projectId, env);
+  const analytics = await getProjectAnalytics(project.id, environment.id);
+  const statsByFlow = new Map(analytics.map((item) => [item.flowId, item]));
+  const { stepCount, liveFlows } = getSetupChecks(project, flows);
+  const environmentMeta = ENVIRONMENT_META[environment.kind];
+
+  return (
+    <>
+      <ProjectCrumbs name={project.name} />
+
+      <PageHead
+        kicker={`Tours · ${environmentMeta.label}`}
+        title="Tours"
+        description="Drafts are what you edit; publishing freezes a version the runtime can serve. Delivery and funnel numbers below are scoped to the environment selected in the rail."
+        meta={
+          <>
+            <span className="dsh-chip is-quiet">
+              {flows.length} tour{flows.length === 1 ? "" : "s"}
+            </span>
+            <span className="dsh-chip is-quiet">
+              {stepCount} step{stepCount === 1 ? "" : "s"}
+            </span>
+            <span className={`dsh-chip${liveFlows > 0 ? " is-green" : ""}`}>
+              {liveFlows > 0 ? (
+                <>
+                  <span className="dsh-live-dot" aria-hidden />
+                  {liveFlows} live
+                </>
+              ) : (
+                "Nothing live"
+              )}
+            </span>
+          </>
+        }
+        actions={
+          <>
+            <Link href={projectPath(project.id, "install")} className="dsh-btn dsh-btn-light">
+              Install
+              <ArrowRight aria-hidden />
+            </Link>
+            <form action={startPickerSession}>
+              <input type="hidden" name="projectId" value={project.id} />
+              <input type="hidden" name="env" value={environment.id} />
+              <button type="submit" className="dsh-btn dsh-btn-dark">
+                <Crosshair aria-hidden />
+                Open picker
+              </button>
+            </form>
+          </>
+        }
+      />
+
+      <div className="dsh-notices">
+        {published ? (
+          <ActionNotice tone="green">
+            Published version {published}. Delivery now serves that immutable
+            snapshot; later draft edits do not change it until the next publish.
+          </ActionNotice>
+        ) : null}
+
+        {publish ? (
+          <ActionNotice tone="danger">
+            {publish === "missing"
+              ? "That tour no longer exists."
+              : `Could not publish: ${publish}`}
+          </ActionNotice>
+        ) : null}
+
+        {activated ? (
+          <ActionNotice tone="green">
+            Version {activated} is live. Delivery switched on the next request;
+            newer versions stay available to roll forward.
+          </ActionNotice>
+        ) : null}
+
+        {activate === "missing" ? (
+          <ActionNotice tone="danger">That version no longer exists.</ActionNotice>
+        ) : null}
+      </div>
+
+      <section className="dsh-block" aria-labelledby="tours-heading">
+        <SectionHead
+          id="tours-heading"
+          title="Draft tours"
+          count={
+            stepCount === 0
+              ? "empty"
+              : `${stepCount} step${stepCount === 1 ? "" : "s"}`
+          }
+          aside={`${environmentMeta.label} · draft edits never change a published version`}
+        />
+
+        {flows.length === 0 || stepCount === 0 ? (
+          <div className="dsh-empty dsh-empty-flat">
+            <span className="dsh-empty-mark" aria-hidden>
+              <Sparkles />
+            </span>
+            <h2>No steps picked yet</h2>
+            <p>
+              One pick is enough to publish your first tour. Open the picker in
+              the demo, click the button a new user should start with, then come
+              back here.
+            </p>
+            <form action={startPickerSession} style={{ marginTop: 16 }}>
+              <input type="hidden" name="projectId" value={project.id} />
+              <input type="hidden" name="env" value={environment.id} />
+              <button type="submit" className="dsh-btn dsh-btn-dark">
+                <Crosshair aria-hidden />
+                Pick the first element
+              </button>
+            </form>
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {flows.map((flow) => {
+              const live = flow.activeVersion ?? flow.versions[0] ?? null;
+              const stats = statsByFlow.get(flow.id) ?? null;
+              const started = stats?.runsStarted ?? 0;
+              const completed = stats?.runsCompleted ?? 0;
+              const completionRate =
+                started > 0 ? Math.round((completed / started) * 100) : 0;
+
+              return (
+                <article
+                  key={flow.id}
+                  id={`flow-${flow.id}`}
+                  className="dsh-flow"
+                >
+                  <div className="dsh-flow-head">
+                    <div className="dsh-flow-title">
+                      <h2>{flow.name}</h2>
+                      {live ? (
+                        <span className="dsh-chip is-brand">
+                          <span className="dsh-live-dot" aria-hidden />
+                          live v{live.version}
+                        </span>
+                      ) : (
+                        <span className="dsh-chip">draft</span>
+                      )}
+                      <span className="dsh-section-count">
+                        {flow.steps.length} step
+                        {flow.steps.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+
+                    <div className="dsh-flow-actions">
+                      <Link
+                        href={`/dashboard/projects/${project.id}/flows/${flow.id}`}
+                        className="dsh-btn dsh-btn-light dsh-btn-xs"
+                      >
+                        <Pencil aria-hidden />
+                        Edit steps
+                      </Link>
+                      <form action={publishFlow}>
+                        <input
+                          type="hidden"
+                          name="projectId"
+                          value={project.id}
+                        />
+                        <input
+                          type="hidden"
+                          name="environmentId"
+                          value={environment.id}
+                        />
+                        <input type="hidden" name="flowId" value={flow.id} />
+                        <button
+                          type="submit"
+                          className="dsh-btn dsh-btn-dark dsh-btn-xs"
+                          disabled={flow.steps.length === 0}
+                        >
+                          <Rocket aria-hidden />
+                          {flow.versions.length > 0
+                            ? "Publish new version"
+                            : "Publish"}
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+
+                  {flow.steps.length === 0 ? (
+                    <p className="dsh-hint" style={{ padding: "12px 16px" }}>
+                      No steps yet.
+                    </p>
+                  ) : (
+                    <ol className="dsh-steps">
+                      {flow.steps.map((step) => {
+                        const metadata = readMetadata(step.targetMetadata);
+
+                        return (
+                          <li key={step.id} className="dsh-step-row">
+                            <span className="dsh-step-index" aria-hidden>
+                              {step.position + 1}
+                            </span>
+                            <code className="dsh-step-selector">
+                              {step.targetSelector}
+                            </code>
+                            <code className="dsh-step-route">
+                              {step.routePattern}
+                            </code>
+                            {metadata.health ? (
+                              <span className="dsh-chip is-quiet">
+                                {metadata.health.replace("_", " ")}
+                              </span>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+
+                  {flow.versions.length > 0 ? (
+                    <div className="dsh-flow-foot">
+                      <span className="dsh-analytics-label">
+                        <History aria-hidden />
+                        Versions
+                      </span>
+                      {flow.versions.map((version) => {
+                        const isLive = live?.version === version.version;
+
+                        return (
+                          <span
+                            key={version.version}
+                            className={`dsh-version${isLive ? " is-live" : ""}`}
+                          >
+                            v{version.version}
+                            <span className="dsh-version-date">
+                              {version.publishedAt.toISOString().slice(0, 10)}
+                            </span>
+                            {isLive ? (
+                              <span className="dsh-version-live">live</span>
+                            ) : (
+                              <form action={activateFlowVersion}>
+                                <input
+                                  type="hidden"
+                                  name="projectId"
+                                  value={project.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="flowId"
+                                  value={flow.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="version"
+                                  value={version.version}
+                                />
+                                <button type="submit" className="dsh-version-btn">
+                                  Make live
+                                </button>
+                              </form>
+                            )}
+                          </span>
+                        );
+                      })}
+                      {flow.versions.length === 20 ? (
+                        <span className="dsh-section-count">latest 20</span>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {live && stats ? (
+                    <div className="dsh-analytics">
+                      <div className="dsh-analytics-head">
+                        <span className="dsh-analytics-label">
+                          <Activity aria-hidden />
+                          Live funnel v{live.version} ·{" "}
+                          {environment.kind.toLowerCase()}
+                        </span>
+                        <span className="dsh-analytics-nums">
+                          {started} started · {completed} completed
+                          {started > 0 ? ` · ${completionRate}%` : ""}
+                          {stats.runsDismissed > 0
+                            ? ` · ${stats.runsDismissed} dismissed`
+                            : ""}
+                        </span>
+                      </div>
+
+                      {started === 0 ? (
+                        <p className="dsh-analytics-note">
+                          No runtime events yet for{" "}
+                          {environment.kind.toLowerCase()}. Published steps
+                          report here the first time a visitor sees the live
+                          version.
+                        </p>
+                      ) : (
+                        <>
+                          <table className="dsh-table">
+                            <thead>
+                              <tr>
+                                <th>Step</th>
+                                <th>Viewed</th>
+                                <th>Completed</th>
+                                <th>Skipped</th>
+                                <th>Missing</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {stats.steps.map((step) => (
+                                <tr key={step.stepId}>
+                                  <td>{step.title}</td>
+                                  <td className="num">{step.viewed}</td>
+                                  <td className="num">{step.completed}</td>
+                                  <td className="num">{step.skipped}</td>
+                                  <td className="num">{step.missing}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          <p className="dsh-analytics-note">
+                            Distinct runs per step, scoped to this version and
+                            environment. A blocked beacon can lose an event, so
+                            zero does not prove nobody visited.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+function ToursSkeleton() {
+  return (
+    <div aria-hidden>
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 180, height: 11 }}
+      />
+      <span
+        className="dsh-skel"
+        style={{ display: "block", width: 300, height: 26, marginTop: 18 }}
+      />
+      <div className="dsh-card" style={{ height: 220, marginTop: 26 }} />
+      <div className="dsh-card" style={{ height: 220, marginTop: 12 }} />
+    </div>
+  );
+}
