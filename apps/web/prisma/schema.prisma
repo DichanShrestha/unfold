@@ -60,31 +60,33 @@ model Membership {
 }
 
 model Organization {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String       @unique
-  projects    Project[]
-  memberships Membership[]
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  id              String           @id @default(cuid())
+  name            String
+  slug            String           @unique
+  projects        Project[]
+  memberships     Membership[]
+  billingCustomer BillingCustomer?
+  subscription    Subscription?
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
 
   @@map("organizations")
 }
 
 model Project {
-  id             String          @id @default(cuid())
-  organizationId String          @map("organization_id")
-  name           String
-  slug           String
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  environments   Environment[]
-  flows          Flow[]
-  pickerSessions PickerSession[]
+  id              String           @id @default(cuid())
+  organizationId  String           @map("organization_id")
+  name            String
+  slug            String
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  environments    Environment[]
+  flows           Flow[]
+  pickerSessions  PickerSession[]
   previewSessions PreviewSession[]
-  flowRuns       FlowRun[]
-  flowEvents     FlowEvent[]
-  createdAt      DateTime        @default(now()) @map("created_at")
-  updatedAt      DateTime        @updatedAt @map("updated_at")
+  flowRuns        FlowRun[]
+  flowEvents      FlowEvent[]
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
 
   @@unique([organizationId, slug])
   @@index([organizationId])
@@ -111,23 +113,23 @@ model Environment {
 }
 
 model Flow {
-  id              String          @id @default(cuid())
-  projectId       String          @map("project_id")
+  id              String           @id @default(cuid())
+  projectId       String           @map("project_id")
   name            String
   description     String?
-  status          FlowStatus      @default(DRAFT)
-  activationEvent String?         @map("activation_event")
-  activeVersionId String?         @unique @map("active_version_id")
-  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  status          FlowStatus       @default(DRAFT)
+  activationEvent String?          @map("activation_event")
+  activeVersionId String?          @unique @map("active_version_id")
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   steps           FlowStep[]
   versions        FlowVersion[]
-  activeVersion   FlowVersion?    @relation("ActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  activeVersion   FlowVersion?     @relation("ActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
   pickerSessions  PickerSession[]
   previewSessions PreviewSession[]
   runs            FlowRun[]
   events          FlowEvent[]
-  createdAt       DateTime        @default(now()) @map("created_at")
-  updatedAt       DateTime        @updatedAt @map("updated_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
 
   @@index([projectId])
   @@map("flows")
@@ -259,6 +261,8 @@ model FlowEvent {
   @@index([flowId, flowVersion, name])
   @@index([flowId, stepId])
   @@index([receivedAt])
+  // The plan's monthly active-user count reads this by workspace and month.
+  @@index([projectId, receivedAt])
   @@map("flow_events")
 }
 
@@ -309,4 +313,70 @@ model PreviewSession {
   @@index([projectId])
   @@index([expiresAt])
   @@map("preview_sessions")
+}
+
+// ---------------------------------------------------------------- billing
+//
+// Dodo Payments owns money and dunning. These tables mirror only what the
+// dashboard must show without an API call: who the workspace bills as, and the
+// current subscription. Every write comes from a verified webhook or from a
+// checkout return that was matched back to this workspace's Dodo customer.
+// There is no card data here, ever.
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  ON_HOLD
+  PAUSED
+  PAST_DUE
+  CANCELLED
+  FAILED
+  EXPIRED
+}
+
+model BillingCustomer {
+  id             String       @id @default(cuid())
+  organizationId String       @unique @map("organization_id")
+  dodoCustomerId String       @unique @map("dodo_customer_id")
+  email          String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@map("billing_customers")
+}
+
+// One row per workspace: the subscription the workspace is on right now. A
+// resubscribe replaces the row, because the dashboard never needs the history
+// of a cancelled subscription; `billing_events` keeps the audit trail.
+model Subscription {
+  id                  String             @id @default(cuid())
+  organizationId      String             @unique @map("organization_id")
+  dodoSubscriptionId  String             @unique @map("dodo_subscription_id")
+  dodoProductId       String             @map("dodo_product_id")
+  status              SubscriptionStatus
+  priceCents          Int                @map("price_cents")
+  currency            String             @default("USD")
+  trialEndsAt         DateTime?          @map("trial_ends_at")
+  currentPeriodEndsAt DateTime?          @map("current_period_ends_at")
+  cancelAtPeriodEnd   Boolean            @default(false) @map("cancel_at_period_end")
+  cancelledAt         DateTime?          @map("cancelled_at")
+  organization        Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+
+  @@map("subscriptions")
+}
+
+// The webhook id is the primary key, so a retried delivery is a no-op. Nothing
+// is written here that the subscription row does not already hold, except the
+// event type, which makes a gap in delivery visible.
+model BillingEvent {
+  id             String   @id
+  type           String
+  organizationId String?  @map("organization_id")
+  receivedAt     DateTime @default(now()) @map("received_at")
+
+  @@index([receivedAt])
+  @@map("billing_events")
 }

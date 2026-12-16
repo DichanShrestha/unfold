@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import {
   deliveryCorsHeaders,
   getDeliveryEnvironment,
-  getPublishedFlows,
+  getPublishedFlowsForEnvironment,
   isOriginAllowed,
 } from "@/lib/delivery";
+import { isWorkspaceOverUserLimit } from "@/lib/usage";
 
 /**
  * The runtime's only endpoint. A public environment key identifies the
@@ -58,14 +59,20 @@ export async function GET(request: Request) {
     );
   }
 
-  const flows = await getPublishedFlows(key);
+  /**
+   * The plan includes a monthly ceiling on distinct people who see a tour. Past
+   * it, delivery serves no new tours until the month resets; nothing is charged
+   * as overage. Visitors already in a tour keep the steps they downloaded.
+   */
+  const paused = await isWorkspaceOverUserLimit(environment.organizationId);
+  const flows = paused ? [] : await getPublishedFlowsForEnvironment(environment);
 
   return NextResponse.json(
     {
       projectKey: key,
       environment: environment.kind.toLowerCase(),
       fetchedAt: new Date().toISOString(),
-      flows: flows ?? [],
+      flows,
     },
     { status: 200, headers: deliveryCorsHeaders(origin) },
   );

@@ -7,6 +7,7 @@ import {
   BookOpen,
   CirclePlay,
   Code2,
+  CreditCard,
   FileText,
   FolderKanban,
   Globe,
@@ -29,7 +30,8 @@ export type RailIcon =
   | "delivery"
   | "guide"
   | "docs"
-  | "demo";
+  | "demo"
+  | "billing";
 
 export type RailItem = {
   label: string;
@@ -58,6 +60,7 @@ const icons: Record<RailIcon, LucideIcon> = {
   guide: BookOpen,
   docs: FileText,
   demo: Globe,
+  billing: CreditCard,
 };
 
 function isActive(pathname: string, item: RailItem): boolean {

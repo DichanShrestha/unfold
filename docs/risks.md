@@ -210,8 +210,10 @@ scoped. The UI says numbers can be incomplete instead of implying exactness.
 
 **Unresolved.** There is no retention or rollup policy yet: `flow_events` grows
 with every step view. Before volume matters, add a daily rollup (or a TTL) and a
-dashboard that reads it. If analytics ever needs to be trustworthy for billing,
-it needs a server-side token or an ingestion proxy.
+dashboard that reads it. The plan's monthly active-user limit now counts
+`flow_events` too, so a lost or spoofed event can under- or over-count usage by
+at most one person — the limit is a fair-use control, never a bill. Making
+either number trustworthy would need a server-side token or an ingestion proxy.
 
 ### 13. Event payloads must stay anonymous
 
@@ -274,3 +276,32 @@ walk the tour before publishing, but it still cannot prove that the host app
 dispatches the event name or that the route exists — it only shows what
 happens. A MutationObserver-based retry for late targets is a separate fix;
 until then, prefer stable targets that exist on first render.
+
+### 16. Billing mirrors a system this app does not control
+
+**Risk.** Dodo Payments owns the subscription, the card and the invoices. The
+dashboard reads a local mirror that is only as current as the last webhook.
+A webhook can be delayed, delivered out of order, or lost; a checkout return
+can arrive before the webhook; and a misconfigured endpoint fails silently
+from the buyer's point of view. A wrong mirror shows the wrong status, not the
+wrong charge — but it can still prompt the wrong action ("Start a trial" for a
+workspace that is already paying, or "cancel" for one that will renew
+tomorrow).
+
+**Mitigation.** Checkout is refused when the workspace already has an
+open-status subscription, so a duplicate subscription cannot be started from
+this UI. The mirror is written only by a signature-verified webhook (five-minute
+timestamp tolerance) or by the return-path sync, which re-checks that the
+subscription's Dodo customer belongs to the signed-in workspace. Webhook ids
+are unique rows, recorded after the state change, so retries are safe and
+duplicates do not double-write. The webhook handler ignores unknown statuses
+instead of guessing, and the page falls back to a neutral sentence for every
+enum value. Missing configuration disables the start button and says so.
+
+**Unresolved.** The live checkout, portal and webhook have not been exercised
+against Dodo: no API key or product exists in this environment. Ordering is
+handled by trusting the latest payload, not by comparing event timestamps — a
+very old retry could in principle overwrite a newer state. There is no
+reconciliation job that re-reads subscriptions from the API, and delivery is
+not gated on subscription status yet, so an unpaid workspace still serves
+tours within its monthly limit.

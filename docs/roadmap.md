@@ -341,8 +341,54 @@ overwriting each other.
 picker, drag-and-drop, key rotation, retention sweeps, and analytics beyond the
 live version.
 
+## Milestone 8 — Launch pricing and billing 🟡 Built, Dodo credentials pending
+
+One plan ($29/month after a 14-day trial), a public pricing page, a billing
+surface in the workspace, and the same configuration in Dodo Payments.
+
+**Delivered**
+
+- `apps/web/src/lib/pricing.ts` is the single definition of the plan: $29
+  (2,900 minor units), USD, 14-day trial, 5,000 monthly active users, and the
+  six included features. The marketing page, dashboard, checkout and setup
+  script read it.
+- `/pricing` — one plan card (no tiers), the MAU limit with its consequence,
+  and a billing FAQ; linked from the landing nav, the section CTA and the
+  footer. Landing copy no longer says Mavcue is free.
+- Dashboard `Billing` under **Account** in the workspace rail: status
+  (trial/active/on hold/past due/cancelled/expired), trial end or renewal date,
+  this month's usage against the limit, and the included features. Owner and
+  admin can start a trial or open Dodo's customer portal; a member sees why
+  they cannot.
+- `subscriptions`, `billing_customers`, `billing_events` (migration
+  `20261216072613_m8_billing`). State arrives only from a verified
+  Standard-Webhooks-signed `POST /api/billing/webhook` or a checkout-return
+  sync matched to the workspace's Dodo customer.
+- `POST /api/sdk/flows` stops serving new tours when the workspace has counted
+  5,000 distinct visitors in the month (ADR 0015), with no overage charge.
+- `npm run billing:setup` creates or verifies the Dodo product, including the
+  card-optional trial flag, and prints the environment lines.
+
+**Acceptance criteria**
+
+- ✅ The public page, dashboard and checkout read the same price and trial
+  length; changing `lib/pricing.ts` changes all three.
+- ✅ A correctly signed `subscription.active` webhook creates the trial row;
+  a duplicate delivery is acknowledged without a second write; an unsigned or
+  stale request is refused with `401`.
+- ✅ The billing page renders the trial state, the usage count from the real
+  event stream, and a disabled start button when Dodo is unconfigured.
+- ✅ Browser-checked at 1440 and 390 with no horizontal overflow.
+- ⏳ No Dodo API key exists in this environment, so the live checkout, portal
+  and webhook delivery have not been exercised against Dodo's sandbox. The
+  setup script and webhook contract are ready for that step.
+
+**Not in this milestone:** plan changes or proration, annual billing, invoices
+or receipts in the dashboard, subscription-status gating of delivery, and
+per-workspace trial-abuse prevention.
+
 ## Deliberately deferred
 
-Chrome extension, billing, AI generation, session replay, surveys, A/B tests,
+Chrome extension, AI generation, session replay, surveys, A/B tests,
 cross-domain journeys, and enterprise permissions. Each has a documented reason
 in `docs/risks.md`; none should be built to make a screen look complete.

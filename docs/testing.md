@@ -295,6 +295,50 @@ Observed on the activation flow: the preview rendered "Start with a project
 (draft)" at v3 with no published version created, and a stale re-submit left
 the fresh title untouched.
 
+## Billing (Milestone 8)
+
+### Without Dodo credentials
+
+The billing page is designed to render with no keys: `/dashboard/billing` shows
+the plan, the current month's active users (from `flow_events`) and "Billing is
+not configured in this environment yet", with the start button disabled. This
+is the expected state in a fresh clone.
+
+### Webhook contract (local)
+
+The route verifies Standard Webhooks signatures, so a payload can be exercised
+without a Dodo account. Add a throwaway secret to `apps/web/.env`:
+
+```bash
+DODO_PAYMENTS_WEBHOOK_KEY="whsec_$(printf 'local-test-secret' | base64)"
+```
+
+Link a fixture Dodo customer to a workspace, then sign
+`{webhook-id}.{webhook-timestamp}.{body}` with the base64-decoded secret and
+POST it to `http://localhost:3000/api/billing/webhook` with `webhook-id`,
+`webhook-timestamp` and `webhook-signature: v1,<base64>`.
+
+Expected: the first delivery returns `{"received":true}` and writes a
+`subscriptions` row plus one `billing_events` row; replaying the same
+`webhook-id` returns `{"received":true,"duplicate":true}` and writes nothing;
+a wrong signature or a timestamp older than five minutes returns `401`; a
+customer that no workspace owns is acknowledged with `ignored` and no
+subscription is written.
+
+`subscription.*` payloads map to the page as follows: `active` with a future
+trial end reads "Trial · N days left", `on_hold` reads "On hold" with the
+add-payment-method action, `cancelled` reads "Cancelled" and offers a new
+start. The completion of a real checkout also lands on
+`/dashboard/billing?checkout=return&subscription_id=…`, which fetches and
+mirrors that subscription after re-checking its Dodo customer.
+
+### Live sandbox
+
+Needs `DODO_PAYMENTS_API_KEY` and `DODO_PAYMENTS_PRODUCT_ID`. Run
+`npm run billing:setup` (test mode), add the printed variables, restart the dev
+server, then use a Dodo test card on the hosted checkout and confirm the trial
+appears in the dashboard. Forward webhooks locally with `dodo wh listen`.
+
 ## Later
 
 Replace the dev seam with a proper Playwright login (service-role-created

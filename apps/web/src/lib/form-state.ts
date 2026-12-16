@@ -9,3 +9,7 @@ export type OrganizationFormState = {
 export type ProjectFormState = {
   error?: string;
 };
+
+export type BillingFormState = {
+  error?: string;
+};

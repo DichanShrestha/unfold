@@ -358,14 +358,37 @@ Milestone 4 schema (`apps/web/prisma/schema.prisma`):
 - `Environment` / `Project` / `Flow` → `FlowRun` (one row per visit, keyed by
   the client run id) → `FlowEvent` (unique `eventKey`, step id, route,
   timestamp)
+- `Organization` → `BillingCustomer` (one Dodo customer) and `Subscription`
+  (one row: status, price, trial end, period end); `BillingEvent` stores the
+  webhook id for idempotency (ADR 0015)
 
 Each `Environment` has a public key and `allowedOrigins`. Public keys identify
 an environment and are safe in the browser; they do not authorise writes.
 Origins are editable per environment from the project page. Key rotation is not
 built yet.
 
-Still deferred: activation rules, per-run version pinning, theming, billing,
-and a retention policy for runs/events.
+Still deferred: activation rules, per-run version pinning, theming, and a
+retention policy for runs/events.
+
+## Billing and plan limits
+
+Dodo Payments is the merchant of record. The app creates a hosted checkout
+session server-side and mirrors subscription state from signed webhooks
+(`POST /api/billing/webhook`) and from the checkout return path. No card data
+reaches this app, and the dashboard never asks for it. The plan — $29/month,
+14-day card-optional trial, 5,000 monthly active users — lives in
+`lib/pricing.ts` and is shared by the pricing page, the checkout call and
+`npm run billing:setup` (ADR 0015).
+
+Delivery enforces the monthly ceiling: `GET /api/sdk/flows` returns no flows
+once 5,000 distinct visitors have appeared in the workspace's event stream for
+the calendar month, and resumes on the 1st. Nothing is charged as overage.
+Because the count reads `flow_events`, the limit inherits the properties of
+analytics: it is best-effort, spoofable and not a metered bill.
+
+Billing configuration is optional at build time. Without
+`DODO_PAYMENTS_API_KEY` and `DODO_PAYMENTS_PRODUCT_ID`, the pricing page still
+renders and the billing page explains that billing is not configured.
 
 ## Rendering and caching
 

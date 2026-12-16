@@ -20,7 +20,8 @@
     "pretypecheck": "prisma generate",
     "verify:delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-delivery.ts",
     "verify:builder": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-builder.ts",
-    "verify:preview": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-preview.ts"
+    "verify:preview": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-preview.ts",
+    "billing:setup": "tsx scripts/setup-dodo-product.ts"
   },
   "dependencies": {
     "@onboarding/schemas": "*",

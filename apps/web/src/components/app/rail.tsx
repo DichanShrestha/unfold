@@ -51,6 +51,16 @@ const workspaceSections: RailSection[] = [
       },
     ],
   },
+  {
+    label: "Account",
+    items: [
+      {
+        label: "Billing",
+        href: "/dashboard/billing",
+        icon: "billing",
+      },
+    ],
+  },
   resources,
 ];
 

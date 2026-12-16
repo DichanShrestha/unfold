@@ -5,9 +5,9 @@
 | Item | Status |
 | --- | --- |
 | Supabase project linked (via connection string) | ✅ Reachable |
-| Migrations applied to Supabase | ✅ `20261215033804_init`, `20261215034901_m1_accounts_projects`, `20261215041545_m2_picker_sessions`, `20261215060000_m4_analytics_active_version`, `20261215120000_m6_completion_route`, `20261215140000_m7_preview_sessions` |
+| Migrations applied to Supabase | ✅ `20261215033804_init`, `20261215034901_m1_accounts_projects`, `20261215041545_m2_picker_sessions`, `20261215060000_m4_analytics_active_version`, `20261215120000_m6_completion_route`, `20261215140000_m7_preview_sessions`, `20261216072613_m8_billing` |
 | Prisma client generation | ✅ `7.10.1`, output in `apps/web/src/generated/prisma` |
-| Health check against live DB | ✅ `GET /api/health` → `200`, 12/12 tables |
+| Health check against live DB | ✅ `GET /api/health` → `200`, 16/16 tables |
 | Isolation check (`npm run verify:isolation`) | ✅ Passing against Supabase |
 | Supabase CLI linked | ❌ Not installed; schema changes ran through Prisma CLI |
 | CI `migrate deploy` | ❌ Not wired yet |
@@ -60,7 +60,7 @@ curl http://localhost:3000/api/health
 Until `DIRECT_URL` is set, the Prisma CLI falls back to `DATABASE_URL`, which is
 why migrations work today over the session pooler.
 
-## Schema in Milestone 7
+## Schema through Milestone 8
 
 - `users` (id = Supabase `sub`) → `memberships` → `organizations`
 - `organizations` → `projects` → `environments`
@@ -87,6 +87,16 @@ why migrations work today over the session pooler.
 - `flow_events` → the event stream. `event_key` is unique, so retries are
   idempotent; each row carries flow/version, optional step, route, name,
   anonymous id, and `occurred_at`/`received_at`.
+- `billing_customers` → one Dodo customer per organization, unique on both
+  `organization_id` and `dodo_customer_id` (migration
+  `20261216072613_m8_billing`).
+- `subscriptions` → one row per organization with the Dodo subscription id,
+  product id, status (`PENDING` … `EXPIRED`), price in minor units, currency,
+  trial end, current period end and the cancellation flag. Dodo is the source
+  of truth; rows are written by webhook or checkout-return sync only.
+- `billing_events` → webhook id (primary key), type and workspace, written
+  after the state change succeeds so a failed delivery can be retried. This is
+  the audit trail that lets `subscriptions` stay one row per workspace.
 
 Milestone 5 added no migration: the builder edits existing `flows` and
 `flow_steps` columns, and `flow_versions` stays append-only.
@@ -100,6 +110,11 @@ Migration `20261215140000_m7_preview_sessions` adds `preview_sessions` with
 foreign keys to `projects` and `flows` (cascade on delete, like the rest of the
 authoring tree). It is authoring metadata: delivery never reads it.
 
+Migration `20261216072613_m8_billing` adds the `SubscriptionStatus` enum and
+the three billing tables, all cascading from `organizations`. No card data is
+stored, and deleting a workspace removes its billing mirror (the Dodo customer
+is left for the merchant to archive).
+
 Migration `20261215060000_m4_analytics_active_version` added
 `flows.active_version_id` (unique, `ON DELETE SET NULL`), `flow_runs`,
 `flow_events`, their indexes, and a backfill that points every already-published
@@ -112,7 +127,7 @@ environments without colliding.
 
 Not modelled yet, by design: audience/segment targeting, per-run version
 pinning, a retention/rollup policy for `flow_runs`, `flow_events` and
-`preview_sessions`, theming, billing. Each is added by the
+`preview_sessions`, theming, invoices and plan history. Each is added by the
 milestone that needs it.
 
 Deleting an organization cascades through projects, flows, environments, runs

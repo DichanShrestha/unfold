@@ -17,6 +17,9 @@ const EXPECTED_TABLES = [
   "preview_sessions",
   "flow_runs",
   "flow_events",
+  "billing_customers",
+  "subscriptions",
+  "billing_events",
 ] as const;
 
 type TableCount = { count: number };

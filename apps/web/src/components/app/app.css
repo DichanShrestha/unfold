@@ -3747,3 +3747,211 @@ a.dsh-progress-item.is-next:hover {
     margin-inline: -6px;
   }
 }
+
+/* ------------------------------------------------------------------ billing */
+
+.dsh-billing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  align-items: start;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.dsh-billing-card {
+  padding: 20px 22px 22px;
+}
+
+.dsh-billing-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dsh-billing-label {
+  font-family: var(--d-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--d-soft);
+}
+
+.dsh-billing-plan {
+  margin-top: 12px;
+  font-size: 20px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.dsh-billing-price,
+.dsh-billing-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.dsh-billing-figure {
+  margin-top: 14px;
+}
+
+.dsh-billing-price b,
+.dsh-billing-figure b {
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.dsh-billing-price span,
+.dsh-billing-figure span {
+  font-size: 12.5px;
+  color: var(--d-soft);
+}
+
+.dsh-billing-detail {
+  max-width: 430px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--d-muted);
+}
+
+.dsh-billing-note {
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--d-soft);
+}
+
+.dsh-billing-actions {
+  margin-top: 18px;
+}
+
+.dsh-billing-actions form {
+  margin: 0;
+}
+
+.dsh-billing-error {
+  margin-top: 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--d-danger);
+}
+
+.dsh-billing-facts {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--d-line);
+}
+
+.dsh-billing-card .dsh-progress-bar {
+  margin-top: 14px;
+}
+
+.dsh-billing-notice {
+  margin-top: 16px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dsh-billing-notice.is-green {
+  background: var(--d-green-soft);
+  color: var(--d-green);
+}
+
+.dsh-billing-notice.is-amber {
+  background: var(--d-amber-soft);
+  color: var(--d-amber);
+}
+
+.dsh-billing-notice.is-quiet {
+  background: #fff;
+  color: var(--d-muted);
+  box-shadow: var(--d-shadow-xs);
+}
+
+.dsh-billing-included {
+  padding: 4px 22px 0;
+}
+
+.dsh-billing-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 30px;
+  list-style: none;
+}
+
+.dsh-billing-features li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--d-line);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--d-muted);
+}
+
+.dsh-billing-features li:nth-child(-n + 2) {
+  border-top: 0;
+}
+
+.dsh-billing-features b {
+  display: block;
+  font-weight: 500;
+  color: var(--d-ink);
+}
+
+.dsh-billing-feature-detail {
+  display: block;
+  margin-top: 2px;
+}
+
+.dsh-billing-check {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: var(--d-brand-soft);
+  color: var(--d-brand);
+}
+
+.dsh-billing-check svg {
+  width: 12px;
+  height: 12px;
+}
+
+.dsh-billing-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--d-line);
+  font-size: 11.5px;
+  color: var(--d-soft);
+}
+
+@media (max-width: 900px) {
+  .dsh-billing-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .dsh-billing-features {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dsh-billing-features li:nth-child(2) {
+    border-top: 1px solid var(--d-line);
+  }
+}

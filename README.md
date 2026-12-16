@@ -4,14 +4,15 @@ A design-first platform for building interactive product onboarding: pick real
 elements in your app, attach steps, and publish flows that run inside your own
 product — no CSS or JavaScript required.
 
-**Status: Milestone 7 (preview and concurrency).** Google sign-in through
+**Status: Milestone 8 (launch pricing and billing).** Google sign-in through
 Supabase, workspace and project creation with three environment keys, an
 SDK-only picker that saves ranked selectors, a published-flow runtime (spotlight
 tooltips, two-route journeys, reload resume, pause on browser history), version
 history with rollback, per-step analytics, a flow editor for copy, placement,
 ordering and deletion, steps that complete on a target click, a host-app event
-or a route, and a draft preview that runs the real runtime before publishing
-without writing a version. Each project is split into four surfaces — Overview,
+or a route, a draft preview that runs the real runtime before publishing
+without writing a version, and one $29/month plan with a 14-day card-optional
+trial billed by Dodo Payments. Each project is split into four surfaces — Overview,
 Install, Tours and Delivery — with a workspace setup guide and an SDK reference
 beside them. See `docs/roadmap.md`.
 
@@ -67,6 +68,7 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run verify:delivery` | Delivery/CORS, active-version rollback, event ingestion, funnel math and run-state guards |
 | `npm run verify:builder` | Draft step ordering, delete compaction, cross-flow refusal, the completion-rule publish contract and the stale-save guard |
 | `npm run verify:preview` | Preview capability scope, origin, expiry, draft-vs-published content and HTTP contract |
+| `npm run billing:setup` | Create (or verify) the Dodo product from `lib/pricing.ts`; prints the env lines |
 
 ## Verify the foundation
 
@@ -120,6 +122,10 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `NEXT_PUBLIC_ONBOARDING_KEY` | Demo app only: development environment public key |
 | `NEXT_PUBLIC_ONBOARDING_API_ORIGIN` | Demo app only: dashboard origin serving `/api/sdk/flows` |
 | `ALLOW_DEV_AUTH`, `DEV_AUTH_EMAIL`, `DEV_AUTH_PASSWORD` | Local-only session seam for automation; 404 in production |
+| `DODO_PAYMENTS_API_KEY` | Dodo Payments API key (test or live, matching `DODO_PAYMENTS_MODE`) |
+| `DODO_PAYMENTS_PRODUCT_ID` | Product created by `npm run billing:setup` |
+| `DODO_PAYMENTS_WEBHOOK_KEY` | `whsec_` signing secret for `POST /api/billing/webhook` |
+| `DODO_PAYMENTS_MODE` | `test_mode` (default) or `live_mode` — selects the Dodo base URL |
 
 ## Documentation
 
@@ -159,5 +165,10 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   demo with the token in the URL fragment. The runtime fetches the draft,
   skips analytics, and the demo shows a preview banner (ADR 0014). Publishing
   is unaffected and no version is written.
+- **/pricing** sells one plan: $29/month after a 14-day trial, no card to
+  start, 5,000 monthly active users. `lib/pricing.ts` is the only definition;
+  the dashboard billing page, the Dodo checkout session and
+  `npm run billing:setup` read it (ADR 0015). Delivery stops serving new tours
+  when the monthly limit is reached, with no overage charge.
 - `packages/*` currently export TypeScript source directly. Publishable bundles
   and a measured KB budget are deferred until the runtime API stabilises.

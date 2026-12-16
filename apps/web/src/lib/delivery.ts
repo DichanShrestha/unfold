@@ -13,6 +13,7 @@ import { getDb } from "@/lib/db";
 export type DeliveryEnvironment = {
   id: string;
   kind: "DEVELOPMENT" | "STAGING" | "PRODUCTION";
+  organizationId: string;
   projectId: string;
   projectName: string;
   allowedOrigins: string[];
@@ -32,7 +33,7 @@ export async function getDeliveryEnvironment(
       kind: true,
       projectId: true,
       allowedOrigins: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, organizationId: true } },
     },
   });
 
@@ -43,6 +44,7 @@ export async function getDeliveryEnvironment(
   return {
     id: environment.id,
     kind: environment.kind,
+    organizationId: environment.project.organizationId,
     projectId: environment.projectId,
     projectName: environment.project.name,
     allowedOrigins: environment.allowedOrigins,
@@ -68,15 +70,9 @@ export function isOriginAllowed(
  * instead of failing the whole response, so one bad publish cannot take every
  * tour in the environment offline.
  */
-export async function getPublishedFlows(
-  publicKey: string,
-): Promise<PublishedFlowDefinition[] | null> {
-  const environment = await getDeliveryEnvironment(publicKey);
-
-  if (!environment) {
-    return null;
-  }
-
+export async function getPublishedFlowsForEnvironment(
+  environment: DeliveryEnvironment,
+): Promise<PublishedFlowDefinition[]> {
   const flows = await getDb().flow.findMany({
     where: { projectId: environment.projectId, status: "PUBLISHED" },
     orderBy: { createdAt: "asc" },
@@ -106,6 +102,15 @@ export async function getPublishedFlows(
   }
 
   return definitions;
+}
+
+/** Key-based convenience used by the preview/dev checks and the SDK route. */
+export async function getPublishedFlows(
+  publicKey: string,
+): Promise<PublishedFlowDefinition[] | null> {
+  const environment = await getDeliveryEnvironment(publicKey);
+
+  return environment ? getPublishedFlowsForEnvironment(environment) : null;
 }
 
 export function corsHeaders(
