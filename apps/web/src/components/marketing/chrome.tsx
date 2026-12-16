@@ -7,7 +7,7 @@ export function MarketingTopbar() {
     <div className="mk-topbar">
       <div className="mk-wrap mk-topbar-inner">
         <span>
-          <b>Beta</b> — {trialLabel}, no card required.
+          {trialLabel}, no card required.
         </span>
         <Link href="/login">Start free →</Link>
       </div>
