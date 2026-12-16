@@ -40,15 +40,15 @@ export default function OnboardingPage() {
               </span>
               <span className="dsh-auth-sep" aria-hidden />
               <span className="dsh-auth-step">
-                <i aria-hidden>3</i> SDK
+                <i aria-hidden>3</i> Install
               </span>
             </div>
 
-            <Eyebrow>Step 1 of 3</Eyebrow>
+            <Eyebrow>New workspace</Eyebrow>
             <h1 className="dsh-auth-title">Create your workspace</h1>
             <p className="dsh-auth-lede">
-              A workspace holds your projects, environments and onboarding
-              flows. Next you&apos;ll create a project, then copy the runtime
+              A workspace holds your projects, their environments and their
+              tours. Next you&apos;ll create a project, then copy the runtime
               snippet into your app.
             </p>
 

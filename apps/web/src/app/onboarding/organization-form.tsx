@@ -28,7 +28,7 @@ export function OrganizationForm() {
         <span className="dsh-hint">
           {name.trim().length > 0 ? (
             <>
-              Your project URLs and keys are grouped under{" "}
+              Your projects and their public keys live under{" "}
               <code>{slugify(name)}</code>.
             </>
           ) : (
@@ -54,8 +54,7 @@ export function OrganizationForm() {
       </button>
 
       <p className="dsh-auth-foot" style={{ marginTop: 2 }}>
-        You become the owner. Members and roles exist in the data model, but
-        invitations are not part of this milestone.
+        You become the owner of this workspace.
       </p>
     </form>
   );

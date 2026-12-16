@@ -26,6 +26,7 @@ export function AppFrame({
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
 
   // The drawer belongs to one page. Close it whenever a link or form inside it
@@ -55,9 +56,46 @@ export function AppFrame({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
+    const focusable =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
+        return;
+      }
+
+      if (event.key !== "Tab") {
+        return;
+      }
+
+      const drawer = drawerRef.current;
+
+      if (!drawer) {
+        return;
+      }
+
+      const nodes = Array.from(
+        drawer.querySelectorAll<HTMLElement>(focusable),
+      ).filter((node) => node.offsetParent !== null);
+      const first = nodes[0];
+      const last = nodes.at(-1);
+
+      if (!first || !last) {
+        return;
+      }
+
+      const activeInside = drawer.contains(document.activeElement);
+
+      if (event.shiftKey && (!activeInside || document.activeElement === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (
+        !event.shiftKey &&
+        (!activeInside || document.activeElement === last)
+      ) {
+        event.preventDefault();
+        first.focus();
       }
     }
 
@@ -71,7 +109,7 @@ export function AppFrame({
 
   return (
     <div className="dsh-app">
-      <header className="dsh-mobilebar">
+      <header className="dsh-mobilebar" inert={open}>
         <button
           ref={menuRef}
           type="button"
@@ -100,7 +138,7 @@ export function AppFrame({
           tabIndex={open ? 0 : -1}
           onClick={() => setOpen(false)}
         />
-        <div className="dsh-rail-drawer" onClick={onDrawerClick}>
+        <div className="dsh-rail-drawer" ref={drawerRef} onClick={onDrawerClick}>
           <button
             ref={closeRef}
             type="button"
@@ -115,7 +153,9 @@ export function AppFrame({
         </div>
       </div>
 
-      <main className="dsh-content">{children}</main>
+      <main className="dsh-content" inert={open}>
+        {children}
+      </main>
     </div>
   );
 }
