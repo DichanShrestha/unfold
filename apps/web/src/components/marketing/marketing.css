@@ -227,6 +227,7 @@
 }
 
 .mk-hero-stage {
+  --mk-row: min(17vw, 177px);
   position: sticky;
   top: 0;
   z-index: 5;
@@ -239,7 +240,7 @@
   z-index: 2;
   box-sizing: border-box;
   height: 100svh;
-  padding: 70px 24px clamp(120px, 22svh, 200px);
+  padding: 70px 24px calc(var(--mk-row) + 6svh);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -254,7 +255,7 @@
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: clamp(18px, 3vh, 30px);
+  margin-bottom: clamp(30px, 4.4vh, 48px);
 }
 
 .mk-pill {
@@ -294,10 +295,10 @@
 }
 
 .mk-hero h1 {
-  max-width: 980px;
-  font-size: clamp(34px, 4.4vw, 56px);
-  line-height: 1.08;
-  letter-spacing: -0.035em;
+  max-width: 1040px;
+  font-size: clamp(33px, 4.4vw, 62px);
+  line-height: 1.06;
+  letter-spacing: -0.036em;
   font-weight: 500;
   text-wrap: balance;
 }
@@ -343,9 +344,9 @@
 
 .mk-hero-sub {
   max-width: 660px;
-  margin: clamp(16px, 2.4vh, 24px) auto 0;
-  font-size: clamp(15px, 1.15vw, 17px);
-  line-height: 1.6;
+  margin: clamp(22px, 3vh, 30px) auto 0;
+  font-size: clamp(15.5px, 1.2vw, 17.5px);
+  line-height: 1.55;
   color: var(--mk-muted);
   text-wrap: pretty;
 }
@@ -356,7 +357,7 @@
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-top: clamp(16px, 2.4vh, 26px);
+  margin-top: clamp(18px, 2.6vh, 28px);
 }
 
 .mk-tag {
@@ -389,7 +390,7 @@
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-top: clamp(18px, 2.8vh, 30px);
+  margin-top: clamp(20px, 3vh, 32px);
 }
 
 .mk-btn {
@@ -502,7 +503,7 @@
 }
 
 .mk-mascot-row span {
-  width: 21%;
+  width: 17%;
   aspect-ratio: 1;
   margin: 0 -1.5%;
 }
@@ -1576,6 +1577,32 @@
 
   .mk-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Between the desktop nav and the compact one, the links used to wrap onto
+   two lines and push the bar taller. Tighten the bar instead of hiding the
+   primary action. */
+@media (max-width: 900px) {
+  .mk-nav-inner {
+    gap: 10px;
+  }
+
+  .mk-nav-links {
+    gap: 16px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .mk-nav-menu > summary {
+    padding: 8px 12px;
+    font-size: 13.5px;
+  }
+
+  .mk-nav-cta {
+    height: 34px;
+    padding-inline: 13px;
+    font-size: 13.5px;
   }
 }
 
