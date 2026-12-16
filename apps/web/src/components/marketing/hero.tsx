@@ -24,40 +24,32 @@ type Token =
  * into as its word arrives — the same mechanic the reference site uses.
  */
 const SENTENCE: Token[] = [
-  { kind: "word", text: "Point" },
-  { kind: "word", text: "Mavcue" },
-  { kind: "word", text: "at" },
-  { kind: "word", text: "your" },
-  { kind: "word", text: "app" },
-  { kind: "word", text: "once." },
   { kind: "slot", index: 0 },
-  { kind: "word", text: "Pick" },
-  { kind: "word", text: "the" },
-  { kind: "word", text: "real" },
-  { kind: "word", text: "button," },
+  { kind: "word", text: "Guide" },
+  { kind: "word", text: "users" },
+  { kind: "word", text: "beyond" },
+  { kind: "word", text: "signup." },
   { kind: "slot", index: 1 },
-  { kind: "word", text: "end" },
-  { kind: "word", text: "it" },
-  { kind: "word", text: "on" },
-  { kind: "word", text: "a" },
-  { kind: "word", text: "click," },
+  { kind: "word", text: "Help" },
+  { kind: "word", text: "them" },
+  { kind: "word", text: "discover" },
+  { kind: "word", text: "features," },
   { kind: "slot", index: 2 },
-  { kind: "word", text: "wait" },
-  { kind: "word", text: "for" },
-  { kind: "word", text: "an" },
-  { kind: "word", text: "event," },
+  { kind: "word", text: "complete" },
+  { kind: "word", text: "workflows," },
   { kind: "slot", index: 3 },
-  { kind: "word", text: "follow" },
-  { kind: "word", text: "the" },
-  { kind: "word", text: "route," },
+  { kind: "word", text: "and" },
+  { kind: "word", text: "get" },
+  { kind: "word", text: "more" },
+  { kind: "word", text: "value" },
+  { kind: "word", text: "from" },
+  { kind: "word", text: "your" },
+  { kind: "word", text: "product," },
   { kind: "slot", index: 4 },
-  { kind: "word", text: "then" },
-  { kind: "word", text: "ship" },
-  { kind: "word", text: "a" },
-  { kind: "word", text: "version" },
-  { kind: "word", text: "you" },
-  { kind: "word", text: "can" },
-  { kind: "word", text: "undo." },
+  { kind: "word", text: "right" },
+  { kind: "word", text: "inside" },
+  { kind: "word", text: "your" },
+  { kind: "word", text: "app." },
 ];
 
 const CARD_ITEMS = [
@@ -109,7 +101,7 @@ const SLOT_START: number[] = [];
   for (const token of SENTENCE) {
     if (token.kind === "slot") {
       SLOT_START[token.index] = Math.max(
-        0.06,
+        0.12,
         0.1 + (wordIndex / WORD_COUNT) * 0.56 - 0.09,
       );
     } else {
@@ -441,9 +433,10 @@ export function Hero() {
             </h1>
 
             <p className="mk-hero-sub">
-              Guide users beyond signup. Help them discover features, complete
-              workflows, and get more value from your product, right inside
-              your app.
+              Mavcue picks real elements inside your app, attaches steps, and
+              publishes tours that complete on a click, an app event or a route
+              — never on a Next button. One SDK, no extension, no screenshots
+              to maintain.
             </p>
 
             <div className="mk-hero-tags">
@@ -489,7 +482,7 @@ export function Hero() {
           <motion.p
             className="mk-sentence"
             style={isStatic ? undefined : { opacity: sentenceOpacity }}
-            aria-label="Point Mavcue at your app once. Pick the real button, end it on a click, wait for an event, follow the route, then ship a version you can undo."
+            aria-label="Guide users beyond signup. Help them discover features, complete workflows, and get more value from your product, right inside your app."
           >
             {SENTENCE.map((token, index) =>
               token.kind === "word" ? (
