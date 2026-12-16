@@ -4,7 +4,7 @@ import { Check, History, ShieldCheck } from "lucide-react";
 import { Eyebrow } from "@/components/app/ui";
 import { MavcueMark } from "@/components/marketing/brand";
 import { marketingFontClass } from "@/components/marketing/fonts";
-import { isAuthConfigured } from "@/lib/env";
+// import { isAuthConfigured } from "@/lib/env";
 import { GoogleSignIn } from "./google-sign-in";
 import "@/components/app/app.css";
 
@@ -82,10 +82,6 @@ async function SignInPanel({
 }) {
   const { error } = await searchParams;
   const initialError = error ? signInErrors[error] : undefined;
-
-  if (!isAuthConfigured()) {
-    return <SetupNotice />;
-  }
 
   return <GoogleSignIn initialError={initialError} />;
 }
