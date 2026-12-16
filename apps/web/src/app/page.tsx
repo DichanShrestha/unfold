@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MarketingTopbar } from "@/components/marketing/chrome";
 import { marketingFontClass } from "@/components/marketing/fonts";
 import { Hero, MarketingNav } from "@/components/marketing/hero";
 import {
@@ -31,15 +32,7 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <div className={`mk ${marketingFontClass}`}>
-      <div className="mk-topbar">
-        <div className="mk-wrap mk-topbar-inner">
-          <span>
-            <b>Beta</b> — Mavcue is free while the first teams onboard.
-          </span>
-          <a href="/login">Start free →</a>
-        </div>
-      </div>
-
+      <MarketingTopbar />
       <MarketingNav />
 
       <main>

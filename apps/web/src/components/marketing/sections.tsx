@@ -774,7 +774,8 @@ export function Start() {
         </div>
 
         <p className="mk-note">
-          Free while Mavcue is in beta. No card, no seat minimum, no extension.
+          14-day free trial, no card required. Then $29 a month, one plan, no
+          seat minimum.
         </p>
       </div>
     </section>
@@ -902,6 +903,9 @@ export function Footer() {
               </li>
               <li>
                 <a href="#start">Environments</a>
+              </li>
+              <li>
+                <a href="/pricing">Pricing</a>
               </li>
               <li>
                 <a href="#faq">FAQ</a>

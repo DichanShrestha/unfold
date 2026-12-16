@@ -607,6 +607,7 @@ export function MarketingNav() {
               <span aria-hidden>☰</span> Menu
             </summary>
             <nav className="mk-nav-menu-panel" aria-label="Sections">
+              <Link href="/pricing">Pricing</Link>
               <a href="#blocks">Building blocks</a>
               <a href="#how">How it works</a>
               <a href="#why">Why Mavcue</a>
@@ -623,8 +624,8 @@ export function MarketingNav() {
         <nav className="mk-nav-links" aria-label="Primary">
           <a href="#how">How it works</a>
           <a href="#blocks">Blocks</a>
-          <a href="#faq">FAQ</a>
-          <a href="/login">Log in</a>
+          <Link href="/pricing">Pricing</Link>
+          <Link href="/login">Log in</Link>
         </nav>
       </div>
     </header>
