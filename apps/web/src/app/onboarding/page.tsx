@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Check, Crosshair, KeyRound, Rocket } from "lucide-react";
 import { Eyebrow } from "@/components/app/ui";
-import { UnfoldMark } from "@/components/marketing/brand";
+import { MavcueMark } from "@/components/marketing/brand";
 import { marketingFontClass } from "@/components/marketing/fonts";
 import { ensureUserProfile, requireUser } from "@/lib/auth";
 import { getWorkspaceForUser } from "@/lib/workspace";
@@ -11,7 +11,7 @@ import { OrganizationForm } from "./organization-form";
 import "@/components/app/app.css";
 
 export const metadata = {
-  title: "Create a workspace — Unfold",
+  title: "Create a workspace — Mavcue",
 };
 
 export default function OnboardingPage() {
@@ -19,9 +19,9 @@ export default function OnboardingPage() {
     <div className={`dsh ${marketingFontClass}`}>
       <div className="dsh-auth">
         <div className="dsh-auth-top">
-          <Link href="/" className="dsh-brand" aria-label="Unfold home">
-            <UnfoldMark className="dsh-brand-mark" />
-            <span>Unfold</span>
+          <Link href="/" className="dsh-brand" aria-label="Mavcue home">
+            <MavcueMark className="dsh-brand-mark" />
+            <span>Mavcue</span>
           </Link>
           <div className="dsh-auth-top-links">
             <Link href="/">Back to site</Link>

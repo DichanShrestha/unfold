@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Check, History, ShieldCheck } from "lucide-react";
 import { Eyebrow } from "@/components/app/ui";
-import { UnfoldMark } from "@/components/marketing/brand";
+import { MavcueMark } from "@/components/marketing/brand";
 import { marketingFontClass } from "@/components/marketing/fonts";
 import { isAuthConfigured } from "@/lib/env";
 import { GoogleSignIn } from "./google-sign-in";
 import "@/components/app/app.css";
 
 export const metadata = {
-  title: "Sign in — Unfold",
+  title: "Sign in — Mavcue",
 };
 
 const signInErrors: Record<string, string> = {
@@ -26,9 +26,9 @@ export default function LoginPage({
     <div className={`dsh ${marketingFontClass}`}>
       <div className="dsh-auth">
         <div className="dsh-auth-top">
-          <Link href="/" className="dsh-brand" aria-label="Unfold home">
-            <UnfoldMark className="dsh-brand-mark" />
-            <span>Unfold</span>
+          <Link href="/" className="dsh-brand" aria-label="Mavcue home">
+            <MavcueMark className="dsh-brand-mark" />
+            <span>Mavcue</span>
           </Link>
           <div className="dsh-auth-top-links">
             <Link href="/">Back to site</Link>
@@ -38,7 +38,7 @@ export default function LoginPage({
         <main className="dsh-auth-solo">
           <div className="dsh-auth-card dsh-auth-solo-card">
             <Eyebrow>Welcome back</Eyebrow>
-            <h1 className="dsh-auth-title">Sign in to Unfold</h1>
+            <h1 className="dsh-auth-title">Sign in to Mavcue</h1>
             <p className="dsh-auth-lede">
               Continue with your Google account. No password to remember or
               reset.

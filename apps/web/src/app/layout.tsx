@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Unfold — onboarding that proves activation",
+  title: "Mavcue — onboarding that proves activation",
   description:
     "A design-first platform for building interactive product onboarding.",
 };

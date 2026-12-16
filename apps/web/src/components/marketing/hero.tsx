@@ -10,7 +10,7 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
-import { SpotlightMascot, UnfoldMark } from "./brand";
+import { SpotlightMascot, MavcueMark } from "./brand";
 import { demoUrl } from "./config";
 
 /* ------------------------------------------------------------------ copy */
@@ -25,7 +25,7 @@ type Token =
  */
 const SENTENCE: Token[] = [
   { kind: "word", text: "Point" },
-  { kind: "word", text: "Unfold" },
+  { kind: "word", text: "Mavcue" },
   { kind: "word", text: "at" },
   { kind: "word", text: "your" },
   { kind: "word", text: "app" },
@@ -109,8 +109,8 @@ const SLOT_START: number[] = [];
   for (const token of SENTENCE) {
     if (token.kind === "slot") {
       SLOT_START[token.index] = Math.max(
-        0.072,
-        0.12 + (wordIndex / WORD_COUNT) * 0.6 - 0.05,
+        0.06,
+        0.1 + (wordIndex / WORD_COUNT) * 0.56 - 0.09,
       );
     } else {
       wordIndex += 1;
@@ -189,12 +189,12 @@ function FlyingMascot({
       const m = settle.get();
 
       // 1. the character flies from the hidden row into its hole in the sentence
-      const arrive = easeInOutCubic(clamp((p - land) / 0.2));
+      const arrive = easeInOutCubic(clamp((p - land) / 0.16));
 
       let centerX = lerp(start.x + start.w / 2, slot.x + slot.w / 2, arrive);
       let centerY =
         lerp(start.y + start.h / 2, slot.y + slot.h / 2, arrive) -
-        Math.sin(arrive * Math.PI) * start.h * 0.25;
+        Math.sin(arrive * Math.PI) * start.h * 0.06;
       let width = lerp(start.w, slot.w, arrive);
 
       // 2. after the pin, it flies on into the dark card below the fold
@@ -365,7 +365,7 @@ export function Hero() {
     };
 
     measure();
-    document.fonts?.ready.then(measure).catch(() => {});
+    document.fonts?.ready.then(measure).catch(() => { });
 
     const observer = new ResizeObserver(measure);
     if (blockRef.current) observer.observe(blockRef.current);
@@ -388,7 +388,7 @@ export function Hero() {
       afterPin.set(
         clamp(
           (scrolled - geometry.blockTop - geometry.pin) /
-            (geometry.vh * 0.75),
+          (geometry.vh * 0.75),
         ),
       );
     };
@@ -427,7 +427,7 @@ export function Hero() {
               <span className="mk-hero-line">
                 Most onboarding{" "}
                 <span className="mk-tile" aria-hidden>
-                  <UnfoldMark />
+                  <MavcueMark />
                 </span>{" "}
                 <span className="mk-nowrap">is a slideshow.</span>
               </span>
@@ -441,10 +441,9 @@ export function Hero() {
             </h1>
 
             <p className="mk-hero-sub">
-              Unfold picks real elements inside your app, attaches steps, and
-              publishes tours that complete on a click, an app event or a route
-              — never on a Next button. One SDK, no extension, no screenshots
-              to maintain.
+              Guide users beyond signup. Help them discover features, complete
+              workflows, and get more value from your product, right inside
+              your app.
             </p>
 
             <div className="mk-hero-tags">
@@ -490,7 +489,7 @@ export function Hero() {
           <motion.p
             className="mk-sentence"
             style={isStatic ? undefined : { opacity: sentenceOpacity }}
-            aria-label="Point Unfold at your app once. Pick the real button, end it on a click, wait for an event, follow the route, then ship a version you can undo."
+            aria-label="Point Mavcue at your app once. Pick the real button, end it on a click, wait for an event, follow the route, then ship a version you can undo."
           >
             {SENTENCE.map((token, index) =>
               token.kind === "word" ? (
@@ -532,15 +531,15 @@ export function Hero() {
 
           {!isStatic && geometry
             ? CARD_ITEMS.map((item, index) => (
-                <FlyingMascot
-                  key={item.variant}
-                  index={index}
-                  progress={smoothProgress}
-                  settle={smoothSettle}
-                  geometry={geometry}
-                  cardOpacity={cardOpacity[index]!}
-                />
-              ))
+              <FlyingMascot
+                key={item.variant}
+                index={index}
+                progress={smoothProgress}
+                settle={smoothSettle}
+                geometry={geometry}
+                cardOpacity={cardOpacity[index]!}
+              />
+            ))
             : null}
         </div>
       </section>
@@ -549,7 +548,7 @@ export function Hero() {
         <div className="mk-dark">
           <div className="mk-dark-top">
             <span className="mk-dark-icon" aria-hidden>
-              <UnfoldMark />
+              <MavcueMark />
             </span>
             <span>What goes into every step.</span>
             <span className="mk-dark-pill">
@@ -602,10 +601,10 @@ export function MarketingNav() {
   return (
     <header className={`mk-nav${scrolled ? " is-scrolled" : ""}`}>
       <div className="mk-wrap mk-nav-inner">
-        <Link href="/" aria-label="Unfold home">
+        <Link href="/" aria-label="Mavcue home">
           <span className="mk-brand">
-            <UnfoldMark className="mk-brand-mark" />
-            <span>Unfold</span>
+            <MavcueMark className="mk-brand-mark" />
+            <span>Mavcue</span>
           </span>
         </Link>
 
@@ -617,7 +616,7 @@ export function MarketingNav() {
             <nav className="mk-nav-menu-panel" aria-label="Sections">
               <a href="#blocks">Building blocks</a>
               <a href="#how">How it works</a>
-              <a href="#why">Why Unfold</a>
+              <a href="#why">Why Mavcue</a>
               <a href="#case">A tour in full</a>
               <a href="#start">Environments</a>
               <a href="#faq">FAQ</a>

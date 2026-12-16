@@ -283,7 +283,7 @@ export function How() {
               </h2>
             </div>
             <p className="mk-lead">
-              No screenshots to retake, no selector strings to babysit. Unfold
+              No screenshots to retake, no selector strings to babysit. Mavcue
               records a ranked selector for the element you actually clicked and
               keeps working when your markup moves.
             </p>
@@ -454,7 +454,7 @@ export function Why() {
         <div className="mk-split">
           <Reveal>
             <div className="mk-split-card">
-              <h3>Before Unfold</h3>
+              <h3>Before Mavcue</h3>
               <ul className="mk-split-list">
                 {[
                   "Six annotated screenshots, retaken every release.",
@@ -475,7 +475,7 @@ export function Why() {
           </Reveal>
           <Reveal delay={0.08}>
             <div className="mk-split-card is-good">
-              <h3>With Unfold</h3>
+              <h3>With Mavcue</h3>
               <ul className="mk-split-list">
                 {[
                   "One pick attaches the step to the real element.",
@@ -551,7 +551,7 @@ export function Case() {
                   </div>
                 </div>
                 <p style={{ marginTop: 18, fontSize: 12.5, lineHeight: 1.6, color: "var(--mk-soft)" }}>
-                  Recorded in Unfold&apos;s own demo workspace — Acme Studio — so
+                  Recorded in Mavcue&apos;s own demo workspace — Acme Studio — so
                   the numbers come from a real run, not a mock.
                 </p>
               </div>
@@ -652,7 +652,7 @@ export function Compare() {
               </h2>
             </div>
             <p className="mk-lead">
-              They are good at explaining. Unfold is good at proving that the
+              They are good at explaining. Mavcue is good at proving that the
               thing actually happened — inside the product, on the version the
               visitor is running.
             </p>
@@ -664,7 +664,7 @@ export function Compare() {
             <div className="mk-compare-row">
               <span>Capability</span>
               <span className="mk-compare-col" style={{ justifyContent: "center" }}>
-                Unfold
+                Mavcue
               </span>
               <span className="mk-compare-col" style={{ justifyContent: "center" }}>
                 Screenshot tools
@@ -774,7 +774,7 @@ export function Start() {
         </div>
 
         <p className="mk-note">
-          Free while Unfold is in beta. No card, no seat minimum, no extension.
+          Free while Mavcue is in beta. No card, no seat minimum, no extension.
         </p>
       </div>
     </section>
@@ -788,7 +788,7 @@ const faqs = [
   },
   {
     q: "Do I have to rebuild my UI?",
-    a: "No. Unfold finds the real element at runtime with a ranked selector list, so your markup stays yours. Data attributes are a nice-to-have, not a requirement.",
+    a: "No. Mavcue finds the real element at runtime with a ranked selector list, so your markup stays yours. Data attributes are a nice-to-have, not a requirement.",
   },
   {
     q: "What counts as completing a step?",
@@ -884,7 +884,7 @@ export function Footer() {
         <div className="mk-footer-grid">
           <div>
             <span className="mk-brand" style={{ fontSize: 17 }}>
-              <span>Unfold</span>
+              <span>Mavcue</span>
             </span>
             <p style={{ marginTop: 10, maxWidth: 260, fontSize: 13, lineHeight: 1.6, color: "var(--mk-muted)" }}>
               Product onboarding that proves activation, built on a runtime you
@@ -932,7 +932,7 @@ export function Footer() {
         </div>
 
         <div className="mk-footer-note">
-          <span>© Unfold. Built with its own runtime.</span>
+          <span>© Mavcue. Built with its own runtime.</span>
           <span className="mk-mono">no extension · anonymous by default · versioned</span>
         </div>
       </div>

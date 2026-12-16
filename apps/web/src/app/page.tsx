@@ -16,12 +16,12 @@ import {
 import "@/components/marketing/marketing.css";
 
 export const metadata: Metadata = {
-  title: "Unfold — onboarding that proves activation",
+  title: "Mavcue — onboarding that proves activation",
   description:
-    "Unfold is the onboarding builder for product teams. Pick real elements inside your app, publish versioned tours, and end each step on a click, an app event or a route — never on a Next button.",
-  applicationName: "Unfold",
+    "Mavcue is the onboarding builder for product teams. Pick real elements inside your app, publish versioned tours, and end each step on a click, an app event or a route — never on a Next button.",
+  applicationName: "Mavcue",
   openGraph: {
-    title: "Unfold — onboarding that proves activation",
+    title: "Mavcue — onboarding that proves activation",
     description:
       "Pick real elements inside your app, publish versioned tours, and end each step on a click, an app event or a route.",
     type: "website",
@@ -34,7 +34,7 @@ export default function Home() {
       <div className="mk-topbar">
         <div className="mk-wrap mk-topbar-inner">
           <span>
-            <b>Beta</b> — Unfold is free while the first teams onboard.
+            <b>Beta</b> — Mavcue is free while the first teams onboard.
           </span>
           <a href="/login">Start free →</a>
         </div>

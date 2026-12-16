@@ -1,12 +1,12 @@
 /**
- * Unfold brand marks and the hero characters.
+ * Mavcue brand marks and the hero characters.
  *
  * The characters are deliberately not copies of the reference site's clay
  * mascots: they are "spotlight" blocks — a rounded step card with a cutout and
  * eyes — which is what the product itself renders.
  */
 
-export function UnfoldMark({ className }: { className?: string }) {
+export function MavcueMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden fill="none">
       <rect width="32" height="32" rx="9" fill="#0f0f0f" />
@@ -22,11 +22,11 @@ export function UnfoldMark({ className }: { className?: string }) {
   );
 }
 
-export function UnfoldWordmark({ compact = false }: { compact?: boolean }) {
+export function MavcueWordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="mk-brand">
-      <UnfoldMark className="mk-brand-mark" />
-      {compact ? null : <span>Unfold</span>}
+      <MavcueMark className="mk-brand-mark" />
+      {compact ? null : <span>Mavcue</span>}
     </span>
   );
 }
