@@ -65,9 +65,9 @@ async function seedAccount(label: string) {
       organizationId: organization.id,
       environments: {
         create: [
-          { kind: "DEVELOPMENT" },
-          { kind: "STAGING" },
-          { kind: "PRODUCTION" },
+          { kind: "DEVELOPMENT", allowedOrigins: [demoOrigin] },
+          { kind: "STAGING", allowedOrigins: [demoOrigin] },
+          { kind: "PRODUCTION", allowedOrigins: [demoOrigin] },
         ],
       },
     },

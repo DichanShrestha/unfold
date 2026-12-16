@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { PageHead, SectionHead } from "@/components/app/ui";
+import { getPreferredAppOrigin } from "@/lib/picker";
 import {
   getProjectForUser,
   listDraftFlowsForProject,
@@ -109,7 +110,7 @@ async function FlowContent({
   const latest = flow.versions[0] ?? null;
   const newerThanLive =
     latest !== null && live !== null && latest.version > live.version;
-  const demoUrl = process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001";
+  const appOrigin = getPreferredAppOrigin(project.environments);
   const stepCount = flow.steps.length;
 
   return (
@@ -130,15 +131,17 @@ async function FlowContent({
         title={flow.name}
         actions={
           <>
-            <a
-              href={demoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="dsh-btn dsh-btn-ghost"
-            >
-              <ExternalLink aria-hidden />
-              Open demo
-            </a>
+            {appOrigin ? (
+              <a
+                href={appOrigin}
+                target="_blank"
+                rel="noreferrer"
+                className="dsh-btn dsh-btn-ghost"
+              >
+                <ExternalLink aria-hidden />
+                Open app
+              </a>
+            ) : null}
             <Link
               href={`/dashboard/projects/${project.id}/tours`}
               className="dsh-btn dsh-btn-light"

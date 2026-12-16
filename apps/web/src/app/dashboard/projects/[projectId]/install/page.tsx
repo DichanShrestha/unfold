@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { CodePanel, CopyButton } from "@/components/app/copy";
 import { PageHead, SectionHead } from "@/components/app/ui";
+import { getAppOrigin } from "@/lib/picker";
 import { getRequestOrigin } from "@/lib/request-origin";
 import { addAllowedOrigin, removeAllowedOrigin, startPickerSession } from "../actions";
 import {
@@ -56,7 +57,7 @@ async function Install({
   const { env, origin, picker } = await searchParams;
   const { project, environment, flows } = await loadProject(projectId, env);
   const apiOrigin = await getRequestOrigin();
-  const demoUrl = process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001";
+  const appOrigin = getAppOrigin(environment);
   const environmentMeta = ENVIRONMENT_META[environment.kind];
   const { originConfigured, hasSteps } = getSetupChecks(project, flows);
   const snippets = runtimeSnippets(apiOrigin, environment.publicKey);
@@ -109,10 +110,11 @@ async function Install({
         {origin && origin !== "added" && origin !== "removed" ? (
           <ActionNotice tone="danger">{origin}</ActionNotice>
         ) : null}
-        {picker === "demo_unreachable" ? (
+        {picker === "no_app_origin" ? (
           <ActionNotice tone="danger">
-            The demo app is not responding. Start it with{" "}
-            <code>npm run dev:demo</code> (port 3001), then try again.
+            Add your app&apos;s origin above before opening the picker. The
+            origin is where the picker opens and must match the app running the
+            SDK exactly, including scheme and port.
           </ActionNotice>
         ) : null}
       </div>
@@ -160,7 +162,8 @@ async function Install({
                 {environment.allowedOrigins.length === 0 ? (
                   <p className="dsh-hint" style={{ marginTop: 4 }}>
                     None yet. Delivery rejects every origin until one is allowed.
-                    Add <code>{demoUrl}</code> to try the demo.
+                    Add the exact origin your app runs on, such as{" "}
+                    <code>https://app.example.com</code>.
                   </p>
                 ) : (
                   <div className="dsh-origins">
@@ -191,6 +194,13 @@ async function Install({
                     ))}
                   </div>
                 )}
+
+                {environment.allowedOrigins.length > 0 ? (
+                  <p className="dsh-hint" style={{ marginTop: 6 }}>
+                    Open picker uses the first allowed origin:{" "}
+                    <code>{environment.allowedOrigins[0]}</code>
+                  </p>
+                ) : null}
 
                 <form action={addAllowedOrigin} className="dsh-origin-form">
                   <input type="hidden" name="projectId" value={project.id} />
@@ -243,9 +253,9 @@ async function Install({
               <div className="dsh-step-body">
                 <h3>Pick the first real element</h3>
                 <p>
-                  Opens the demo with a single-use picker session. Hover to
-                  highlight, click an element, and its ranked selector is saved
-                  to the draft.
+                  Opens your app at the first allowed origin with a single-use
+                  picker session. Hover to highlight, click an element, and its
+                  ranked selector is saved to the draft.
                 </p>
 
                 <div
@@ -264,18 +274,20 @@ async function Install({
                       className="dsh-btn dsh-btn-brand dsh-btn-sm"
                     >
                       <Crosshair aria-hidden />
-                      Open picker in demo
+                      Open picker
                     </button>
                   </form>
-                  <a
-                    href={demoUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="dsh-btn dsh-btn-light dsh-btn-sm"
-                  >
-                    <ExternalLink aria-hidden />
-                    Open demo
-                  </a>
+                  {appOrigin ? (
+                    <a
+                      href={appOrigin}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="dsh-btn dsh-btn-light dsh-btn-sm"
+                    >
+                      <ExternalLink aria-hidden />
+                      Open app
+                    </a>
+                  ) : null}
                 </div>
               </div>
             </div>

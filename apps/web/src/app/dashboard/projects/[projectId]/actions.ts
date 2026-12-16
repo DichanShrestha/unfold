@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { createPickerSession, getDemoOrigin } from "@/lib/picker";
+import { createPickerSession, getAppOrigin } from "@/lib/picker";
 import { buildPublishedDefinition } from "@/lib/publish";
 import { getRequestOrigin } from "@/lib/request-origin";
 import { getProjectForUser } from "@/lib/tenancy";
@@ -31,24 +31,10 @@ function projectSurface(
   return `/dashboard/projects/${projectId}/${section}${suffix}`;
 }
 
-async function demoIsReachable(origin: string): Promise<boolean> {
-  try {
-    const response = await fetch(origin, {
-      method: "HEAD",
-      cache: "no-store",
-      signal: AbortSignal.timeout(2500),
-    });
-
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Starts a single-use picker session and sends the browser to the customer app.
- * The session id is the only credential the app receives; it expires after 30
- * minutes and cannot be replayed.
+ * Starts a single-use picker session and sends the browser to the app origin
+ * configured for this environment. The session id is the only credential the
+ * app receives; it expires after 30 minutes and cannot be replayed.
  */
 export async function startPickerSession(formData: FormData) {
   const user = await requireUser();
@@ -59,13 +45,21 @@ export async function startPickerSession(formData: FormData) {
   }
 
   const environmentId = String(formData.get("env") ?? "");
-  const demoOrigin = getDemoOrigin();
+  const project = await getProjectForUser(user.id, projectId);
 
-  if (!(await demoIsReachable(demoOrigin))) {
+  if (!project) {
+    redirect("/dashboard");
+  }
+
+  const environment =
+    project.environments.find((item) => item.id === environmentId) ??
+    project.environments[0];
+
+  if (!environment || !getAppOrigin(environment)) {
     redirect(
       projectSurface(projectId, "install", {
-        env: environmentId,
-        picker: "demo_unreachable",
+        env: environmentId || environment?.id,
+        picker: "no_app_origin",
       }),
     );
   }
@@ -73,11 +67,17 @@ export async function startPickerSession(formData: FormData) {
   const session = await createPickerSession({
     userId: user.id,
     projectId,
+    environmentId: environment.id,
     dashboardOrigin: await getRequestOrigin(),
   });
 
   if (!session) {
-    redirect("/dashboard");
+    redirect(
+      projectSurface(projectId, "install", {
+        env: environment.id,
+        picker: "no_app_origin",
+      }),
+    );
   }
 
   redirect(session.demoUrl);

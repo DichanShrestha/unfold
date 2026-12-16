@@ -32,6 +32,9 @@ const prisma = new PrismaClient({
 
 const run = Date.now().toString(36);
 const failures: string[] = [];
+const demoOrigin = new URL(
+  process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001",
+).origin;
 
 function check(label: string, condition: boolean, detail?: unknown) {
   if (condition) {
@@ -63,7 +66,7 @@ async function seedAccount(email: string) {
       organizationId: organization.id,
       environments: {
         create: [
-          { kind: "DEVELOPMENT" },
+          { kind: "DEVELOPMENT", allowedOrigins: [demoOrigin] },
           { kind: "STAGING" },
           { kind: "PRODUCTION" },
         ],

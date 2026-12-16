@@ -117,7 +117,7 @@ export async function renameFlow(formData: FormData) {
 }
 
 /**
- * Mints a short-lived capability for the draft and returns the demo URL for it.
+ * Mints a short-lived capability for the draft and returns the app URL for it.
  * It deliberately does not redirect: the caller opens a new tab so the editor
  * stays put, and a failed popup can fall back to a normal navigation.
  */
@@ -141,7 +141,10 @@ export async function openPreview(input: {
   });
 
   if (!session) {
-    return { ok: false, error: "Flow not found." };
+    return {
+      ok: false,
+      error: "Add your app's origin on Install before previewing the draft.",
+    };
   }
 
   return { ok: true, url: session.demoUrl };

@@ -13,15 +13,59 @@ import { getProjectForUser } from "@/lib/tenancy";
  */
 export const PICKER_SESSION_TTL_MS = 30 * 60 * 1000;
 
-export function getDemoOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_DEMO_URL ?? "http://localhost:3001";
+/**
+ * The app origin the picker and preview open in.
+ *
+ * It is the environment's first allowed origin — the same origin delivery is
+ * checked against, and the one the Install surface tells the customer to add.
+ * There is deliberately no global `NEXT_PUBLIC_DEMO_URL` fallback here: a
+ * production dashboard must never send a customer to localhost.
+ */
+export function getAppOrigin(environment: {
+  allowedOrigins: string[];
+}): string | null {
+  for (const candidate of environment.allowedOrigins) {
+    try {
+      const url = new URL(candidate);
 
-  try {
-    return new URL(configured).origin;
-  } catch {
-    return "http://localhost:3001";
+      if (url.protocol === "http:" || url.protocol === "https:") {
+        return url.origin;
+      }
+    } catch {
+      // Ignore a malformed origin; the next one may still be usable.
+    }
   }
+
+  return null;
 }
+
+/**
+ * Preview is opened from the flow editor, which is not environment-scoped, so
+ * prefer the most production-like environment that has an origin. In local
+ * development only the demo origin exists and is used instead.
+ */
+export function getPreferredAppOrigin(
+  environments: Array<{ kind: string; allowedOrigins: string[] }>,
+): string | null {
+  const rank = ["PRODUCTION", "STAGING", "DEVELOPMENT"];
+
+  const ordered = [...environments].sort(
+    (a, b) =>
+      (rank.indexOf(a.kind) === -1 ? rank.length : rank.indexOf(a.kind)) -
+      (rank.indexOf(b.kind) === -1 ? rank.length : rank.indexOf(b.kind)),
+  );
+
+  for (const environment of ordered) {
+    const origin = getAppOrigin(environment);
+
+    if (origin) {
+      return origin;
+    }
+  }
+
+  return null;
+}
+
 
 export type CreatedPickerSession = {
   sessionId: string;
@@ -38,6 +82,7 @@ export type CreatedPickerSession = {
 export async function createPickerSession(input: {
   userId: string;
   projectId: string;
+  environmentId?: string;
   dashboardOrigin: string;
 }): Promise<CreatedPickerSession | null> {
   const project = await getProjectForUser(input.userId, input.projectId);
@@ -47,6 +92,7 @@ export async function createPickerSession(input: {
   }
 
   const environment =
+    project.environments.find((item) => item.id === input.environmentId) ??
     project.environments.find((item) => item.kind === "DEVELOPMENT") ??
     project.environments[0];
 
@@ -54,8 +100,14 @@ export async function createPickerSession(input: {
     return null;
   }
 
+  const origin = getAppOrigin(environment);
+
+  if (!origin) {
+    // No allowed origin means there is no app we can safely send the picker to.
+    return null;
+  }
+
   const db = getDb();
-  const origin = getDemoOrigin();
 
   const flow =
     (await db.flow.findFirst({

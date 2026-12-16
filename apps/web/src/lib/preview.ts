@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getDb } from "@/lib/db";
-import { getDemoOrigin } from "@/lib/picker";
+import { getPreferredAppOrigin } from "@/lib/picker";
 import { buildPublishedDefinition, type BuildResult } from "@/lib/publish";
 
 /**
@@ -37,10 +37,27 @@ export async function createPreviewSession(input: {
         organization: { memberships: { some: { userId: input.userId } } },
       },
     },
-    select: { id: true, projectId: true },
+    select: {
+      id: true,
+      projectId: true,
+      project: {
+        select: {
+          environments: {
+            orderBy: { createdAt: "asc" },
+            select: { kind: true, allowedOrigins: true },
+          },
+        },
+      },
+    },
   });
 
   if (!flow) {
+    return null;
+  }
+
+  const origin = getPreferredAppOrigin(flow.project.environments);
+
+  if (!origin) {
     return null;
   }
 
@@ -50,7 +67,7 @@ export async function createPreviewSession(input: {
       projectId: flow.projectId,
       flowId: flow.id,
       createdByUserId: input.userId,
-      origin: getDemoOrigin(),
+      origin,
       dashboardOrigin: input.dashboardOrigin,
       expiresAt,
     },

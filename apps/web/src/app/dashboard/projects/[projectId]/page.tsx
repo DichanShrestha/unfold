@@ -121,11 +121,12 @@ async function Overview({
         }
       />
 
-      {picker === "demo_unreachable" ? (
+      {picker === "no_app_origin" ? (
         <div className="dsh-notices">
           <ActionNotice tone="danger">
-            The demo app is not responding. Start it with{" "}
-            <code>npm run dev:demo</code> (port 3001), then try again.
+            Add your app&apos;s origin on Install before opening the picker. The
+            origin must match the app running the SDK exactly, including scheme
+            and port.
           </ActionNotice>
         </div>
       ) : null}
