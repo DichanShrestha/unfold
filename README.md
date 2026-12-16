@@ -11,7 +11,9 @@ tooltips, two-route journeys, reload resume, pause on browser history), version
 history with rollback, per-step analytics, a flow editor for copy, placement,
 ordering and deletion, steps that complete on a target click, a host-app event
 or a route, and a draft preview that runs the real runtime before publishing
-without writing a version. See `docs/roadmap.md`.
+without writing a version. Each project is split into four surfaces — Overview,
+Install, Tours and Delivery — with a workspace setup guide and an SDK reference
+beside them. See `docs/roadmap.md`.
 
 ## Repository layout
 
@@ -68,7 +70,8 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 
 ## Verify the foundation
 
-- `http://localhost:3000` — public overview with live environment checks.
+- `http://localhost:3000` — marketing landing page. `/status` keeps the
+  public overview with live environment checks.
 - `http://localhost:3000/api/health` — JSON health endpoint; `200` when the
   schema is current, `503` when the database is unreachable or incomplete.
 - `http://localhost:3000/login` — "Continue with Google". A first-time account
@@ -77,22 +80,29 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 - `http://localhost:3001` — demo workspace: overview, new project, integrations.
   It includes stable `data-tour` attributes, SPA navigation, one deliberately
   full-page-load link, and a target that renders 900ms after hydration.
-- Project page → **Open picker in demo** — sends the browser to the demo with a
-  30-minute, single-use picker session. Hover to highlight, click to save a
-  draft step, then read it back under **Draft tour**. Both apps must be running.
-- Project page → **Edit steps** — renames the flow, edits each step's copy,
-  placement, progress label and completion rule, moves steps up/down, deletes
-  one, and previews the draft in the demo. Every save is draft-only; publish to
-  update the live tour.
-- Project page → **Publish** — snapshots the draft into an immutable
+- Project rail → **Install** — the environment key, the origin allow-list, the
+  picker and a framework-tabbed snippet filled with that key. **Open picker in
+  demo** sends the browser to the demo with a 30-minute, single-use picker
+  session; hover to highlight, click to save a draft step, then read it back
+  under **Tours**. Both apps must be running.
+- Project rail → **Tours** → **Edit steps** — renames the flow, edits each
+  step's copy, placement, progress label and completion rule, moves steps
+  up/down, deletes one, and previews the draft in the demo. Every save is
+  draft-only; publish to update the live tour.
+- Project rail → **Tours** → **Publish** — snapshots the draft into an immutable
   `flow_versions` row and points live traffic at it. **Make live** on an older
-  version rolls back by moving that pointer; it never rewrites history.
-  **Delivery and origins** edits the exact origins the runtime may load from
+  version rolls back by moving that pointer; it never rewrites history. The
+  environment selector at the top of the rail scopes every surface, and
+  **Delivery** edits the exact origins the runtime may load from
   (`http://localhost:3001` for the demo).
-- The **Live funnel** card shows started/completed/dismissed runs and per-step
-  viewed/completed/skipped/missing for the version that is live, with a tab per
-  environment. Numbers are version- and environment-scoped and best-effort: a
-  blocked beacon loses events, it does not break the tour.
+- The **Live funnel** on Tours shows started/completed/dismissed runs and
+  per-step viewed/completed/skipped/missing for the version that is live, for
+  the environment selected in the rail. Numbers are version- and
+  environment-scoped and best-effort: a blocked beacon loses events, it does
+  not break the tour.
+- Workspace rail → **Setup guide** explains the loop end to end; **Docs** is the
+  `startRuntime` and endpoint reference. Both resources are readable without a
+  project selected.
 - `http://localhost:3001` with a published flow and the demo's runtime key set
   shows the tour: Back/Next/Finish, cross-route steps, reload resume, pause on
   browser back, and a missing-target card. Open a picker session instead and the
@@ -113,6 +123,9 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 
 ## Documentation
 
+- `http://localhost:3000/dashboard/docs` — the SDK reference the dashboard ships
+  with: `startRuntime` options and handle methods, completion rules, both
+  endpoints, and the delivery guarantees.
 - `docs/architecture.md` — system shape, boundaries, data model, publishing,
   delivery, ingestion and analytics.
 - `docs/roadmap.md` — milestones and acceptance criteria.
