@@ -37,6 +37,8 @@ import {
 } from "../src/lib/analytics";
 import type { RuntimeAnalyticsEvent } from "@onboarding/schemas";
 import { buildPublishedDefinition } from "../src/lib/publish";
+import { forgetDeliveryEntitlement } from "../src/lib/billing";
+import { getDeliveryState } from "../src/lib/delivery-gate";
 import { slugify } from "../src/lib/slug";
 
 const connectionString = process.env.DATABASE_URL;
@@ -844,6 +846,102 @@ async function main() {
       matchRoute("/projects/new", { pattern: "/projects/new", match: "exact" }) &&
       !matchRoute("/settings/integrations", { pattern: "/projects/new", match: "exact" }),
   );
+
+  console.log("\nDelivery gate:");
+
+  // The gate reads the subscription mirror, and it deliberately allows delivery
+  // when Dodo is not configured at all. Dummy keys make this section independent
+  // of whether the developer's .env has real ones.
+  const savedBilling = {
+    key: process.env.DODO_PAYMENTS_API_KEY,
+    productId: process.env.DODO_PAYMENTS_PRODUCT_ID,
+  };
+  process.env.DODO_PAYMENTS_API_KEY = "verify-dummy-key";
+  process.env.DODO_PAYMENTS_PRODUCT_ID = "verify-dummy-product";
+
+  const setPlan = async (
+    status: "ACTIVE" | "PAST_DUE" | "ON_HOLD" | "CANCELLED",
+  ) => {
+    await prisma.subscription.upsert({
+      where: { organizationId: owner.organization.id },
+      create: {
+        organizationId: owner.organization.id,
+        dodoSubscriptionId: `sub_verify_${run}`,
+        dodoProductId: "verify-dummy-product",
+        status,
+        priceCents: 2900,
+        currency: "USD",
+        trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+      },
+      update: { status },
+    });
+    forgetDeliveryEntitlement(owner.organization.id);
+  };
+
+  const noPlan = await getDeliveryState(owner.organization.id);
+  check(
+    "with a plan required, a workspace without a subscription serves no tours",
+    noPlan.paused && noPlan.reason === "billing",
+    noPlan,
+  );
+
+  await setPlan("ACTIVE");
+  const onTrial = await getDeliveryState(owner.organization.id);
+  check(
+    "an active subscription (a running trial) serves tours",
+    !onTrial.paused,
+    onTrial,
+  );
+
+  await setPlan("PAST_DUE");
+  const dunning = await getDeliveryState(owner.organization.id);
+  check(
+    "a past-due subscription keeps serving while Dodo retries the charge",
+    !dunning.paused,
+    dunning,
+  );
+
+  await setPlan("ON_HOLD");
+  const onHold = await getDeliveryState(owner.organization.id);
+  check(
+    "a trial that ended without a card stops delivery",
+    onHold.paused && onHold.reason === "billing",
+    onHold,
+  );
+
+  await setPlan("CANCELLED");
+  const cancelled = await getDeliveryState(owner.organization.id);
+  check(
+    "a cancelled subscription stops delivery",
+    cancelled.paused && cancelled.reason === "billing",
+    cancelled,
+  );
+
+  delete process.env.DODO_PAYMENTS_API_KEY;
+  delete process.env.DODO_PAYMENTS_PRODUCT_ID;
+  forgetDeliveryEntitlement(owner.organization.id);
+  const unconfigured = await getDeliveryState(owner.organization.id);
+  check(
+    "with no Dodo configuration, delivery is not blocked (there is no way to buy)",
+    !unconfigured.paused,
+    unconfigured,
+  );
+
+  if (savedBilling.key === undefined) {
+    delete process.env.DODO_PAYMENTS_API_KEY;
+  } else {
+    process.env.DODO_PAYMENTS_API_KEY = savedBilling.key;
+  }
+
+  if (savedBilling.productId === undefined) {
+    delete process.env.DODO_PAYMENTS_PRODUCT_ID;
+  } else {
+    process.env.DODO_PAYMENTS_PRODUCT_ID = savedBilling.productId;
+  }
+
+  // The HTTP section below asks the running dev server, which applies the same
+  // gate, so the workspace needs a plan it will accept.
+  await setPlan("ACTIVE");
 
   console.log("\nHTTP contract:");
 

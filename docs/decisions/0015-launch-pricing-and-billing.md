@@ -66,30 +66,52 @@ The webhook id is recorded after the state change succeeds, so a retry of a
 failed delivery is still processed; concurrent duplicates converge on the same
 upsert.
 
-### The included limit is enforced at delivery
+### Delivery needs a plan, and the included limit is enforced
 
-The plan includes 5,000 monthly active users: distinct anonymous visitors with
-at least one tour event in the calendar month, across every environment in the
-workspace. `GET /api/sdk/flows` answers with `flows: []` once the count reaches
-the limit, so new tours stop loading until the month resets. Visitors already
-in a tour keep the steps they downloaded. There is no overage charge.
+A workspace serves tours only while its subscription is `active` — which
+includes the free trial — or `past_due`, because Dodo is still retrying that
+charge. Everything else answers `GET /api/sdk/flows` with `flows: []`: a trial
+that ended without a card (`on_hold`), a paused subscription, a cancellation
+that has taken effect, a payment Dodo gave up on. The response carries
+`paused: "billing"` so the SDK console explains the empty list instead of
+looking broken, and the dashboard says "Tours are paused" with the action that
+fixes it.
+
+One deliberate exception: in an environment where Dodo is not configured at
+all, delivery is allowed. There is no way to buy the plan there, so refusing
+would take a self-hosted or misconfigured deployment offline with no path back
+through the UI. The trade-off is that a production deploy that forgets its
+Dodo variables gives the product away — louder than a broken checkout, and
+caught by the pricing page and billing page both saying "not configured".
+
+The plan also includes 5,000 monthly active users: distinct anonymous visitors
+with at least one tour event in the calendar month, across every environment in
+the workspace. `GET /api/sdk/flows` answers with `flows: []` and
+`paused: "usage"` once the count reaches the limit, so new tours stop loading
+until the month resets. Visitors already in a tour keep the steps they
+downloaded either way. There is no overage charge.
 
 The count is one indexed `COUNT(DISTINCT anonymous_id)` over `flow_events`,
 cached for a minute per workspace, so a page load does not pay for it every
-time. A minute of lag at the ceiling is acceptable; being wrong about a bill is
-not.
+time. The plan check is a single indexed row and shares the same one-minute
+cache, cleared whenever a verified webhook or the checkout-return sync writes a
+subscription, so a purchase takes effect on the next request.
 
 ## Consequences
 
-- The site, the checkout and the product share one definition of the price,
-  trial and limit.
-- A workspace with no active subscription can still deliver tours. Enforcement
-  is limited to the monthly cap; gating delivery on subscription status is a
-  deliberate follow-up, because turning it on today would take every existing
-  beta workspace offline.
+- The site, the checkout, the product and the gate share one definition of the
+  price, trial and limit.
+- An existing beta workspace loses delivery the moment this ships, because it
+  has no subscription. That is the intended teeth, and the fix is one click:
+  the billing page offers the cardless trial. It is worth announcing before the
+  deploy rather than after.
+- Delivery fails closed on billing state, so a webhook delay of more than a
+  minute after a purchase shows the buyer an empty tour list briefly. The
+  checkout return path syncs and clears the cache, so in practice the gap is
+  only on webhook-only flows (renewal, portal changes).
 - The ceiling is coarse: a tour that starts in the same minute the limit is
   crossed may still run, and the counter is derived from best-effort analytics.
-  It is a fair-use control, not a metered bill.
+  Neither number is a metered bill.
 - Live deployment needs `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_PRODUCT_ID`,
   `DODO_PAYMENTS_WEBHOOK_KEY` and `DODO_PAYMENTS_MODE`, plus a webhook endpoint
   subscribed to `subscription.*`. The UI degrades to "not configured" without

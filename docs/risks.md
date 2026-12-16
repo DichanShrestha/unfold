@@ -294,14 +294,19 @@ this UI. The mirror is written only by a signature-verified webhook (five-minute
 timestamp tolerance) or by the return-path sync, which re-checks that the
 subscription's Dodo customer belongs to the signed-in workspace. Webhook ids
 are unique rows, recorded after the state change, so retries are safe and
-duplicates do not double-write. The webhook handler ignores unknown statuses
-instead of guessing, and the page falls back to a neutral sentence for every
-enum value. Missing configuration disables the start button and says so.
+duplicates do not double-write. Delivery itself refuses to serve tours unless
+the mirror says `active` (or `past_due`, while Dodo retries), so a wrong mirror
+that says "paying" can only be wrong in the generous direction — a stale
+`active` row serves tours for one cache window, it does not bill anyone twice.
+Missing configuration disables the start button and says so.
 
 **Unresolved.** The live checkout, portal and webhook have not been exercised
 against Dodo: no API key or product exists in this environment. Ordering is
 handled by trusting the latest payload, not by comparing event timestamps — a
-very old retry could in principle overwrite a newer state. There is no
-reconciliation job that re-reads subscriptions from the API, and delivery is
-not gated on subscription status yet, so an unpaid workspace still serves
-tours within its monthly limit.
+very old retry could in principle overwrite a newer state, which now matters
+more: a stale `cancelled` event would pause a paying workspace's tours until the
+next webhook corrects it. There is no reconciliation job that re-reads
+subscriptions from the API, so a webhook that never arrives leaves delivery
+paused (or, if the last write said `active`, serving) until someone intervenes.
+Because the gate fails open when Dodo is unconfigured, a production deploy that
+loses its Dodo variables gives the product away silently.

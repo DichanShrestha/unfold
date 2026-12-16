@@ -142,6 +142,67 @@ export async function getBillingState(
   };
 }
 
+/* --------------------------------------------------------- delivery gate */
+
+/**
+ * The plan is what makes delivery legitimate, so a workspace serves tours only
+ * while Dodo reports the subscription as active — which includes the free
+ * trial — or past due, because Dodo is still retrying that charge. Everything
+ * else stops delivery: a trial that ended without a card, a paused
+ * subscription, a cancellation that has taken effect, a failed payment Dodo
+ * gave up on.
+ *
+ * The one exception is an environment where Dodo is not configured at all.
+ * There is no way to buy the plan there, so refusing delivery would take the
+ * product offline with no path back through the UI. Those deployments serve
+ * tours and say "billing is not configured" instead.
+ */
+const DELIVERING_STATUSES: ReadonlySet<SubscriptionStatus> = new Set([
+  SubscriptionStatusValues.ACTIVE,
+  SubscriptionStatusValues.PAST_DUE,
+]);
+
+const ENTITLEMENT_TTL_MS = 60 * 1000;
+
+const entitlementCache = new Map<
+  string,
+  { checkedAt: number; allowed: boolean }
+>();
+
+export async function isDeliveryEntitled(
+  organizationId: string,
+): Promise<boolean> {
+  if (!isBillingConfigured()) {
+    return true;
+  }
+
+  const cached = entitlementCache.get(organizationId);
+
+  if (cached && Date.now() - cached.checkedAt < ENTITLEMENT_TTL_MS) {
+    return cached.allowed;
+  }
+
+  const subscription = await getDb().subscription.findUnique({
+    where: { organizationId },
+    select: { status: true },
+  });
+  const allowed = subscription
+    ? DELIVERING_STATUSES.has(subscription.status)
+    : false;
+
+  entitlementCache.set(organizationId, { checkedAt: Date.now(), allowed });
+
+  return allowed;
+}
+
+/**
+ * Called after a verified write so a new subscription takes effect on the next
+ * delivery request instead of up to a minute later.
+ */
+export function forgetDeliveryEntitlement(organizationId: string): void {
+  entitlementCache.delete(organizationId);
+}
+
 /* --------------------------------------------------------------- checkout */
 
 async function ensureCustomer(
@@ -383,6 +444,7 @@ export async function saveSubscription(
       create: { organizationId, ...values },
       update: values,
     });
+    forgetDeliveryEntitlement(organizationId);
   } catch (error) {
     // A subscription id already attached to a different workspace must never be
     // stolen by an upsert; drop the event instead.

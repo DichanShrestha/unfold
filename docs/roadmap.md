@@ -364,8 +364,11 @@ surface in the workspace, and the same configuration in Dodo Payments.
   `20261216072613_m8_billing`). State arrives only from a verified
   Standard-Webhooks-signed `POST /api/billing/webhook` or a checkout-return
   sync matched to the workspace's Dodo customer.
-- `POST /api/sdk/flows` stops serving new tours when the workspace has counted
-  5,000 distinct visitors in the month (ADR 0015), with no overage charge.
+- `GET /api/sdk/flows` serves tours only while the subscription is `active`
+  (trial included) or `past_due`; every other state, and any month already at
+  5,000 distinct visitors, answers with no flows plus `paused: "billing" |
+  "usage"` (ADR 0015). The runtime names the reason in the console and the
+  billing page says "Tours are paused" with the action that fixes it.
 - `npm run billing:setup` creates or verifies the Dodo product, including the
   card-optional trial flag, and prints the environment lines.
 
@@ -378,14 +381,16 @@ surface in the workspace, and the same configuration in Dodo Payments.
   stale request is refused with `401`.
 - ✅ The billing page renders the trial state, the usage count from the real
   event stream, and a disabled start button when Dodo is unconfigured.
+- ✅ `verify:delivery` covers the gate: no subscription, `active`, `past_due`,
+  `on_hold` and `cancelled` each produce the documented answer, and an
+  unconfigured environment stays open.
 - ✅ Browser-checked at 1440 and 390 with no horizontal overflow.
 - ⏳ No Dodo API key exists in this environment, so the live checkout, portal
   and webhook delivery have not been exercised against Dodo's sandbox. The
   setup script and webhook contract are ready for that step.
 
 **Not in this milestone:** plan changes or proration, annual billing, invoices
-or receipts in the dashboard, subscription-status gating of delivery, and
-per-workspace trial-abuse prevention.
+or receipts in the dashboard, and per-workspace trial-abuse prevention.
 
 ## Deliberately deferred
 

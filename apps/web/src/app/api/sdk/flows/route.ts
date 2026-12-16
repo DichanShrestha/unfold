@@ -5,7 +5,7 @@ import {
   getPublishedFlowsForEnvironment,
   isOriginAllowed,
 } from "@/lib/delivery";
-import { isWorkspaceOverUserLimit } from "@/lib/usage";
+import { getDeliveryState } from "@/lib/delivery-gate";
 
 /**
  * The runtime's only endpoint. A public environment key identifies the
@@ -60,18 +60,28 @@ export async function GET(request: Request) {
   }
 
   /**
-   * The plan includes a monthly ceiling on distinct people who see a tour. Past
-   * it, delivery serves no new tours until the month resets; nothing is charged
-   * as overage. Visitors already in a tour keep the steps they downloaded.
+   * Two things pause delivery, and both answer with an empty list rather than an
+   * error so the SDK keeps working on the customer's page:
+   *
+   * - the workspace has no active plan (a trial that ended without a card, a
+   *   paused or finished subscription);
+   * - the month has reached the plan's ceiling of distinct people.
+   *
+   * Visitors already in a tour keep the steps they downloaded either way. The
+   * reason travels with the response so a developer sees it in the console
+   * instead of guessing.
    */
-  const paused = await isWorkspaceOverUserLimit(environment.organizationId);
-  const flows = paused ? [] : await getPublishedFlowsForEnvironment(environment);
+  const delivery = await getDeliveryState(environment.organizationId);
+  const flows = delivery.paused
+    ? []
+    : await getPublishedFlowsForEnvironment(environment);
 
   return NextResponse.json(
     {
       projectKey: key,
       environment: environment.kind.toLowerCase(),
       fetchedAt: new Date().toISOString(),
+      paused: delivery.paused ? delivery.reason : undefined,
       flows,
     },
     { status: 200, headers: deliveryCorsHeaders(origin) },

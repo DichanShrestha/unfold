@@ -84,6 +84,13 @@ export const publishedFlowsResponseSchema = z.object({
   projectKey: z.string().min(1),
   environment: z.string().min(1),
   fetchedAt: z.iso.datetime(),
+  /**
+   * Present only when delivery is deliberately empty: a workspace without an
+   * active plan, or one that has reached the plan's monthly active-user limit.
+   * The runtime reports it in the console so an empty tour list is explained
+   * rather than mysterious.
+   */
+  paused: z.enum(["billing", "usage"]).optional(),
   flows: z.array(publishedFlowDefinitionSchema),
 });
 export type PublishedFlowsResponse = z.infer<

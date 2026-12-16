@@ -24,6 +24,7 @@ apps/demo        Acme Studio — a small SaaS used as the customer's app
 packages/schemas Shared Zod contracts for flows, events, identity, picker
 packages/runtime Framework-independent runtime SDK: fetch, route match, spotlight, run state
 packages/picker  In-app element picker: overlay, capture, ranked selectors, no extension
+packages/sdk     Published `@mavcue/sdk`: bundles schemas, runtime and picker for customers
 packages/ui      shadcn/ui primitives, dashboard only
 docs             Architecture, roadmap, risks, ADRs
 ```
@@ -59,6 +60,8 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run typecheck` | TypeScript across all workspaces |
 | `npm run lint` | ESLint across all workspaces |
 | `npm run build` | Build both apps |
+| `npm run sdk:build` | Build `@mavcue/sdk` (ESM, CommonJS, declarations) |
+| `npm run sdk:pack` | Build and pack `@mavcue/sdk` into a tarball for inspection |
 | `npm run db:generate` | Regenerate the Prisma client |
 | `npm run db:migrate` | Create/apply a dev migration |
 | `npm run db:deploy` | Apply migrations (CI/production) |
@@ -168,7 +171,12 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 - **/pricing** sells one plan: $29/month after a 14-day trial, no card to
   start, 5,000 monthly active users. `lib/pricing.ts` is the only definition;
   the dashboard billing page, the Dodo checkout session and
-  `npm run billing:setup` read it (ADR 0015). Delivery stops serving new tours
-  when the monthly limit is reached, with no overage charge.
-- `packages/*` currently export TypeScript source directly. Publishable bundles
-  and a measured KB budget are deferred until the runtime API stabilises.
+  `npm run billing:setup` read it (ADR 0015). Delivery serves tours only while
+  the subscription is active or past due, and stops serving new tours at the
+  monthly limit — no overage charge in either case.
+- `packages/sdk` is the customer-facing `@mavcue/sdk` package: `install()`,
+  `startRuntime()` and `startPicker()`. It bundles the internal `schemas`,
+  `runtime` and `picker` packages (including their types) into ESM, CommonJS
+  and `.d.ts` with `zod` as its only runtime dependency. The internal packages
+  still export TypeScript source directly. See `packages/sdk/README.md` for
+  installation, options, CSP and troubleshooting. Not yet published to npm.

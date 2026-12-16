@@ -21,11 +21,11 @@ export const metadata: Metadata = {
 const questions = [
   {
     q: "Do I need a card to start?",
-    a: "No. The trial starts without a payment method. If you have not added one by the end of the trial, the subscription goes on hold instead of charging you.",
+    a: "No. The trial starts without a payment method. If none is added by the end of the trial, the subscription goes on hold instead of charging you, and tours pause until you add one.",
   },
   {
     q: "What counts as a monthly active user?",
-    a: `One person who sees a tour during a calendar month, counted once even if they see ten tours. Environments are counted separately, because they are separate audiences. The counter resets on the first of each month.`,
+    a: `One person who sees a tour during a calendar month, counted once — even if they see ten tours, or the same tour in two environments. The counter resets on the first of each month.`,
   },
   {
     q: "What happens past the limit?",

@@ -1213,6 +1213,16 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
         return;
       }
 
+      if (parsed.data.paused === "billing") {
+        console.warn(
+          "[onboarding] delivery is paused: this workspace has no active plan",
+        );
+      } else if (parsed.data.paused === "usage") {
+        console.warn(
+          "[onboarding] delivery is paused: this month's active-user limit is reached",
+        );
+      }
+
       flows = parsed.data.flows;
     } catch (error) {
       console.warn("[onboarding] could not load flows", error);

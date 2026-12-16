@@ -4,6 +4,7 @@ import { ArrowUpRight, Check, Users } from "lucide-react";
 import { PageHead, ProgressBar, SectionHead } from "@/components/app/ui";
 import {
   getBillingState,
+  isDeliveryEntitled,
   syncSubscription,
   type BillingSubscription,
 } from "@/lib/billing";
@@ -215,9 +216,10 @@ async function Billing({
     }
   }
 
-  const [state, usage] = await Promise.all([
+  const [state, usage, entitled] = await Promise.all([
     getBillingState(workspace.organization.id),
     getMonthlyUsage(workspace.organization.id),
+    isDeliveryEntitled(workspace.organization.id),
   ]);
 
   const status = planStatus(state.subscription, new Date());
@@ -261,6 +263,14 @@ async function Billing({
       {checkout === "cancelled" ? (
         <p className="dsh-billing-notice is-quiet" role="status">
           Checkout was cancelled. Nothing was charged.
+        </p>
+      ) : null}
+
+      {!entitled ? (
+        <p className="dsh-billing-notice is-amber" role="status">
+          Tours are paused. This workspace has no active plan, so visitors are
+          shown no tours until one is started. Nothing is deleted: projects,
+          flows, published versions and analytics are all still here.
         </p>
       ) : null}
 

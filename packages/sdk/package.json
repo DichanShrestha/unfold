@@ -1,0 +1,64 @@
+{
+  "name": "@mavcue/sdk",
+  "version": "0.1.0",
+  "description": "Mavcue browser SDK: run published product tours and launch the visual element picker inside any web app.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "keywords": [
+    "mavcue",
+    "onboarding",
+    "product-tour",
+    "walkthrough",
+    "user-onboarding",
+    "sdk",
+    "vanilla-js",
+    "react",
+    "nextjs"
+  ],
+  "homepage": "https://github.com/DichanShrestha/unfold/tree/main/packages/sdk",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DichanShrestha/unfold.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/DichanShrestha/unfold/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0",
+    "typescript": "^5"
+  }
+}

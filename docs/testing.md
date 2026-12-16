@@ -302,7 +302,18 @@ the fresh title untouched.
 The billing page is designed to render with no keys: `/dashboard/billing` shows
 the plan, the current month's active users (from `flow_events`) and "Billing is
 not configured in this environment yet", with the start button disabled. This
-is the expected state in a fresh clone.
+is the expected state in a fresh clone. Delivery is deliberately still allowed
+in that state, because nothing can be bought.
+
+### Delivery gate (automated)
+
+`npm run verify:delivery` covers the entitlement rules end to end against the
+real database, with dummy Dodo keys so the result does not depend on your
+`.env`: no subscription → paused for billing; `active` (a running trial) →
+served; `past_due` → served while Dodo retries; `on_hold` → paused;
+`cancelled` → paused; keys removed → served again. In a browser, a paused
+workspace logs `delivery is paused: …` in the SDK console and the billing page
+shows the amber "Tours are paused" notice.
 
 ### Webhook contract (local)
 

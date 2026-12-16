@@ -11,6 +11,7 @@ onboarding-builder/
 │   ├── schemas/        Shared Zod contracts (flow, events, identity, picker)
 │   ├── runtime/        Framework-independent runtime SDK (fetch, route, spotlight)
 │   ├── picker/         In-app element picker (overlay, capture, API client)
+│   ├── sdk/            Customer-facing `@mavcue/sdk` bundle (ESM, CJS, d.ts)
 │   └── ui/             shadcn/ui primitives for the dashboard
 └── docs/               This architecture, roadmap, risks, ADRs
 ```
@@ -23,7 +24,8 @@ Boundaries are enforced by convention and by imports, not by tooling yet:
 | `apps/demo` | `picker`, `runtime` (the SDKs a customer would install) | `ui`, `schemas`, `web` |
 | `packages/runtime` | `schemas` | React, Next.js, `ui`, `web` |
 | `packages/picker` | `schemas` | React, Next.js, `ui`, `web` |
-| `packages/ui` | React, Base UI | `web`, `runtime`, `picker` |
+| `packages/sdk` | `schemas`, `runtime`, `picker` (bundled at build time) | `ui`, `web`, `demo` |
+| `packages/ui` | React, Base UI | `web`, `runtime`, `picker`, `sdk` |
 | `packages/schemas` | Zod | everything else |
 
 `apps/demo` is the customer. It is intentionally styled differently from the
@@ -380,15 +382,27 @@ reaches this app, and the dashboard never asks for it. The plan — $29/month,
 `lib/pricing.ts` and is shared by the pricing page, the checkout call and
 `npm run billing:setup` (ADR 0015).
 
-Delivery enforces the monthly ceiling: `GET /api/sdk/flows` returns no flows
-once 5,000 distinct visitors have appeared in the workspace's event stream for
-the calendar month, and resumes on the 1st. Nothing is charged as overage.
-Because the count reads `flow_events`, the limit inherits the properties of
-analytics: it is best-effort, spoofable and not a metered bill.
+Delivery asks `lib/delivery-gate.ts` before serving anything, and that module
+returns one of three answers: serve, paused for billing, paused for usage.
+
+- **Billing.** Tours are served only while the mirrored subscription is
+  `active` (a running trial counts) or `past_due` (Dodo is still retrying the
+  charge). Every other state — `on_hold` after a trial without a card, paused,
+  cancelled, expired — answers with no flows and `paused: "billing"`. Visitors
+  already in a tour keep the steps they downloaded. The check is one indexed
+  row, cached for a minute and cleared whenever a verified write changes the
+  subscription.
+- **Usage.** `GET /api/sdk/flows` returns no flows once 5,000 distinct visitors
+  have appeared in the workspace's event stream for the calendar month, and
+  resumes on the 1st, with `paused: "usage"`. Nothing is charged as overage.
+  Because the count reads `flow_events`, the limit inherits the properties of
+  analytics: it is best-effort, spoofable and not a metered bill.
 
 Billing configuration is optional at build time. Without
 `DODO_PAYMENTS_API_KEY` and `DODO_PAYMENTS_PRODUCT_ID`, the pricing page still
-renders and the billing page explains that billing is not configured.
+renders, the billing page explains that billing is not configured, and delivery
+is *not* paused — an environment where nothing can be bought must not take the
+product offline (ADR 0015).
 
 ## Rendering and caching
 
