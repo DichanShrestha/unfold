@@ -2,12 +2,13 @@
   "name": "@mavcue/sdk",
   "version": "0.1.0",
   "description": "Mavcue browser SDK: run published product tours and launch the visual element picker inside any web app.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

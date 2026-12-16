@@ -24,6 +24,7 @@
     "billing:setup": "tsx scripts/setup-dodo-product.ts"
   },
   "dependencies": {
+    "@onboarding/runtime": "*",
     "@onboarding/schemas": "*",
     "@onboarding/ui": "*",
     "@prisma/adapter-pg": "7.10.1",

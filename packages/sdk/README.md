@@ -239,5 +239,5 @@ fields.
 
 ## License
 
-Not yet chosen — the package is marked `UNLICENSED` until the license for
-public distribution is decided. Do not publish until that field changes.
+MIT — see `LICENSE`. The license covers the `@mavcue/sdk` package only.
+Mavcue's dashboard, backend and hosted services remain proprietary.
