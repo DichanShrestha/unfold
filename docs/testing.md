@@ -313,11 +313,12 @@ the fresh title untouched.
 
 ### Without Dodo credentials
 
-The billing page is designed to render with no keys: `/dashboard/billing` shows
-the plan, the current month's active users (from `flow_events`) and "Billing is
-not configured in this environment yet", with the start button disabled. This
-is the expected state in a fresh clone. Delivery is deliberately still allowed
-in that state, because nothing can be bought.
+Creating a workspace immediately starts its cardless 14-day trial
+(`organizations.trial_ends_at`), so a fresh account serves tours right away
+and `/dashboard/billing` reads "Trial · N days left" with **Add payment
+method** disabled when billing is not configured. The page still renders the
+plan and current month's active users (from `flow_events`), and delivery is
+deliberately allowed in that unconfigured state because nothing can be bought.
 
 ### Delivery gate (automated)
 

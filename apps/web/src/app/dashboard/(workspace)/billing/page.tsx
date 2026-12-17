@@ -67,9 +67,37 @@ type PlanStatus = {
  */
 function planStatus(
   subscription: BillingSubscription | null,
+  trialEndsAt: Date | null,
   now: Date,
 ): PlanStatus {
   if (!subscription) {
+    if (trialEndsAt) {
+      const trialActive = trialEndsAt.getTime() > now.getTime();
+
+      if (trialActive) {
+        const days = Math.max(
+          1,
+          Math.ceil((trialEndsAt.getTime() - now.getTime()) / DAY_MS),
+        );
+
+        return {
+          label: "Trial",
+          tone: "brand",
+          detail: `${days} day${days === 1 ? "" : "s"} left. Your ${trialLabel} started automatically with no card. Add a payment method before ${formatDate(trialEndsAt)} to keep tours running.`,
+          action: "start",
+          actionLabel: "Add payment method",
+        };
+      }
+
+      return {
+        label: "Trial ended",
+        tone: "amber",
+        detail: `Your ${trialLabel} ended on ${formatDate(trialEndsAt)}. Add a payment method to keep tours running — nothing has been deleted.`,
+        action: "start",
+        actionLabel: "Add payment method",
+      };
+    }
+
     return {
       label: "Not started",
       tone: "quiet",
@@ -222,7 +250,7 @@ async function Billing({
     isDeliveryEntitled(workspace.organization.id),
   ]);
 
-  const status = planStatus(state.subscription, new Date());
+  const status = planStatus(state.subscription, state.trialEndsAt, new Date());
   const canManage = workspace.role === "OWNER" || workspace.role === "ADMIN";
   const checkoutBlocked = !state.configured;
 
@@ -268,9 +296,9 @@ async function Billing({
 
       {!entitled ? (
         <p className="dsh-billing-notice is-amber" role="status">
-          Tours are paused. This workspace has no active plan, so visitors are
-          shown no tours until one is started. Nothing is deleted: projects,
-          flows, published versions and analytics are all still here.
+          {state.trialEndsAt && !state.subscription
+            ? `Tours are paused. Your ${trialLabel} has ended, so visitors are shown no tours until you add a payment method. Nothing is deleted: projects, flows, published versions and analytics are all still here.`
+            : "Tours are paused. This workspace has no active plan, so visitors are shown no tours until one is started. Nothing is deleted: projects, flows, published versions and analytics are all still here."}
         </p>
       ) : null}
 
@@ -309,8 +337,9 @@ async function Billing({
 
           <ul className="dsh-facts dsh-billing-facts">
             <li>
-              <b>{trialLabel}.</b> No card required. A reminder email arrives
-              before the first charge.
+              <b>{trialLabel}.</b> Starts automatically when your workspace is
+              created. No card required — add one any time before it ends to
+              keep tours running.
             </li>
             <li>
               <b>Cards stay on Dodo.</b> Mavcue stores the subscription status,

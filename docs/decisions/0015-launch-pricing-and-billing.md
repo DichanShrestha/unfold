@@ -14,6 +14,13 @@ The repository had no billing code, tables or environment variables. The
 pricing page must not promise something the checkout does not do, and the trial
 should not require a card if the payment provider allows it.
 
+The trial starts automatically when the first workspace is created after a
+sign-up: waiting for a checkout click left new workspaces paused by the
+delivery gate, and asking for a card before the product could be tried broke
+the promise on the pricing page. The workspace gets one 14-day trial, tracked
+server-side on `organizations.trial_ends_at`; adding a payment method later
+hands the remaining days to Dodo instead of starting a fresh trial.
+
 ## Decision
 
 ### The price is one constant
@@ -27,9 +34,10 @@ copy and configuration.
 ### Dodo Payments is the merchant of record
 
 - Checkout is a hosted Dodo session created server-side
-  (`POST /checkouts`) with `subscription_data.trial_period_days` taken from the
-  constant, so a session cannot disagree with the page that sent the buyer
-  there.
+  (`POST /checkouts`) with `subscription_data.trial_period_days` set to the
+  days left on the workspace trial (or `0` once it has ended), so a session
+  cannot disagree with the page that sent the buyer there or grant a second
+  trial.
 - The product itself is created by `npm run billing:setup`
   (`scripts/setup-dodo-product.ts`) with the same price, a monthly billing
   cycle, and `trial_payment_method_optional: true`. That flag is Dodo's "Start
@@ -68,14 +76,16 @@ upsert.
 
 ### Delivery needs a plan, and the included limit is enforced
 
-A workspace serves tours only while its subscription is `active` — which
-includes the free trial — or `past_due`, because Dodo is still retrying that
-charge. Everything else answers `GET /api/sdk/flows` with `flows: []`: a trial
-that ended without a card (`on_hold`), a paused subscription, a cancellation
-that has taken effect, a payment Dodo gave up on. The response carries
-`paused: "billing"` so the SDK console explains the empty list instead of
-looking broken, and the dashboard says "Tours are paused" with the action that
-fixes it.
+A workspace serves tours while its automatic cardless workspace trial is still
+running, or while its Dodo subscription is `active` (a trial included) or
+`past_due` because Dodo is still retrying that charge. Once a subscription row
+exists it is authoritative, except that a `pending` checkout keeps an unexpired
+workspace trial alive. Everything else answers `GET /api/sdk/flows` with
+`flows: []`: an ended trial without a payment method, `on_hold`, a paused
+subscription, a cancellation that has taken effect, a payment Dodo gave up on.
+The response carries `paused: "billing"` so the SDK console explains the empty
+list instead of looking broken, and the dashboard says "Tours are paused" with
+the action that fixes it.
 
 One deliberate exception: in an environment where Dodo is not configured at
 all, delivery is allowed. There is no way to buy the plan there, so refusing

@@ -382,9 +382,10 @@ Milestone 4 schema (`apps/web/prisma/schema.prisma`):
 - `Environment` / `Project` / `Flow` → `FlowRun` (one row per visit, keyed by
   the client run id) → `FlowEvent` (unique `eventKey`, step id, route,
   timestamp)
-- `Organization` → `BillingCustomer` (one Dodo customer) and `Subscription`
-  (one row: status, price, trial end, period end); `BillingEvent` stores the
-  webhook id for idempotency (ADR 0015)
+- `Organization` → `trialEndsAt` (the automatic cardless 14-day trial started
+  at workspace creation), `BillingCustomer` (one Dodo customer) and
+  `Subscription` (one row: status, price, trial end, period end);
+  `BillingEvent` stores the webhook id for idempotency (ADR 0015)
 
 Each `Environment` has a public key and `allowedOrigins`. Public keys identify
 an environment and are safe in the browser; they do not authorise writes.
@@ -401,19 +402,23 @@ session server-side and mirrors subscription state from signed webhooks
 (`POST /api/billing/webhook`) and from the checkout return path. No card data
 reaches this app, and the dashboard never asks for it. The plan — $29/month,
 14-day card-optional trial, 5,000 monthly active users — lives in
-`lib/pricing.ts` and is shared by the pricing page, the checkout call and
-`npm run billing:setup` (ADR 0015).
+`lib/pricing.ts` and is shared by the pricing page, checkout and
+`npm run billing:setup` (ADR 0015). Creating the first workspace starts the
+trial automatically with no card; adding a payment method later sends only the
+remaining trial days to Dodo.
 
 Delivery asks `lib/delivery-gate.ts` before serving anything, and that module
 returns one of three answers: serve, paused for billing, paused for usage.
 
-- **Billing.** Tours are served only while the mirrored subscription is
-  `active` (a running trial counts) or `past_due` (Dodo is still retrying the
-  charge). Every other state — `on_hold` after a trial without a card, paused,
-  cancelled, expired — answers with no flows and `paused: "billing"`. Visitors
-  already in a tour keep the steps they downloaded. The check is one indexed
-  row, cached for a minute and cleared whenever a verified write changes the
-  subscription.
+- **Billing.** Tours are served while the workspace's automatic cardless
+  trial is still running, or while the mirrored subscription is `active` (a
+  running trial counts) or `past_due` (Dodo is still retrying the charge). Once
+  a subscription row exists it is authoritative, except that a `pending`
+  checkout keeps an unexpired trial alive. Every other state — an ended trial
+  without a card, `on_hold`, paused, cancelled, expired — answers with no flows
+  and `paused: "billing"`. Visitors already in a tour keep the steps they
+  downloaded. The check is cached for a minute and cleared whenever a verified
+  write changes the subscription.
 - **Usage.** `GET /api/sdk/flows` returns no flows once 5,000 distinct visitors
   have appeared in the workspace's event stream for the calendar month, and
   resumes on the 1st, with `paused: "usage"`. Nothing is charged as overage.

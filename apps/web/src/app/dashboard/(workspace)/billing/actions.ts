@@ -6,7 +6,9 @@ import {
   createCheckoutUrl,
   createPortalUrl,
   getBillingState,
+  trialDaysRemaining,
 } from "@/lib/billing";
+import { pricing } from "@/lib/pricing";
 import type { BillingFormState } from "@/lib/form-state";
 import { getRequestOrigin } from "@/lib/request-origin";
 import { requireWorkspace } from "@/lib/workspace";
@@ -46,6 +48,14 @@ export async function startTrial(): Promise<BillingFormState> {
   }
 
   const origin = await getRequestOrigin();
+  // The workspace trial already started at signup, so checkout only carries
+  // the days still left. An ended trial charges immediately; a cancelled
+  // subscription never mints a second free trial.
+  const trialDays = state.trialEndsAt
+    ? trialDaysRemaining(state.trialEndsAt)
+    : state.subscription
+      ? 0
+      : pricing.trialDays;
 
   let checkoutUrl: string;
 
@@ -55,6 +65,7 @@ export async function startTrial(): Promise<BillingFormState> {
       email: user.email,
       name: workspace.organization.name,
       origin,
+      trialDays,
     });
   } catch (error) {
     if (error instanceof BillingError && error.reason === "not_configured") {

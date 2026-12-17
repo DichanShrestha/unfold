@@ -5,7 +5,7 @@
 | Item | Status |
 | --- | --- |
 | Supabase project linked (via connection string) | ✅ Reachable |
-| Migrations applied to Supabase | ✅ `20261215033804_init`, `20261215034901_m1_accounts_projects`, `20261215041545_m2_picker_sessions`, `20261215060000_m4_analytics_active_version`, `20261215120000_m6_completion_route`, `20261215140000_m7_preview_sessions`, `20261216072613_m8_billing` |
+| Migrations applied to Supabase | ✅ `20261215033804_init`, `20261215034901_m1_accounts_projects`, `20261215041545_m2_picker_sessions`, `20261215060000_m4_analytics_active_version`, `20261215120000_m6_completion_route`, `20261215140000_m7_preview_sessions`, `20261216072613_m8_billing`, `20261217190000_m8_auto_trial` |
 | Prisma client generation | ✅ `7.10.1`, output in `apps/web/src/generated/prisma` |
 | Health check against live DB | ✅ `GET /api/health` → `200`, 16/16 tables |
 | Isolation check (`npm run verify:isolation`) | ✅ Passing against Supabase |
@@ -63,7 +63,10 @@ why migrations work today over the session pooler.
 ## Schema through Milestone 8
 
 - `users` (id = Supabase `sub`) → `memberships` → `organizations`
-- `organizations` → `projects` → `environments`
+- `organizations` → `projects` → `environments`; `organizations.trial_ends_at`
+  holds the automatic cardless trial started at workspace creation (migration
+  `20261217190000_m8_auto_trial`, which backfills existing workspaces from
+  their creation date).
 - `projects` → `flows` → `flow_steps` (draft) / `flow_versions` (snapshots).
   A step carries its copy, placement, target, navigation and completion rule
   (`completion_type`, `completion_event`, `completion_route`).
@@ -93,7 +96,9 @@ why migrations work today over the session pooler.
 - `subscriptions` → one row per organization with the Dodo subscription id,
   product id, status (`PENDING` … `EXPIRED`), price in minor units, currency,
   trial end, current period end and the cancellation flag. Dodo is the source
-  of truth; rows are written by webhook or checkout-return sync only.
+  of truth once a row exists; rows are written by webhook or checkout-return
+  sync only. The workspace's automatic cardless trial lives on
+  `organizations.trial_ends_at` instead of this table.
 - `billing_events` → webhook id (primary key), type and workspace, written
   after the state change succeeds so a failed delivery can be retried. This is
   the audit trail that lets `subscriptions` stay one row per workspace.

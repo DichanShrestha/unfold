@@ -885,6 +885,30 @@ async function main() {
     noPlan,
   );
 
+  await prisma.organization.update({
+    where: { id: owner.organization.id },
+    data: { trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000) },
+  });
+  forgetDeliveryEntitlement(owner.organization.id);
+  const cardlessTrial = await getDeliveryState(owner.organization.id);
+  check(
+    "a new workspace's automatic cardless trial serves tours",
+    !cardlessTrial.paused,
+    cardlessTrial,
+  );
+
+  await prisma.organization.update({
+    where: { id: owner.organization.id },
+    data: { trialEndsAt: new Date(Date.now() - 1000) },
+  });
+  forgetDeliveryEntitlement(owner.organization.id);
+  const endedTrial = await getDeliveryState(owner.organization.id);
+  check(
+    "an expired trial without a subscription stops delivery",
+    endedTrial.paused && endedTrial.reason === "billing",
+    endedTrial,
+  );
+
   await setPlan("ACTIVE");
   const onTrial = await getDeliveryState(owner.organization.id);
   check(

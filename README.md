@@ -173,7 +173,8 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   fetches the draft, skips analytics, and the app can show a preview banner via
   `onPreview` (ADR 0014). Publishing is unaffected and no version is written.
 - **/pricing** sells one plan: $29/month after a 14-day trial, no card to
-  start, 5,000 monthly active users. `lib/pricing.ts` is the only definition;
+  start, 5,000 monthly active users. Creating a workspace starts its trial
+  automatically. `lib/pricing.ts` is the only definition;
   the dashboard billing page, the Dodo checkout session and
   `npm run billing:setup` read it (ADR 0015). Delivery serves tours only while
   the subscription is active or past due, and stops serving new tours at the

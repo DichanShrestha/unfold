@@ -54,7 +54,8 @@ export function OrganizationForm() {
       </button>
 
       <p className="dsh-auth-foot" style={{ marginTop: 2 }}>
-        You become the owner of this workspace.
+        You become the owner of this workspace. Your 14-day free trial starts
+        automatically — no card required.
       </p>
     </form>
   );

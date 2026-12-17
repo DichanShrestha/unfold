@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ensureUserProfile, requireUser } from "@/lib/auth";
+import { trialEndsAtFrom } from "@/lib/billing";
 import { getDb } from "@/lib/db";
 import { getWorkspaceForUser } from "@/lib/workspace";
 import type { OrganizationFormState } from "@/lib/form-state";
@@ -60,7 +61,13 @@ export async function createOrganization(
   try {
     await db.$transaction(async (transaction) => {
       const organization = await transaction.organization.create({
-        data: { name: parsed.data.name, slug },
+        data: {
+          name: parsed.data.name,
+          slug,
+          // The 14-day cardless trial begins with the workspace, right after
+          // the first sign-up, rather than waiting for a checkout click.
+          trialEndsAt: trialEndsAtFrom(),
+        },
         select: { id: true },
       });
 

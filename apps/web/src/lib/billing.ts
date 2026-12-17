@@ -9,6 +9,21 @@ import {
 import { getDb } from "@/lib/db";
 import { pricing } from "@/lib/pricing";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The one cardless 14-day trial every workspace starts with at signup. */
+export function trialEndsAtFrom(start: Date = new Date()): Date {
+  return new Date(start.getTime() + pricing.trialDays * DAY_MS);
+}
+
+/** Whole days left in a trial, rounded up, and never negative. */
+export function trialDaysRemaining(
+  endsAt: Date,
+  now: Date = new Date(),
+): number {
+  return Math.max(0, Math.ceil((endsAt.getTime() - now.getTime()) / DAY_MS));
+}
+
 /**
  * Billing talks to Dodo Payments, which owns money, tax and dunning. This
  * module keeps the dashboard-facing mirror of that state and the two calls the
@@ -108,6 +123,8 @@ export type BillingState = {
   configured: boolean;
   customerId: string | null;
   subscription: BillingSubscription | null;
+  /** The workspace's automatic cardless trial, whether or not it has ended. */
+  trialEndsAt: Date | null;
 };
 
 /** What the dashboard needs; one query pair, no API call. */
@@ -115,7 +132,7 @@ export async function getBillingState(
   organizationId: string,
 ): Promise<BillingState> {
   const db = getDb();
-  const [customer, subscription] = await Promise.all([
+  const [customer, subscription, organization] = await Promise.all([
     db.billingCustomer.findUnique({
       where: { organizationId },
       select: { dodoCustomerId: true },
@@ -133,12 +150,17 @@ export async function getBillingState(
         cancelledAt: true,
       },
     }),
+    db.organization.findUnique({
+      where: { id: organizationId },
+      select: { trialEndsAt: true },
+    }),
   ]);
 
   return {
     configured: isBillingConfigured(),
     customerId: customer?.dodoCustomerId ?? null,
     subscription: subscription ?? null,
+    trialEndsAt: organization?.trialEndsAt ?? null,
   };
 }
 
@@ -182,13 +204,29 @@ export async function isDeliveryEntitled(
     return cached.allowed;
   }
 
-  const subscription = await getDb().subscription.findUnique({
-    where: { organizationId },
-    select: { status: true },
-  });
+  const db = getDb();
+  const [subscription, organization] = await Promise.all([
+    db.subscription.findUnique({
+      where: { organizationId },
+      select: { status: true },
+    }),
+    db.organization.findUnique({
+      where: { id: organizationId },
+      select: { trialEndsAt: true },
+    }),
+  ]);
+  const trialActive = Boolean(
+    organization?.trialEndsAt &&
+      organization.trialEndsAt.getTime() > Date.now(),
+  );
+  // The automatic trial is the entitlement until Dodo reports a subscription.
+  // A pending checkout keeps the trial alive; every other Dodo state is
+  // authoritative once the row exists.
   const allowed = subscription
-    ? DELIVERING_STATUSES.has(subscription.status)
-    : false;
+    ? DELIVERING_STATUSES.has(subscription.status) ||
+      (subscription.status === SubscriptionStatusValues.PENDING &&
+        trialActive)
+    : trialActive;
 
   entitlementCache.set(organizationId, { checkedAt: Date.now(), allowed });
 
@@ -268,6 +306,11 @@ export async function createCheckoutUrl(input: {
   email: string;
   name: string;
   origin: string;
+  /**
+   * Days of trial left before Dodo should charge. Defaults to the plan trial;
+   * 0 means charge immediately (for an already-ended workspace trial).
+   */
+  trialDays?: number;
 }): Promise<string> {
   const config = getDodoConfig();
 
@@ -277,6 +320,10 @@ export async function createCheckoutUrl(input: {
 
   const customerId = await ensureCustomer(config, input);
   const returnUrl = `${input.origin}/dashboard/billing?checkout=return`;
+  const trialDays = Math.max(
+    0,
+    Math.floor(input.trialDays ?? pricing.trialDays),
+  );
 
   const session = await dodoRequest<{ checkout_url: string | null }>(
     config,
@@ -287,9 +334,9 @@ export async function createCheckoutUrl(input: {
       body: {
         product_cart: [{ product_id: config.productId, quantity: 1 }],
         customer: { customer_id: customerId },
-        // The trial length lives in one place, so the site and the session can
-        // never disagree. 0 would mean "charge today".
-        subscription_data: { trial_period_days: pricing.trialDays },
+        // The workspace trial starts at signup, so checkout carries only the
+        // days still left. 0 charges today once the workspace trial has ended.
+        subscription_data: { trial_period_days: trialDays },
         return_url: returnUrl,
         cancel_url: `${input.origin}/dashboard/billing?checkout=cancelled`,
         metadata: { organization_id: input.organizationId },
@@ -373,8 +420,6 @@ const STATUS_BY_DODO_NAME: Record<string, SubscriptionStatus> = {
   expired: SubscriptionStatusValues.EXPIRED,
 };
 
-const DAY = 24 * 60 * 60 * 1000;
-
 /**
  * The Dodo customer is the identity we trust. A metadata hint only selects the
  * workspace to check against it, so a forged hint cannot attach somebody
@@ -415,7 +460,7 @@ export async function saveSubscription(
   const createdAt = new Date(subscription.created_at);
   const trialEndsAt =
     subscription.trial_period_days && subscription.trial_period_days > 0
-      ? new Date(createdAt.getTime() + subscription.trial_period_days * DAY)
+      ? new Date(createdAt.getTime() + subscription.trial_period_days * DAY_MS)
       : null;
   const currentPeriodEndsAt = subscription.next_billing_date
     ? new Date(subscription.next_billing_date)
