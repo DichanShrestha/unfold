@@ -47,6 +47,13 @@ export type InstallOptions = {
   /** Diagnostic hook for tour events. Receives no page content. */
   onEvent?: (event: RuntimeEvent) => void;
   /**
+   * Optional client-side navigation hook (for example Next.js `router.push`).
+   * When set, a step on another route transitions without a full page reload.
+   */
+  navigate?: (path: string) => void | Promise<void>;
+  /** Optional preload hook for the next cross-route step (e.g. `router.prefetch`). */
+  prefetch?: (path: string) => void;
+  /**
    * Called once the URL has been inspected: the draft token when this tab is a
    * preview, otherwise `null`. Render a banner when it is set.
    */
@@ -307,6 +314,8 @@ export function install(options: InstallOptions): InstallHandle {
         ? { preview: { token: previewToken } }
         : { projectKey: options.projectKey }),
       ...(options.onEvent ? { onEvent: options.onEvent } : {}),
+      ...(options.navigate ? { navigate: options.navigate } : {}),
+      ...(options.prefetch ? { prefetch: options.prefetch } : {}),
     });
   } catch (error) {
     console.error("[mavcue] could not start the runtime", error);

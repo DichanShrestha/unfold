@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Play } from "lucide-react";
+import { LoaderCircle, Play } from "lucide-react";
 import { openPreview } from "./actions";
 
 /**
@@ -62,7 +62,11 @@ export function PreviewButton({
           });
         }}
       >
-        <Play aria-hidden />
+        {pending ? (
+          <LoaderCircle className="dsh-spin" aria-hidden />
+        ) : (
+          <Play aria-hidden />
+        )}
         {pending ? "Opening…" : "Preview draft"}
       </button>
       {error ? (

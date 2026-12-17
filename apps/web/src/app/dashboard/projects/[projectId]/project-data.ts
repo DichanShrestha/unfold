@@ -151,17 +151,22 @@ export function runtimeSnippets(apiOrigin: string, projectKey: string) {
     react: `"use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { install } from "@mavcue/sdk";
 
 export function MavcueTour() {
+  const router = useRouter();
+
   useEffect(() => {
     const tour = install({
       apiOrigin: "${apiOrigin}",
       projectKey: "${projectKey}",
+      navigate: (path) => router.push(path),
+      prefetch: (path) => router.prefetch(path),
     });
 
     return () => tour.destroy();
-  }, []);
+  }, [router]);
 
   return null;
 }`,

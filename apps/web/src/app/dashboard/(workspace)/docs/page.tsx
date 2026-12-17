@@ -41,6 +41,18 @@ const options = [
     required: "no",
     notes: "Diagnostic hook. Receives run events only, never page content.",
   },
+  {
+    name: "navigate",
+    type: "(path) => void",
+    required: "no",
+    notes: "Client-side router hook (e.g. Next.js router.push). Cross-route steps then change route without a full reload.",
+  },
+  {
+    name: "prefetch",
+    type: "(path) => void",
+    required: "no",
+    notes: "Preload hook (e.g. Next.js router.prefetch) for the next cross-route step while the current one is open.",
+  },
 ];
 
 const handle = [
@@ -196,17 +208,22 @@ tour.destroy();`,
                   code: `"use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { startRuntime } from "@mavcue/sdk";
 
 export function MavcueTour() {
+  const router = useRouter();
+
   useEffect(() => {
     const tour = startRuntime({
       apiOrigin: "https://app.example.com",
       projectKey: "YOUR_PUBLIC_KEY",
+      navigate: (path) => router.push(path),
+      prefetch: (path) => router.prefetch(path),
     });
 
     return () => tour.destroy();
-  }, []);
+  }, [router]);
 
   return null;
 }`,

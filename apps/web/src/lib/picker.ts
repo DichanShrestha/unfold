@@ -41,8 +41,7 @@ export function getAppOrigin(environment: {
 
 /**
  * Preview is opened from the flow editor, which is not environment-scoped, so
- * prefer the most production-like environment that has an origin. In local
- * development only the demo origin exists and is used instead.
+ * prefer the most production-like environment that has an allowed origin.
  */
 export function getPreferredAppOrigin(
   environments: Array<{ kind: string; allowedOrigins: string[] }>,

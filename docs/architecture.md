@@ -44,9 +44,13 @@ runtime leakage.
    There is no browser extension and no `window.opener` dependency (ADR 0008).
 3. **Runtime — `packages/runtime`.** `startRuntime()` fetches published flows
    from the delivery API, resolves targets, renders spotlight tooltips, keeps
-   same-origin multi-route runs alive, and stores run state in `localStorage`.
-   It depends on no React, Next.js or UI package. The event stream is not sent
-   anywhere yet; the SDK only exposes an `onEvent` hook.
+   same-origin multi-route runs alive, and stores run state in `localStorage`
+   (plus a short-lived `sessionStorage` flow cache for instant route changes).
+   It depends on no React, Next.js or UI package. Cross-route steps can use an
+   optional host `navigate`/`prefetch` hook (for example Next.js
+   `router.push`/`router.prefetch`) for client-side transitions; without one
+   it falls back to a full navigation. The SDK only exposes an `onEvent` hook
+   for observability.
 
 ## Accounts and sessions
 
@@ -174,7 +178,9 @@ steps up/down or delete one (ADR 0012).
 ## Draft preview
 
 **Preview draft** in the editor mints a `preview_sessions` capability and opens
-`<demo origin>/#onboarding_preview=<id>` in a new tab (ADR 0014).
+`<app origin>/#onboarding_preview=<id>` in a new tab (ADR 0014). The app origin
+is the first allowed origin of the most production-like environment that has
+one, so a production dashboard never sends a customer to localhost.
 
 | | Published delivery | Draft preview |
 | --- | --- | --- |
@@ -186,9 +192,10 @@ steps up/down or delete one (ADR 0012).
 | Analytics | recorded | never sent |
 | Writes a version | already published | no |
 
-- The token is in the URL fragment, so it never reaches the demo server's logs.
-  The runtime sends it as a query parameter to `GET /api/sdk/preview` and the
-  demo strips it from the URL, keeping it in `sessionStorage` for the session.
+- The token is in the URL fragment, so it never reaches the customer app's
+  server logs. The runtime sends it as a query parameter to `GET
+  /api/sdk/preview` and strips it from the URL, keeping it in `sessionStorage`
+  for the session.
 - The response is a `mode: "preview"` document: one flow, the next version
   number a publish would create, and an expiry. Publishing and previewing share
   `buildPublishedDefinition`, so a draft that would fail to publish returns
@@ -229,18 +236,21 @@ A step ends on exactly one rule (ADR 0013):
 The picker is a capability flow, not a login:
 
 1. The project page's Server Action checks membership, then creates a
-   `PickerSession` row: random id, development environment (falling back to the
-   first), the project's oldest flow (created on demand, reused after publish
-   so picks keep landing in the same draft), the demo origin, the dashboard
-   origin, and a 30-minute expiry.
+   `PickerSession` row: random id, the selected environment (falling back to
+   the first), the project's oldest flow (created on demand, reused after
+   publish so picks keep landing in the same draft), the environment's first
+   allowed origin, the dashboard origin, and a 30-minute expiry. If the
+   environment has no allowed origin the action redirects back to Install with
+   an actionable message instead of guessing a URL.
 2. The browser is redirected to
-   `<demo>/#onboarding_picker=<id>&dashboard_origin=<origin>`. The fragment is
-   not sent to the demo server, `Referer`, or access logs.
+   `<app origin>/#onboarding_picker=<id>&dashboard_origin=<origin>`. The
+   fragment is not sent to the customer app's server, `Referer`, or access
+   logs.
 3. `PickerBridge` in the demo starts the overlay. `GET
    /api/picker/sessions/:id` returns the scope, and `POST …/selection` appends
    one step per confirmed pick in a transaction; the session stays reusable
    until it expires or is revoked.
-4. CORS is allowed only for the recorded demo origin, with no credentials. The
+4. CORS is allowed only for the recorded app origin, with no credentials. The
    dashboard cookie never reaches the customer origin; the session id is the
    only credential.
 5. The capability is remembered in `sessionStorage` for the rest of its life,
@@ -267,15 +277,25 @@ one of the environment's allow-listed origins (ADR 0009).
    origin, and returns the active valid `flow_versions` snapshot of every
    `PUBLISHED` flow with `Vary: Origin`, no cookies, and a short private cache.
    If the pointer is null it falls back to the newest snapshot.
-3. The SDK matches `location.pathname` against the first step of each flow and
+3. Delivery is cached in `sessionStorage` for two minutes per tab. When a full
+   page load happens between tour routes, the SDK renders from that cache
+   immediately and refreshes delivery in the background instead of blocking
+   the first step on another network round trip.
+4. The SDK matches `location.pathname` against the first step of each flow and
    starts the first eligible one, or resumes a stored run for the current route.
-4. Run state is persisted per `projectKey` + flow in `localStorage`, with a
+   Route changes are noticed through the Navigation API, DOM mutations and a
+   slow polling fallback; a missing target on a newly mounted route is retried
+   briefly so asynchronously rendered pages still receive the step.
+5. Run state is persisted per `projectKey` + flow in `localStorage`, with a
    seven-day expiry and the browser origin recorded. A reload continues the
    same step; browser back/forward pauses it; a finished or dismissed run is
    never chosen again.
-5. Cross-route steps use tour-initiated `location.assign`, which keeps the run
-   active. After the next page loads, the persisted step matches the new route
-   and renders immediately.
+6. Cross-route steps call the optional host `navigate` hook with the next route
+   while the runtime prefetches it (`prefetch`) ahead of the click, so a tour
+   in Next.js or another SPA moves routes without reloading the app. Without a
+   hook, the runtime falls back to tour-initiated `location.assign`; the run
+   state and flow cache survive the reload, so the next step still appears
+   promptly.
 
 CORS here protects customers from tours executing on the wrong site; it is not
 a confidentiality boundary. Published flow definitions are public content, and

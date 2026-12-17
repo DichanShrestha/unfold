@@ -6,13 +6,13 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  Check,
   ExternalLink,
   History,
   Rocket,
   Save,
   Trash2,
 } from "lucide-react";
+import { ActionToast, SubmitButton } from "@/components/app/feedback";
 import { PageHead, SectionHead } from "@/components/app/ui";
 import { getPreferredAppOrigin } from "@/lib/picker";
 import {
@@ -31,6 +31,7 @@ export const metadata = {
 type SearchParams = {
   saved?: string;
   error?: string;
+  t?: string;
 };
 
 type StepMetadata = {
@@ -91,7 +92,7 @@ async function FlowContent({
   searchParams: Promise<SearchParams>;
 }) {
   const { projectId, flowId } = await params;
-  const { saved, error } = await searchParams;
+  const { saved, error, t } = await searchParams;
   const { user } = await requireWorkspace();
   const project = await getProjectForUser(user.id, projectId);
 
@@ -112,6 +113,16 @@ async function FlowContent({
     latest !== null && live !== null && latest.version > live.version;
   const appOrigin = getPreferredAppOrigin(project.environments);
   const stepCount = flow.steps.length;
+  const savedMessage =
+    saved === "name"
+      ? "Flow name saved."
+      : saved === "order"
+        ? "Step order saved."
+        : saved === "deleted"
+          ? "Step deleted. Publish a new version to update the live tour."
+          : saved
+            ? "Step saved. Publish a new version to update the live tour."
+            : null;
 
   return (
     <>
@@ -174,14 +185,14 @@ async function FlowContent({
           <form action={publishFlow}>
             <input type="hidden" name="projectId" value={project.id} />
             <input type="hidden" name="flowId" value={flow.id} />
-            <button
-              type="submit"
-              className="dsh-btn dsh-btn-dark dsh-btn-sm"
-              disabled={stepCount === 0}
-            >
-              <Rocket aria-hidden />
-              {live ? "Publish new version" : "Publish"}
-            </button>
+            <SubmitButton
+            className="dsh-btn dsh-btn-dark dsh-btn-sm"
+            disabled={stepCount === 0}
+            icon={<Rocket aria-hidden />}
+            pendingLabel="Publishing…"
+          >
+            {live ? "Publish new version" : "Publish"}
+          </SubmitButton>
           </form>
         </div>
       </div>
@@ -197,33 +208,26 @@ async function FlowContent({
             </span>
           </p>
         ) : null}
-
-        {saved === "name" ? (
-          <p role="status" className="dsh-notice is-green">
-            <Check aria-hidden />
-            <span>Flow name saved.</span>
-          </p>
-        ) : null}
-
-        {saved && saved !== "name" ? (
-          <p role="status" className="dsh-notice is-green">
-            <Check aria-hidden />
-            <span>
-              {saved === "order"
-                ? "Step order saved."
-                : saved === "deleted"
-                  ? "Step deleted. Publish a new version to update the live tour."
-                  : "Step saved. Publish a new version to update the live tour."}
-            </span>
-          </p>
-        ) : null}
-
-        {error ? (
-          <p role="alert" className="dsh-notice is-danger">
-            {error}
-          </p>
-        ) : null}
       </div>
+
+      {savedMessage ? (
+        <ActionToast
+          key={`saved-${saved}-${t ?? ""}`}
+          message={savedMessage}
+          tone="success"
+          clearKeys={["saved", "t"]}
+        />
+      ) : null}
+
+      {error ? (
+        <ActionToast
+          key={`error-${error}-${t ?? ""}`}
+          message={error}
+          tone="error"
+          clearKeys={["error", "t"]}
+          timeout={7000}
+        />
+      ) : null}
 
       <form action={renameFlow} className="dsh-rename">
         <input type="hidden" name="projectId" value={project.id} />
@@ -239,10 +243,13 @@ async function FlowContent({
             className="dsh-input"
           />
         </label>
-        <button type="submit" className="dsh-btn dsh-btn-light">
-          <Save aria-hidden />
+        <SubmitButton
+          className="dsh-btn dsh-btn-light"
+          icon={<Save aria-hidden />}
+          pendingLabel="Saving…"
+        >
           Save name
-        </button>
+        </SubmitButton>
       </form>
 
       <section className="dsh-section" aria-labelledby="steps-heading">
@@ -314,14 +321,12 @@ async function FlowContent({
                           value={step.updatedAt.toISOString()}
                         />
                         <input type="hidden" name="direction" value="up" />
-                        <button
-                          type="submit"
+                        <SubmitButton
                           disabled={isFirst}
                           aria-label="Move step up"
                           className="dsh-icon-btn"
-                        >
-                          <ArrowUp aria-hidden />
-                        </button>
+                          icon={<ArrowUp aria-hidden />}
+                        />
                       </form>
                       <form action={moveStep}>
                         <input type="hidden" name="projectId" value={project.id} />
@@ -333,14 +338,12 @@ async function FlowContent({
                           value={step.updatedAt.toISOString()}
                         />
                         <input type="hidden" name="direction" value="down" />
-                        <button
-                          type="submit"
+                        <SubmitButton
                           disabled={isLast}
                           aria-label="Move step down"
                           className="dsh-icon-btn"
-                        >
-                          <ArrowDown aria-hidden />
-                        </button>
+                          icon={<ArrowDown aria-hidden />}
+                        />
                       </form>
                     </div>
                   </div>
@@ -403,13 +406,13 @@ async function FlowContent({
                           />
                           Show progress
                         </label>
-                        <button
-                          type="submit"
+                        <SubmitButton
                           className="dsh-btn dsh-btn-dark dsh-btn-sm"
+                          icon={<Save aria-hidden />}
+                          pendingLabel="Saving…"
                         >
-                          <Save aria-hidden />
                           Save step
-                        </button>
+                        </SubmitButton>
                       </div>
                     </div>
 
@@ -495,12 +498,12 @@ async function FlowContent({
                         Removes step {index + 1} from the draft. Published
                         versions keep their snapshot.
                       </p>
-                      <button
-                        type="submit"
+                      <SubmitButton
                         className="dsh-btn dsh-btn-danger dsh-btn-xs"
+                        pendingLabel="Deleting…"
                       >
                         Delete
-                      </button>
+                      </SubmitButton>
                     </form>
                   </details>
                 </article>

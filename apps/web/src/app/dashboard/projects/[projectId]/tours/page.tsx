@@ -9,6 +9,7 @@ import {
   Rocket,
   Sparkles,
 } from "lucide-react";
+import { ActionToast, SubmitButton } from "@/components/app/feedback";
 import { PageHead, SectionHead } from "@/components/app/ui";
 import { activateFlowVersion, publishFlow, startPickerSession } from "../actions";
 import {
@@ -18,7 +19,7 @@ import {
   loadProject,
   projectPath,
 } from "../project-data";
-import { ActionNotice, ProjectCrumbs } from "../project-head";
+import { ProjectCrumbs } from "../project-head";
 
 export const metadata = {
   title: "Tours — Mavcue",
@@ -30,6 +31,7 @@ type SearchParams = {
   publish?: string;
   activated?: string;
   activate?: string;
+  t?: string;
 };
 
 export default function ProjectToursPage({
@@ -65,12 +67,26 @@ async function Tours({
   searchParams: Promise<SearchParams>;
 }) {
   const { projectId } = await params;
-  const { env, published, publish, activated, activate } = await searchParams;
+  const { env, published, publish, activated, activate, t } =
+    await searchParams;
   const { project, environment, flows } = await loadProject(projectId, env);
   const analytics = await getProjectAnalytics(project.id, environment.id);
   const statsByFlow = new Map(analytics.map((item) => [item.flowId, item]));
   const { stepCount, liveFlows } = getSetupChecks(project, flows);
   const environmentMeta = ENVIRONMENT_META[environment.kind];
+  const publishedMessage = published
+    ? `Published version ${published}. Delivery now serves that immutable snapshot; later draft edits do not change it until the next publish.`
+    : null;
+  const publishError = publish
+    ? publish === "missing"
+      ? "That tour no longer exists."
+      : `Could not publish: ${publish}`
+    : null;
+  const activatedMessage = activated
+    ? `Version ${activated} is live. Delivery switched on the next request; newer versions stay available to roll forward.`
+    : null;
+  const activateError =
+    activate === "missing" ? "That version no longer exists." : null;
 
   return (
     <>
@@ -109,42 +125,52 @@ async function Tours({
             <form action={startPickerSession}>
               <input type="hidden" name="projectId" value={project.id} />
               <input type="hidden" name="env" value={environment.id} />
-              <button type="submit" className="dsh-btn dsh-btn-dark">
-                <Crosshair aria-hidden />
+              <SubmitButton
+                className="dsh-btn dsh-btn-dark"
+                icon={<Crosshair aria-hidden />}
+                pendingLabel="Opening…"
+              >
                 Open picker
-              </button>
+              </SubmitButton>
             </form>
           </>
         }
       />
 
-      <div className="dsh-notices">
-        {published ? (
-          <ActionNotice tone="green">
-            Published version {published}. Delivery now serves that immutable
-            snapshot; later draft edits do not change it until the next publish.
-          </ActionNotice>
-        ) : null}
-
-        {publish ? (
-          <ActionNotice tone="danger">
-            {publish === "missing"
-              ? "That tour no longer exists."
-              : `Could not publish: ${publish}`}
-          </ActionNotice>
-        ) : null}
-
-        {activated ? (
-          <ActionNotice tone="green">
-            Version {activated} is live. Delivery switched on the next request;
-            newer versions stay available to roll forward.
-          </ActionNotice>
-        ) : null}
-
-        {activate === "missing" ? (
-          <ActionNotice tone="danger">That version no longer exists.</ActionNotice>
-        ) : null}
-      </div>
+      {publishedMessage ? (
+        <ActionToast
+          key={`published-${published}-${t ?? ""}`}
+          message={publishedMessage}
+          tone="success"
+          clearKeys={["published", "t"]}
+        />
+      ) : null}
+      {publishError ? (
+        <ActionToast
+          key={`publish-${publish}-${t ?? ""}`}
+          message={publishError}
+          tone="error"
+          clearKeys={["publish", "t"]}
+          timeout={7000}
+        />
+      ) : null}
+      {activatedMessage ? (
+        <ActionToast
+          key={`activated-${activated}-${t ?? ""}`}
+          message={activatedMessage}
+          tone="success"
+          clearKeys={["activated", "t"]}
+        />
+      ) : null}
+      {activateError ? (
+        <ActionToast
+          key={`activate-${activate}-${t ?? ""}`}
+          message={activateError}
+          tone="error"
+          clearKeys={["activate", "t"]}
+          timeout={7000}
+        />
+      ) : null}
 
       <section className="dsh-block" aria-labelledby="tours-heading">
         <SectionHead
@@ -172,10 +198,13 @@ async function Tours({
             <form action={startPickerSession} style={{ marginTop: 16 }}>
               <input type="hidden" name="projectId" value={project.id} />
               <input type="hidden" name="env" value={environment.id} />
-              <button type="submit" className="dsh-btn dsh-btn-dark">
-                <Crosshair aria-hidden />
+              <SubmitButton
+                className="dsh-btn dsh-btn-dark"
+                icon={<Crosshair aria-hidden />}
+                pendingLabel="Opening…"
+              >
                 Pick the first element
-              </button>
+              </SubmitButton>
             </form>
           </div>
         ) : (
@@ -231,16 +260,16 @@ async function Tours({
                           value={environment.id}
                         />
                         <input type="hidden" name="flowId" value={flow.id} />
-                        <button
-                          type="submit"
+                        <SubmitButton
                           className="dsh-btn dsh-btn-dark dsh-btn-xs"
                           disabled={flow.steps.length === 0}
+                          icon={<Rocket aria-hidden />}
+                          pendingLabel="Publishing…"
                         >
-                          <Rocket aria-hidden />
                           {flow.versions.length > 0
                             ? "Publish new version"
                             : "Publish"}
-                        </button>
+                        </SubmitButton>
                       </form>
                     </div>
                   </div>
@@ -313,9 +342,12 @@ async function Tours({
                                   name="version"
                                   value={version.version}
                                 />
-                                <button type="submit" className="dsh-version-btn">
+                                <SubmitButton
+                                  className="dsh-version-btn"
+                                  pendingLabel="Making live…"
+                                >
                                   Make live
-                                </button>
+                                </SubmitButton>
                               </form>
                             )}
                           </span>

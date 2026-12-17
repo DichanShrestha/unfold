@@ -28,20 +28,26 @@ belongs in an effect, after mount.
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { install, type RuntimeEvent } from "@mavcue/sdk";
 
 export function Mavcue() {
+  const router = useRouter();
+
   useEffect(() => {
     const handle = install({
       apiOrigin: "https://app.mavcue.com",
       projectKey: process.env.NEXT_PUBLIC_MAVCUE_KEY,
+      // Instant client-side transitions for steps that live on another route.
+      navigate: (path) => router.push(path),
+      prefetch: (path) => router.prefetch(path),
       onEvent: (event: RuntimeEvent) => {
         console.debug("[mavcue]", event.name, event.flowId);
       },
     });
 
     return () => handle.destroy();
-  }, []);
+  }, [router]);
 
   return null;
 }
@@ -162,6 +168,8 @@ so reloads keep previewing without leaving the capability in a shareable URL.
 | `preview`   | `boolean`                           | no       | Adopt `#onboarding_preview` links. Default `true`. |
 | `picker`    | `boolean`                           | no       | Adopt `#onboarding_picker` handoffs. Default `true`. |
 | `onEvent`   | `(event: RuntimeEvent) => void`     | no       | Diagnostic hook: `flow_started`, `step_viewed`, `step_completed`, `step_skipped`, `flow_completed`, `flow_dismissed`, `flow_paused`, `flow_resumed`, `target_missing`. Never receives page content. |
+| `navigate`  | `(path: string) => void \| Promise<void>` | no | Client-side router hook (for example Next.js `router.push`). Cross-route steps then transition without a full reload. |
+| `prefetch`  | `(path: string) => void`            | no       | Preload hook (for example Next.js `router.prefetch`). Called for the next cross-route step while the current step is open. |
 | `onPreview` | `(token: string \| null) => void`   | no       | Called once with the preview token, so you can render a "draft preview" banner. |
 | `onPicker`  | `(outcome: "saved" \| "closed") => void` | no  | Called after each saved step (`"saved"`) and when the picker is closed (`"closed"`). |
 
@@ -223,9 +231,9 @@ the request to `/api/sdk/flows` shows `403` when your origin is not on the
 environment's allow-list. Add the exact origin, including scheme and port.
 
 **A tour does not start on a route.** Steps match on the route you published
-them for (`/`, `/projects/new`). The runtime polls `location.pathname`, so
-client-side navigation is picked up, but a step will not appear on a page it was
-not published for.
+them for (`/`, `/projects/new`). The runtime watches DOM/navigation changes (with a
+polling fallback), so client-side navigation is picked up, but a step will not
+appear on a page it was not published for.
 
 **Back/forward pauses the tour.** That is intentional (ADR 0006): the run
 resumes only via `handle.resume()` or the on-page Resume button, so a user is

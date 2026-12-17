@@ -46,6 +46,13 @@ export type RuntimeOptions = {
   preview?: { token: string };
   /** Diagnostic hook; never receives page content. */
   onEvent?: (event: RuntimeEvent) => void;
+  /**
+   * Optional client-side navigation hook (for example Next.js `router.push`).
+   * When set, a step on another route transitions without a full page reload.
+   */
+  navigate?: (path: string) => void | Promise<void>;
+  /** Optional preload hook for the next cross-route step (e.g. `router.prefetch`). */
+  prefetch?: (path: string) => void;
 };
 
 export type RuntimeHandle = {

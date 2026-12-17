@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { CodePanel, CopyButton } from "@/components/app/copy";
+import { ActionToast, SubmitButton } from "@/components/app/feedback";
 import { PageHead, SectionHead } from "@/components/app/ui";
 import { getAppOrigin } from "@/lib/picker";
 import { getRequestOrigin } from "@/lib/request-origin";
@@ -20,7 +21,7 @@ import {
   projectPath,
   runtimeSnippets,
 } from "../project-data";
-import { ActionNotice, ProjectCrumbs } from "../project-head";
+import { ProjectCrumbs } from "../project-head";
 
 export const metadata = {
   title: "Install — Mavcue",
@@ -30,6 +31,7 @@ type SearchParams = {
   env?: string;
   origin?: string;
   picker?: string;
+  t?: string;
 };
 
 export default function ProjectInstallPage({
@@ -54,13 +56,25 @@ async function Install({
   searchParams: Promise<SearchParams>;
 }) {
   const { projectId } = await params;
-  const { env, origin, picker } = await searchParams;
+  const { env, origin, picker, t } = await searchParams;
   const { project, environment, flows } = await loadProject(projectId, env);
   const apiOrigin = await getRequestOrigin();
   const appOrigin = getAppOrigin(environment);
   const environmentMeta = ENVIRONMENT_META[environment.kind];
   const { originConfigured, hasSteps } = getSetupChecks(project, flows);
   const snippets = runtimeSnippets(apiOrigin, environment.publicKey);
+  const originMessage =
+    origin === "added"
+      ? "Origin allowed. The delivery API will serve published tours to it."
+      : origin === "removed"
+        ? "Origin removed. Delivery from it is rejected immediately."
+        : null;
+  const originError =
+    origin && origin !== "added" && origin !== "removed" ? origin : null;
+  const pickerError =
+    picker === "no_app_origin"
+      ? "Add your app's origin above before opening the picker. The origin is where the picker opens and must match the app running the SDK exactly, including scheme and port."
+      : null;
 
   return (
     <>
@@ -87,37 +101,44 @@ async function Install({
             <form action={startPickerSession}>
               <input type="hidden" name="projectId" value={project.id} />
               <input type="hidden" name="env" value={environment.id} />
-              <button type="submit" className="dsh-btn dsh-btn-dark">
-                <Crosshair aria-hidden />
+              <SubmitButton
+                className="dsh-btn dsh-btn-dark"
+                icon={<Crosshair aria-hidden />}
+                pendingLabel="Opening…"
+              >
                 Open picker
-              </button>
+              </SubmitButton>
             </form>
           </>
         }
       />
 
-      <div className="dsh-notices">
-        {origin === "added" ? (
-          <ActionNotice tone="green">
-            Origin allowed. The delivery API will serve published tours to it.
-          </ActionNotice>
-        ) : null}
-        {origin === "removed" ? (
-          <ActionNotice tone="green">
-            Origin removed. Delivery from it is rejected immediately.
-          </ActionNotice>
-        ) : null}
-        {origin && origin !== "added" && origin !== "removed" ? (
-          <ActionNotice tone="danger">{origin}</ActionNotice>
-        ) : null}
-        {picker === "no_app_origin" ? (
-          <ActionNotice tone="danger">
-            Add your app&apos;s origin above before opening the picker. The
-            origin is where the picker opens and must match the app running the
-            SDK exactly, including scheme and port.
-          </ActionNotice>
-        ) : null}
-      </div>
+      {originMessage ? (
+        <ActionToast
+          key={`origin-${origin}-${t ?? ""}`}
+          message={originMessage}
+          tone="success"
+          clearKeys={["origin", "t"]}
+        />
+      ) : null}
+      {originError ? (
+        <ActionToast
+          key={`origin-error-${origin}-${t ?? ""}`}
+          message={originError}
+          tone="error"
+          clearKeys={["origin", "t"]}
+          timeout={7000}
+        />
+      ) : null}
+      {pickerError ? (
+        <ActionToast
+          key={`picker-error-${t ?? ""}`}
+          message={pickerError}
+          tone="error"
+          clearKeys={["picker", "t"]}
+          timeout={7000}
+        />
+      ) : null}
 
       <section className="dsh-block" aria-labelledby="connect-heading">
         <SectionHead
@@ -182,13 +203,11 @@ async function Install({
                             value={environment.id}
                           />
                           <input type="hidden" name="origin" value={allowed} />
-                          <button
-                            type="submit"
+                          <SubmitButton
                             className="dsh-origin-x"
                             aria-label={`Remove ${allowed}`}
-                          >
-                            <X aria-hidden />
-                          </button>
+                            icon={<X aria-hidden />}
+                          />
                         </form>
                       </span>
                     ))}
@@ -217,12 +236,12 @@ async function Install({
                     placeholder="https://app.example.com"
                     className="dsh-input"
                   />
-                  <button
-                    type="submit"
+                  <SubmitButton
                     className="dsh-btn dsh-btn-light dsh-btn-sm"
+                    pendingLabel="Allowing…"
                   >
                     Allow
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             </div>
@@ -272,13 +291,13 @@ async function Install({
                   <form action={startPickerSession}>
                     <input type="hidden" name="projectId" value={project.id} />
                     <input type="hidden" name="env" value={environment.id} />
-                    <button
-                      type="submit"
+                    <SubmitButton
                       className="dsh-btn dsh-btn-brand dsh-btn-sm"
+                      icon={<Crosshair aria-hidden />}
+                      pendingLabel="Opening…"
                     >
-                      <Crosshair aria-hidden />
                       Open picker
-                    </button>
+                    </SubmitButton>
                   </form>
                   {appOrigin ? (
                     <a

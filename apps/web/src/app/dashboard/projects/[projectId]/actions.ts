@@ -26,6 +26,10 @@ function projectSurface(
     }
   }
 
+  // A fresh timestamp remounts the toast even when the same message is shown
+  // twice in a row (for example, deleting two steps back to back).
+  query.set("t", String(Date.now()));
+
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
 
   return `/dashboard/projects/${projectId}/${section}${suffix}`;

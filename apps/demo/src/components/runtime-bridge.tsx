@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 const PREVIEW_KEY = "onboarding:preview";
 const PREVIEW_HASH_KEY = "onboarding_preview";
@@ -18,6 +19,7 @@ const PREVIEW_HASH_KEY = "onboarding_preview";
  * banner makes it obvious that this is a draft, not the published tour.
  */
 export function RuntimeBridge() {
+  const router = useRouter();
   const projectKey = process.env.NEXT_PUBLIC_ONBOARDING_KEY;
   const apiOrigin =
     process.env.NEXT_PUBLIC_ONBOARDING_API_ORIGIN ?? "http://localhost:3000";
@@ -93,6 +95,8 @@ export function RuntimeBridge() {
           ...(previewToken
             ? { preview: { token: previewToken } }
             : { projectKey }),
+          navigate: (path) => router.push(path),
+          prefetch: (path) => router.prefetch(path),
           onEvent: (event) => {
             console.debug("[onboarding]", event);
           },
@@ -106,7 +110,7 @@ export function RuntimeBridge() {
       cancelled = true;
       handle?.destroy();
     };
-  }, [projectKey, apiOrigin, preview, previewToken]);
+  }, [projectKey, apiOrigin, preview, previewToken, router]);
 
   if (!previewToken) {
     return null;

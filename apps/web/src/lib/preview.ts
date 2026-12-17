@@ -9,8 +9,9 @@ import { buildPublishedDefinition, type BuildResult } from "@/lib/publish";
  *
  * A preview session is a short-lived bearer token in the URL fragment, exactly
  * like a picker session, but reusable for the length of a preview: the customer
- * app reloads and navigates while previewing. The recorded demo origin must
- * match the request's `Origin`, and nothing from the URL is trusted.
+ * app reloads and navigates while previewing. The recorded app origin must
+ * match the request's `Origin`, and nothing from the URL is trusted. The origin
+ * is the first allowed origin of the most production-like environment.
  *
  * Previews never write a `flow_versions` row and never reach the analytics
  * tables; the runtime disables event reporting while previewing.

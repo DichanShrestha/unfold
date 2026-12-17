@@ -29,7 +29,9 @@ const COMPLETIONS = new Set([
 const EVENT_NAME_PATTERN = /^[A-Za-z0-9_.:-]{1,120}$/;
 
 function flowPath(projectId: string, flowId: string, message: string) {
-  return `/dashboard/projects/${projectId}/flows/${flowId}?${message}`;
+  // The timestamp remounts the toast even when the same message appears twice
+  // in a row, such as deleting two steps back to back.
+  return `/dashboard/projects/${projectId}/flows/${flowId}?${message}&t=${Date.now()}`;
 }
 
 function revalidate(projectId: string, flowId: string) {

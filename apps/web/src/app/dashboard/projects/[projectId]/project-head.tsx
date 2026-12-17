@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, X } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { ProgressBar } from "@/components/app/ui";
 import { projectPath } from "./project-data";
 
@@ -87,24 +86,5 @@ export function SetupBar({
         ))}
       </div>
     </div>
-  );
-}
-
-/** The green/red notices for one-shot action results in the query string. */
-export function ActionNotice({
-  tone,
-  children,
-}: {
-  tone: "green" | "danger";
-  children: ReactNode;
-}) {
-  return (
-    <p
-      role={tone === "green" ? "status" : "alert"}
-      className={`dsh-notice${tone === "green" ? " is-green" : " is-danger"}`}
-    >
-      {tone === "green" ? <Check aria-hidden /> : <X aria-hidden />}
-      <span>{children}</span>
-    </p>
   );
 }

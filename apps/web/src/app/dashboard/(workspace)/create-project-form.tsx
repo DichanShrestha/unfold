@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { FolderPlus, X } from "lucide-react";
+import { FolderPlus, LoaderCircle, X } from "lucide-react";
 import { slugify } from "@/lib/slug";
 import { createProject } from "./actions";
 
@@ -197,7 +197,11 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
               className="dsh-btn dsh-btn-dark dsh-btn-sm"
               disabled={pending}
             >
-              <FolderPlus aria-hidden />
+              {pending ? (
+                <LoaderCircle className="dsh-spin" aria-hidden />
+              ) : (
+                <FolderPlus aria-hidden />
+              )}
               {pending ? "Creating…" : "Create project"}
             </button>
           </div>

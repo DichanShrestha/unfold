@@ -44,6 +44,17 @@ export type RuntimeOptions = {
   preview?: { token: string };
   /** Optional diagnostic hook; never receives page content. */
   onEvent?: (event: RuntimeEvent) => void;
+  /**
+   * Optional client-side navigation hook, for example Next.js `router.push`.
+   * When provided, cross-route tour steps navigate without a full page reload.
+   * It must update `location.pathname`.
+   */
+  navigate?: (path: string) => void | Promise<void>;
+  /**
+   * Optional preload hook for the next cross-route step, for example Next.js
+   * `router.prefetch`. Called while the user reads the current step.
+   */
+  prefetch?: (path: string) => void;
 };
 
 export type RuntimeEvent = {
@@ -82,6 +93,9 @@ const FALLBACK_CANDIDATE_SCORE = 50;
 const EVENT_BATCH_SIZE = 25;
 const EVENT_FLUSH_DELAY_MS = 1500;
 const EVENT_QUEUE_LIMIT = 200;
+const FLOWS_CACHE_TTL_MS = 2 * 60 * 1000;
+const MISSING_TARGET_RETRY_MS = 160;
+const MISSING_TARGET_WAIT_MS = 5000;
 const ONE_SHOT_EVENTS = new Set<RuntimeEvent["name"]>([
   "flow_started",
   "step_viewed",
@@ -121,8 +135,11 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   let trackedElement: Element | null = null;
   let watchedPath = normalizePath(window.location.pathname);
   let frame = 0;
+  let routeFrame = 0;
   let interval = 0;
   let pendingResume = false;
+  let pendingNavigation: { stepId: string; expiresAt: number } | null = null;
+  let missingRetryTimer = 0;
   let queue: RuntimeAnalyticsEvent[] = [];
   const queuedKeys = new Set<string>();
   let flushTimer = 0;
@@ -132,6 +149,10 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     previewToken
       ? `onboarding:preview:run:${previewToken}:${flowId}`
       : `onboarding:run:${options.projectKey}:${flowId}`;
+  const flowsCacheKey = previewToken
+    ? null
+    : `onboarding:flows:${options.apiOrigin}:${options.projectKey ?? ""}`;
+  const prefetchedRoutes = new Set<string>();
 
   const visitorId = (() => {
     const key = previewToken
@@ -477,9 +498,132 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     pausedPill = null;
   }
 
+  function clearMissingRetry() {
+    if (missingRetryTimer) {
+      window.clearTimeout(missingRetryTimer);
+      missingRetryTimer = 0;
+    }
+  }
+
   function clearAll() {
+    clearMissingRetry();
     clearStepUi();
     clearPill();
+  }
+
+  function prefetchStepRoute(step: FlowStep | undefined) {
+    const pattern = step?.target?.route.pattern;
+
+    if (
+      !step ||
+      !pattern ||
+      !pattern.startsWith("/") ||
+      pattern.includes("*") ||
+      pattern.includes(":") ||
+      prefetchedRoutes.has(pattern) ||
+      stepRouteMatches(step)
+    ) {
+      return;
+    }
+
+    prefetchedRoutes.add(pattern);
+
+    try {
+      options.prefetch?.(pattern);
+    } catch {
+      // Prefetching is an optimisation; navigation still works without it.
+    }
+  }
+
+  function waitForStepTarget(step: FlowStep) {
+    if (!step.target) return;
+
+    const deadline = Date.now() + MISSING_TARGET_WAIT_MS;
+    const target = step.target;
+    const stepId = step.id;
+
+    clearMissingRetry();
+
+    const attempt = () => {
+      if (destroyed || !active) return;
+
+      const current =
+        active.flow.steps[stepIndex(active.flow, active.state)];
+
+      if (!current || current.id !== stepId || !stepRouteMatches(current)) {
+        return;
+      }
+
+      const result = resolveTarget(document, candidatesFor(target));
+
+      if (result && result.element instanceof Element) {
+        missingRetryTimer = 0;
+        renderStep();
+        return;
+      }
+
+      if (Date.now() < deadline) {
+        missingRetryTimer = window.setTimeout(
+          attempt,
+          MISSING_TARGET_RETRY_MS,
+        );
+      } else {
+        missingRetryTimer = 0;
+      }
+    };
+
+    missingRetryTimer = window.setTimeout(attempt, MISSING_TARGET_RETRY_MS);
+  }
+
+  function readCachedFlows(): PublishedFlowDefinition[] | null {
+    if (!flowsCacheKey) return null;
+
+    const raw = readSessionRaw(flowsCacheKey);
+
+    if (!raw) return null;
+
+    try {
+      const cached = JSON.parse(raw) as {
+        cachedAt?: unknown;
+        response?: unknown;
+      };
+
+      if (
+        typeof cached.cachedAt !== "number" ||
+        Date.now() - cached.cachedAt > FLOWS_CACHE_TTL_MS
+      ) {
+        removeSessionRaw(flowsCacheKey);
+        return null;
+      }
+
+      const parsed = publishedFlowsResponseSchema.safeParse(cached.response);
+
+      if (
+        !parsed.success ||
+        parsed.data.projectKey !== options.projectKey
+      ) {
+        removeSessionRaw(flowsCacheKey);
+        return null;
+      }
+
+      return parsed.data.flows;
+    } catch {
+      removeSessionRaw(flowsCacheKey);
+      return null;
+    }
+  }
+
+  function cacheFlows(response: unknown) {
+    if (!flowsCacheKey) return;
+
+    try {
+      writeSessionRaw(
+        flowsCacheKey,
+        JSON.stringify({ cachedAt: Date.now(), response }),
+      );
+    } catch {
+      // Storage can be full or blocked; the network response is enough.
+    }
   }
 
   function createState(flow: PublishedFlowDefinition, now = Date.now()): FlowRunState {
@@ -626,15 +770,21 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   function renderStep() {
     if (!active || destroyed) return;
 
-    const step = active.flow.steps[stepIndex(active.flow, active.state)];
+    const index = stepIndex(active.flow, active.state);
+    const step = active.flow.steps[index];
 
     if (!step) {
       finish(false);
       return;
     }
 
+    clearMissingRetry();
     clearStepUi();
     clearPill();
+
+    // Warm the next route while the user is still reading this step so a
+    // cross-route Next feels immediate instead of loading from scratch.
+    prefetchStepRoute(active.flow.steps[index + 1]);
 
     if (step.type === "spotlight_tooltip" && step.target) {
       const result = resolveTarget(document, candidatesFor(step.target));
@@ -642,6 +792,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       if (!result || !(result.element instanceof Element)) {
         emit({ name: "target_missing", flowId: active.flow.flowId, stepId: step.id });
         renderMissing(step);
+        waitForStepTarget(step);
         return;
       }
 
@@ -920,6 +1071,41 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     pausedPill = pill;
   }
 
+  function navigateToStep(step: FlowStep): boolean {
+    const pattern = step.target?.route.pattern;
+
+    if (!pattern || !pattern.startsWith("/") || pattern.includes("*")) {
+      return false;
+    }
+
+    pendingNavigation = {
+      stepId: step.id,
+      expiresAt: Date.now() + 5000,
+    };
+    clearMissingRetry();
+    clearStepUi();
+    clearPill();
+
+    if (options.navigate) {
+      try {
+        const result = options.navigate(pattern);
+
+        if (result && typeof (result as Promise<void>).then === "function") {
+          void Promise.resolve(result).catch(() => {
+            window.location.assign(pattern);
+          });
+        }
+
+        return true;
+      } catch {
+        // Fall through to a regular navigation so the tour still advances.
+      }
+    }
+
+    window.location.assign(pattern);
+    return true;
+  }
+
   function resumeActive() {
     if (destroyed) return;
 
@@ -937,17 +1123,15 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     }
 
     if (!stepRouteMatches(step)) {
-      const pattern = step.target?.route.pattern;
+      // Tour-initiated navigation: mark the run active before leaving so the
+      // next page load continues this same step instead of pausing again.
+      active.state = resumeRun(
+        active.state,
+        normalizePath(window.location.pathname),
+      );
+      saveState(active.state);
 
-      if (pattern && pattern.startsWith("/") && !pattern.includes("*")) {
-        // Tour-initiated navigation: mark the run active before leaving so the
-        // next page load continues this same step instead of pausing again.
-        active.state = resumeRun(
-          active.state,
-          normalizePath(window.location.pathname),
-        );
-        saveState(active.state);
-        window.location.assign(pattern);
+      if (navigateToStep(step)) {
         return;
       }
 
@@ -1001,10 +1185,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     saveState(active.state);
 
     if (next.target && !stepRouteMatches(next)) {
-      const pattern = next.target.route.pattern;
-
-      if (pattern.startsWith("/") && !pattern.includes("*")) {
-        window.location.assign(pattern);
+      if (navigateToStep(next)) {
         return;
       }
 
@@ -1039,10 +1220,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     saveState(active.state);
 
     if (previous.target && !stepRouteMatches(previous)) {
-      const pattern = previous.target.route.pattern;
-
-      if (pattern.startsWith("/") && !pattern.includes("*")) {
-        window.location.assign(pattern);
+      if (navigateToStep(previous)) {
         return;
       }
     }
@@ -1108,7 +1286,10 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   }
 
   function onPopState() {
-    if (!active || active.state.status !== "active") return;
+    if (!active || active.state.status !== "active") {
+      schedulePathCheck();
+      return;
+    }
 
     active.state = pauseRun(
       active.state,
@@ -1121,6 +1302,15 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     renderPausedPill();
   }
 
+  function schedulePathCheck() {
+    if (routeFrame || destroyed) return;
+
+    routeFrame = window.requestAnimationFrame(() => {
+      routeFrame = 0;
+      watchPath();
+    });
+  }
+
   function watchPath() {
     const current = normalizePath(window.location.pathname);
 
@@ -1130,6 +1320,19 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
     if (active && active.state.status === "active") {
       const step = active.flow.steps[stepIndex(active.flow, active.state)];
+      const tourNavigation =
+        pendingNavigation !== null &&
+        pendingNavigation.stepId === step?.id &&
+        pendingNavigation.expiresAt > Date.now();
+      pendingNavigation = null;
+
+      // A client-side navigation performed by the tour itself (via the
+      // `navigate` option) keeps the run active on the step's new route.
+      if (tourNavigation && step && stepRouteMatches(step)) {
+        clearPill();
+        renderStep();
+        return;
+      }
 
       // Reaching the completion path is the step's goal, even when it is a
       // client-side navigation the tour did not initiate.
@@ -1224,6 +1427,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       }
 
       flows = parsed.data.flows;
+      cacheFlows(parsed.data);
     } catch (error) {
       console.warn("[onboarding] could not load flows", error);
     }
@@ -1236,13 +1440,41 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   window.addEventListener("onboarding:event", onHostEvent);
   document.addEventListener("visibilitychange", onVisibilityChange);
   document.addEventListener("click", onDocumentClick, true);
-  interval = window.setInterval(watchPath, 400);
 
-  void load().then(() => {
-    if (!destroyed) {
-      evaluate();
-    }
+  // Route changes in SPAs commit DOM before/with the pathname update, so watch
+  // mutations plus the Navigation API for an immediate response. The interval
+  // remains as a fallback for routers that update history without mutating DOM.
+  const pathObserver = new MutationObserver(schedulePathCheck);
+  pathObserver.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
   });
+  const navigation = (
+    window as unknown as { navigation?: EventTarget }
+  ).navigation;
+  navigation?.addEventListener("currententrychange", schedulePathCheck);
+  interval = window.setInterval(watchPath, 500);
+
+  const cachedFlows = readCachedFlows();
+
+  if (cachedFlows) {
+    // A full page load between tour routes should not wait on the network for
+    // the same published flows we just fetched in this tab. Render from the
+    // session cache immediately, then refresh it in the background.
+    flows = cachedFlows;
+    evaluate();
+    void load().then(() => {
+      if (!destroyed && !active) {
+        evaluate();
+      }
+    });
+  } else {
+    void load().then(() => {
+      if (!destroyed) {
+        evaluate();
+      }
+    });
+  }
 
   return {
     resume() {
@@ -1266,6 +1498,10 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       window.removeEventListener("onboarding:event", onHostEvent);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       document.removeEventListener("click", onDocumentClick, true);
+      pathObserver.disconnect();
+      navigation?.removeEventListener("currententrychange", schedulePathCheck);
+      if (routeFrame) window.cancelAnimationFrame(routeFrame);
+      routeFrame = 0;
       window.clearInterval(interval);
 
       if (flushTimer) {
@@ -1280,6 +1516,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       }
 
       clearAll();
+      clearMissingRetry();
     },
   };
 }
@@ -1309,6 +1546,30 @@ function writeRaw(key: string, value: string) {
 function removeRaw(key: string) {
   try {
     window.localStorage.removeItem(key);
+  } catch {
+    // Nothing to clean up.
+  }
+}
+
+function readSessionRaw(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionRaw(key: string, value: string) {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Storage can be blocked; the tour still works without the cache.
+  }
+}
+
+function removeSessionRaw(key: string) {
+  try {
+    window.sessionStorage.removeItem(key);
   } catch {
     // Nothing to clean up.
   }

@@ -10,6 +10,7 @@ import {
   Rocket,
   Sparkles,
 } from "lucide-react";
+import { ActionToast, SubmitButton } from "@/components/app/feedback";
 import { PageHead, SectionHead } from "@/components/app/ui";
 import { getRequestOrigin } from "@/lib/request-origin";
 import { startPickerSession } from "./actions";
@@ -20,7 +21,7 @@ import {
   loadProject,
   projectPath,
 } from "./project-data";
-import { ActionNotice, ProjectCrumbs, SetupBar } from "./project-head";
+import { ProjectCrumbs, SetupBar } from "./project-head";
 
 export const metadata = {
   title: "Project overview — Mavcue",
@@ -29,6 +30,7 @@ export const metadata = {
 type SearchParams = {
   picker?: string;
   env?: string;
+  t?: string;
 };
 
 export default function ProjectOverviewPage({
@@ -53,7 +55,7 @@ async function Overview({
   searchParams: Promise<SearchParams>;
 }) {
   const { projectId } = await params;
-  const { picker, env } = await searchParams;
+  const { picker, env, t } = await searchParams;
   const { project, environment, flows } = await loadProject(projectId, env);
   const analytics = await getProjectAnalytics(project.id, environment.id);
   const statsByFlow = new Map(analytics.map((item) => [item.flowId, item]));
@@ -112,23 +114,26 @@ async function Overview({
             <form action={startPickerSession}>
               <input type="hidden" name="projectId" value={project.id} />
               <input type="hidden" name="env" value={environment.id} />
-              <button type="submit" className="dsh-btn dsh-btn-dark">
-                <Crosshair aria-hidden />
+              <SubmitButton
+                className="dsh-btn dsh-btn-dark"
+                icon={<Crosshair aria-hidden />}
+                pendingLabel="Opening…"
+              >
                 Open picker
-              </button>
+              </SubmitButton>
             </form>
           </>
         }
       />
 
       {picker === "no_app_origin" ? (
-        <div className="dsh-notices">
-          <ActionNotice tone="danger">
-            Add your app&apos;s origin on Install before opening the picker. The
-            origin must match the app running the SDK exactly, including scheme
-            and port.
-          </ActionNotice>
-        </div>
+        <ActionToast
+          key={`picker-error-${t ?? ""}`}
+          message="Add your app's origin on Install before opening the picker. The origin must match the app running the SDK exactly, including scheme and port."
+          tone="error"
+          clearKeys={["picker", "t"]}
+          timeout={7000}
+        />
       ) : null}
 
       <SetupBar

@@ -64,7 +64,9 @@ the ranked selector fallback (`resolveTarget`). It deletes its rows afterwards.
 ### In a real browser
 
 Run both apps, allow `http://localhost:3001` as an origin on the project's
-Install surface, then use **Open picker**:
+Install surface, then use **Open picker**. Picker and preview open the
+environment's first allowed origin — never a hard-coded localhost fallback:
+
 
 ```bash
 npm run dev        # dashboard on :3000
