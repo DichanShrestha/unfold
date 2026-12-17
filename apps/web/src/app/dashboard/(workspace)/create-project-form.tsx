@@ -129,8 +129,8 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
               Create project
             </h2>
             <p id="new-project-modal-desc" className="dsh-modal-desc">
-              Each project gets isolated Development, Staging, and Production
-              environments with public keys.
+              Each project includes Development, Staging, and Production
+              environments, each with its own install key.
             </p>
           </div>
           <button
@@ -165,8 +165,8 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
                 aria-describedby="project-slug-preview"
               />
               <p className="dsh-hint" id="project-slug-preview">
-                Slug <code className="dsh-inline-code">/{preview}</code> — you
-                land on setup with the SDK snippet ready.
+                Your setup page will open with the install snippet ready for{" "}
+                <code className="dsh-inline-code">/{preview}</code>.
               </p>
             </div>
 

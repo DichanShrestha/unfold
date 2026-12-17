@@ -157,6 +157,7 @@ export type ActivePickerSession = {
   origin: string;
   dashboardOrigin: string;
   expiresAt: Date;
+  createdAt: Date;
   projectName: string;
   environmentKind: string;
   flowName: string;
@@ -175,6 +176,7 @@ export async function getActivePickerSession(
       dashboardOrigin: true,
       expiresAt: true,
       consumedAt: true,
+      createdAt: true,
       project: { select: { name: true } },
       environment: { select: { kind: true } },
       flow: { select: { name: true } },
@@ -192,6 +194,7 @@ export async function getActivePickerSession(
     origin: session.origin,
     dashboardOrigin: session.dashboardOrigin,
     expiresAt: session.expiresAt,
+    createdAt: session.createdAt,
     projectName: session.project.name,
     environmentKind: session.environment.kind,
     flowName: session.flow.name,
@@ -212,7 +215,7 @@ export function pickerCorsHeaders(
 
   return {
     "access-control-allow-origin": allowedOrigin,
-    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
     "access-control-allow-headers": "content-type",
     "access-control-max-age": "600",
     vary: "Origin",

@@ -19,27 +19,27 @@ export const pricing = {
   features: [
     {
       name: "In-app guides",
-      detail: "Spotlight steps that run inside your own product, not a modal tour.",
+      detail: "Spotlight tours that run right inside your product.",
     },
     {
       name: "Visual element picker",
-      detail: "Click the real button in your app. Ranked selectors, no extension.",
+      detail: "Click the real element in your app — no browser extension.",
     },
     {
-      name: "Click, event and route triggers",
-      detail: "A step ends on a target click, an app event or a route — never a Next button.",
+      name: "Smart step completion",
+      detail: "Steps advance on a click, an app event, or a page change.",
     },
     {
-      name: "Versioned publishing",
-      detail: "Every publish is an immutable snapshot that in-flight runs keep.",
+      name: "Safe publishing",
+      detail: "Edit privately and publish when ready. Visitors only see the version you publish.",
     },
     {
-      name: "Rollback",
-      detail: "Make an older version live in one click. No draft rewriting.",
+      name: "Instant rollback",
+      detail: "Switch back to an older version at any time with one click.",
     },
     {
-      name: "Analytics",
-      detail: "Per-step funnel, completion and drop-off for every published version.",
+      name: "Step-by-step results",
+      detail: "See where visitors view, finish, or skip each step.",
     },
   ],
 } as const;

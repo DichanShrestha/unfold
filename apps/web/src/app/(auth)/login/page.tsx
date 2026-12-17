@@ -57,15 +57,15 @@ export default function LoginPage({
           <div className="dsh-auth-points-inline">
             <span>
               <Check aria-hidden />
-              Session is a verified cookie
+              One click with Google — no password to remember
             </span>
             <span>
               <History aria-hidden />
-              Projects stay exactly as you left them
+              Your projects and tours stay right where you left them
             </span>
             <span>
               <ShieldCheck aria-hidden />
-              No password or access token stored
+              Secure sign-in handled by Google
             </span>
           </div>
         </main>

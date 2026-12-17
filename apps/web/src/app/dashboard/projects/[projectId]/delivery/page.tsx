@@ -55,7 +55,7 @@ async function Delivery({
 
       <PageHead
         title="Delivery and keys"
-        description="Each environment has its own key and origin list. A published version is what delivery serves — drafts are never sent to a browser."
+        description="Each environment has its own install key and allowed app addresses. Visitors only receive the version you have published — drafts stay private."
         meta={
           <span className="dsh-meta">
             <span>
@@ -63,14 +63,15 @@ async function Delivery({
               {project.environments.length === 1 ? "" : "s"}
             </span>
             <span className={totalOrigins > 0 ? "dsh-meta-live" : undefined}>
-              {totalOrigins} allowed origin{totalOrigins === 1 ? "" : "s"}
+              {totalOrigins} allowed address
+              {totalOrigins === 1 ? "" : "es"}
             </span>
-            <span className="dsh-meta-mono">GET /api/sdk/flows</span>
+            <span>Published versions only</span>
           </span>
         }
         actions={
           <Link href={projectPath(project.id, "install")} className="dsh-btn dsh-btn-dark">
-            Install a key
+            Open install
             <ArrowRight aria-hidden />
           </Link>
         }
@@ -80,7 +81,7 @@ async function Delivery({
         <SectionHead
           id="delivery-heading"
           title="Environments"
-          aside="Manage opens that environment in Install"
+          aside="Open Manage to edit an environment's setup"
         />
 
         <div className="dsh-envrows">
@@ -104,7 +105,7 @@ async function Delivery({
                     {item.allowedOrigins.length === 0 ? (
                       <span className="dsh-chip is-quiet">
                         <ShieldCheck aria-hidden />
-                        No origins
+                        No allowed addresses
                       </span>
                     ) : (
                       item.allowedOrigins.map((allowed) => (
@@ -132,21 +133,20 @@ async function Delivery({
 
         <ul className="dsh-facts">
           <li>
-            <b>Public, not secret.</b> The key identifies a project and
-            environment; the origin allow-list is what protects delivery.
+            <b>Keys are safe to share.</b> A key identifies a project and
+            environment. Allowed app addresses decide where tours can load.
           </li>
           <li>
-            <b>Append-only history.</b> Each publish stores an immutable
-            version. <b>Make live</b> only moves the pointer, so rollback never
-            rewrites an in-flight run.
+            <b>Rollback is instant.</b> Every publish is saved. Making an older
+            version live switches visitors back on their next visit.
           </li>
           <li>
-            <b>Published only.</b> <code>GET /api/sdk/flows?key=…</code> serves
-            valid snapshots — draft steps are never delivered.
+            <b>Drafts stay private.</b> Visitors only receive a version you have
+            published. Edits never change a live tour by accident.
           </li>
           <li>
-            <b>Cacheable.</b> Delivery responses are safe to cache per key; a
-            publish changes the active version, not the API shape.
+            <b>Same key, stable response.</b> Published tours are safe to cache,
+            so they load quickly without changing what visitors see.
           </li>
         </ul>
       </section>

@@ -34,7 +34,7 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter projects by name or slug…"
+            placeholder="Search projects…"
             aria-label="Filter projects"
             className="dsh-input"
           />
@@ -64,7 +64,7 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
             <thead>
               <tr>
                 <th>Project</th>
-                <th className="dsh-col-flows">Flows</th>
+                <th className="dsh-col-flows">Tours</th>
                 <th className="dsh-col-envs">Environments</th>
                 <th className="dsh-col-date">Created</th>
                 <th className="dsh-col-open" aria-label="Open" />
@@ -87,7 +87,7 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
                       <code>/{project.slug}</code>
                       <span className="dsh-row-meta-extra">
                         <span aria-hidden>·</span>
-                        {project.environmentCount} env
+                        {project.environmentCount} environment
                         {project.environmentCount === 1 ? "" : "s"}
                         <span aria-hidden>·</span>
                         {project.createdAtLabel}
@@ -98,20 +98,23 @@ export function ProjectsTable({ projects }: { projects: ProjectRowItem[] }) {
                     {project.liveFlowCount > 0 ? (
                       <span className="dsh-chip is-green">
                         <span className="dsh-live-dot" aria-hidden />
-                        {project.liveFlowCount} live · {project.flowCount} total
+                        {project.liveFlowCount} live
+                        {project.flowCount > project.liveFlowCount
+                          ? ` · ${project.flowCount} total`
+                          : ""}
                       </span>
                     ) : project.flowCount > 0 ? (
                       <span className="dsh-chip is-quiet">
-                        {project.flowCount} draft
+                        {project.flowCount} draft tour
                         {project.flowCount === 1 ? "" : "s"}
                       </span>
                     ) : (
-                      <span className="dsh-chip is-quiet">No flows</span>
+                      <span className="dsh-chip is-quiet">No tours yet</span>
                     )}
                   </td>
                   <td className="dsh-cell-envs dsh-col-envs">
                     <span className="dsh-row-envs">
-                      {project.environmentCount} env
+                      {project.environmentCount} environment
                       {project.environmentCount === 1 ? "" : "s"}
                     </span>
                   </td>

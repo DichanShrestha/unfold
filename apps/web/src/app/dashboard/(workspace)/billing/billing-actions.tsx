@@ -33,7 +33,11 @@ export function BillingActions({
           className={`dsh-btn ${mode === "start" ? "dsh-btn-dark" : "dsh-btn-light"}`}
           disabled={disabled || pending}
         >
-          {pending ? "Opening Dodo…" : label}
+          {pending
+            ? mode === "start"
+              ? "Opening checkout…"
+              : "Opening billing…"
+            : label}
           <Icon aria-hidden />
         </button>
       </form>

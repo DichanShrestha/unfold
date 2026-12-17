@@ -19,7 +19,19 @@ import {
   loadProject,
   projectPath,
 } from "../project-data";
+import { stepTitleForMetadata, targetLabelForMetadata } from "@/lib/step-target";
 import { ProjectCrumbs } from "../project-head";
+
+function healthLabel(health: string): string {
+  switch (health) {
+    case "stable":
+      return "Target found";
+    case "fragile":
+      return "Fragile target";
+    default:
+      return "Check target";
+  }
+}
 
 export const metadata = {
   title: "Tours — Mavcue",
@@ -75,7 +87,7 @@ async function Tours({
   const { stepCount, liveFlows } = getSetupChecks(project, flows);
   const environmentMeta = ENVIRONMENT_META[environment.kind];
   const publishedMessage = published
-    ? `Published version ${published}. Delivery now serves that immutable snapshot; later draft edits do not change it until the next publish.`
+    ? `Version ${published} is live. Visitors see it on their next visit.`
     : null;
   const publishError = publish
     ? publish === "missing"
@@ -83,7 +95,7 @@ async function Tours({
       : `Could not publish: ${publish}`
     : null;
   const activatedMessage = activated
-    ? `Version ${activated} is live. Delivery switched on the next request; newer versions stay available to roll forward.`
+    ? `Version ${activated} is now live. Visitors see it on their next visit.`
     : null;
   const activateError =
     activate === "missing" ? "That version no longer exists." : null;
@@ -94,7 +106,7 @@ async function Tours({
 
       <PageHead
         title="Tours"
-        description="Drafts are what you edit; publishing freezes a version the runtime can serve. Delivery and funnel numbers below are scoped to the environment selected in the rail."
+        description="Write and publish tours, then see how they perform in the selected environment. Draft edits never change what visitors see until you publish."
         meta={
           <span className="dsh-meta">
             <span>{environmentMeta.label} environment</span>
@@ -181,7 +193,7 @@ async function Tours({
               ? "empty"
               : `${stepCount} step${stepCount === 1 ? "" : "s"}`
           }
-          aside={`${environmentMeta.label} · draft edits never change a published version`}
+          aside={`${environmentMeta.label} · drafts stay private until published`}
         />
 
         {flows.length === 0 || stepCount === 0 ? (
@@ -229,14 +241,14 @@ async function Tours({
                       {live ? (
                         <span className="dsh-chip is-brand">
                           <span className="dsh-live-dot" aria-hidden />
-                          live v{live.version}
+                          Live · v{live.version}
                         </span>
                       ) : (
-                        <span className="dsh-chip">draft</span>
+                        <span className="dsh-chip">Draft</span>
                       )}
                       {flow.hasDraftChanges ? (
                         <span className="dsh-chip is-amber">
-                          unpublished changes
+                          Unpublished changes
                         </span>
                       ) : null}
                       <span className="dsh-section-count">
@@ -272,7 +284,7 @@ async function Tours({
                           pendingLabel="Publishing…"
                         >
                           {flow.versions.length > 0
-                            ? "Publish new version"
+                            ? "Publish update"
                             : "Publish"}
                         </SubmitButton>
                       </form>
@@ -287,6 +299,13 @@ async function Tours({
                     <ol className="dsh-steps">
                       {flow.steps.map((step) => {
                         const metadata = readMetadata(step.targetMetadata);
+                        const label = targetLabelForMetadata(
+                          step.targetMetadata,
+                        );
+                        const title =
+                          step.title?.trim() ||
+                          stepTitleForMetadata(step.targetMetadata) ||
+                          `Step ${step.position + 1}`;
 
                         return (
                           <li key={step.id} className="dsh-step-row">
@@ -294,14 +313,15 @@ async function Tours({
                               {step.position + 1}
                             </span>
                             <div className="dsh-step-main">
-                              <p className="dsh-step-title">
-                                {step.title?.trim() || "Untitled step"}
-                              </p>
+                              <p className="dsh-step-title">{title}</p>
+                              {label ? (
+                                <p className="dsh-step-target">{label}</p>
+                              ) : null}
                               {step.body?.trim() ? (
                                 <p className="dsh-step-body">{step.body}</p>
                               ) : (
                                 <p className="dsh-step-body is-empty">
-                                  No body copy yet
+                                  No message yet
                                 </p>
                               )}
                             </div>
@@ -309,13 +329,18 @@ async function Tours({
                               <code className="dsh-step-route">
                                 {step.routePattern}
                               </code>
-                              <code className="dsh-step-selector">
-                                {step.targetSelector ?? "No selector"}
-                              </code>
                               {metadata.health ? (
                                 <span className="dsh-chip is-quiet">
-                                  {metadata.health.replace("_", " ")}
+                                  {healthLabel(metadata.health)}
                                 </span>
+                              ) : null}
+                              {step.targetSelector ? (
+                                <details className="dsh-step-tech">
+                                  <summary>Element details</summary>
+                                  <code className="dsh-step-selector">
+                                    {step.targetSelector}
+                                  </code>
+                                </details>
                               ) : null}
                             </div>
                           </li>
@@ -325,57 +350,62 @@ async function Tours({
                   )}
 
                   {flow.versions.length > 0 ? (
-                    <div className="dsh-flow-foot">
-                      <span className="dsh-analytics-label">
+                    <details className="dsh-versions">
+                      <summary>
                         <History aria-hidden />
-                        Versions
-                      </span>
-                      {flow.versions.map((version) => {
-                        const isLive = live?.version === version.version;
+                        <span>Version history</span>
+                        <span className="dsh-section-count">
+                          {flow.versions.length}
+                        </span>
+                      </summary>
+                      <div className="dsh-versions-body">
+                        {flow.versions.map((version) => {
+                          const isLive = live?.version === version.version;
 
-                        return (
-                          <span
-                            key={version.version}
-                            className={`dsh-version${isLive ? " is-live" : ""}`}
-                          >
-                            v{version.version}
-                            <span className="dsh-version-date">
-                              {version.publishedAt.toISOString().slice(0, 10)}
+                          return (
+                            <span
+                              key={version.version}
+                              className={`dsh-version${isLive ? " is-live" : ""}`}
+                            >
+                              v{version.version}
+                              <span className="dsh-version-date">
+                                {version.publishedAt.toISOString().slice(0, 10)}
+                              </span>
+                              {isLive ? (
+                                <span className="dsh-version-live">Live</span>
+                              ) : (
+                                <form action={activateFlowVersion}>
+                                  <input
+                                    type="hidden"
+                                    name="projectId"
+                                    value={project.id}
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="flowId"
+                                    value={flow.id}
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="version"
+                                    value={version.version}
+                                  />
+                                  <SubmitButton
+                                    className="dsh-version-btn"
+                                    pendingLabel="Making live…"
+                                  >
+                                    Make live
+                                  </SubmitButton>
+                                </form>
+                              )}
                             </span>
-                            {isLive ? (
-                              <span className="dsh-version-live">live</span>
-                            ) : (
-                              <form action={activateFlowVersion}>
-                                <input
-                                  type="hidden"
-                                  name="projectId"
-                                  value={project.id}
-                                />
-                                <input
-                                  type="hidden"
-                                  name="flowId"
-                                  value={flow.id}
-                                />
-                                <input
-                                  type="hidden"
-                                  name="version"
-                                  value={version.version}
-                                />
-                                <SubmitButton
-                                  className="dsh-version-btn"
-                                  pendingLabel="Making live…"
-                                >
-                                  Make live
-                                </SubmitButton>
-                              </form>
-                            )}
-                          </span>
-                        );
-                      })}
-                      {flow.versions.length === 20 ? (
-                        <span className="dsh-section-count">latest 20</span>
-                      ) : null}
-                    </div>
+                          );
+                        })}
+                        {flow.versions.length === 20 ? (
+                          <span className="dsh-section-count">latest 20</span>
+                        ) : null}
+                      </div>
+                    </details>
                   ) : null}
 
                   {live && stats ? (
@@ -383,8 +413,8 @@ async function Tours({
                       <div className="dsh-analytics-head">
                         <span className="dsh-analytics-label">
                           <Activity aria-hidden />
-                          Live funnel v{live.version} ·{" "}
-                          {environment.kind.toLowerCase()}
+                          Live results · v{live.version} ·{" "}
+                          {environmentMeta.label}
                         </span>
                         <span className="dsh-analytics-nums">
                           {started} started · {completed} completed
@@ -397,10 +427,9 @@ async function Tours({
 
                       {started === 0 ? (
                         <p className="dsh-analytics-note">
-                          No runtime events yet for{" "}
-                          {environment.kind.toLowerCase()}. Published steps
-                          report here the first time a visitor sees the live
-                          version.
+                          No visits recorded yet in{" "}
+                          {environmentMeta.label}. Results appear here after
+                          visitors see the live tour.
                         </p>
                       ) : (
                         <>
@@ -427,9 +456,8 @@ async function Tours({
                             </tbody>
                           </table>
                           <p className="dsh-analytics-note">
-                            Distinct runs per step, scoped to this version and
-                            environment. A blocked beacon can lose an event, so
-                            zero does not prove nobody visited.
+                            Counted once per visitor for each step. A blocked
+                            network request can miss a result.
                           </p>
                         </>
                       )}

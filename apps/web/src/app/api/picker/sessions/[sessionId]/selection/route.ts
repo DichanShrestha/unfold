@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { pickerSelectionSchema } from "@onboarding/schemas";
+import { pickerSelectionSchema, suggestedStepTitle } from "@onboarding/schemas";
+import { deleteStepAndCompact } from "@/lib/builder";
 import { getDb } from "@/lib/db";
 import {
   getActivePickerSession,
@@ -7,6 +8,7 @@ import {
   pickerCorsHeaders,
   type ActivePickerSession,
 } from "@/lib/picker";
+import { readPickerSessionId, summarizeFlowStep } from "@/lib/step-target";
 
 type RouteContext = { params: Promise<{ sessionId: string }> };
 
@@ -41,10 +43,32 @@ export async function OPTIONS(request: NextRequest, context: RouteContext) {
   });
 }
 
+const stepSummarySelect = {
+  id: true,
+  position: true,
+  title: true,
+  routePattern: true,
+  targetSelector: true,
+  targetMetadata: true,
+} as const;
+
+async function currentSteps(flowId: string, sessionId: string) {
+  const steps = await getDb().flowStep.findMany({
+    where: { flowId },
+    orderBy: { position: "asc" },
+    select: stepSummarySelect,
+  });
+
+  return steps.map((step) => summarizeFlowStep(step, sessionId));
+}
+
 /**
  * Appends a picker selection to the session's draft flow. One session can add
  * several steps while it is active; scope, origin and expiry are enforced from
  * the database row on every request.
+ *
+ * New picks get a sensible editable title from the captured element metadata,
+ * so they arrive in the tour as recognizable steps instead of "Untitled step".
  */
 export async function POST(request: NextRequest, context: RouteContext) {
   const { sessionId } = await context.params;
@@ -101,11 +125,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
         select: { position: true },
       });
 
-      const step = await transaction.flowStep.create({
+      const created = await transaction.flowStep.create({
         data: {
           flowId: session.flowId,
           position: (last?.position ?? -1) + 1,
           type: "spotlight_tooltip",
+          title: suggestedStepTitle(selection.element) || null,
           routePattern: selection.route,
           routeMatch: "exact",
           targetSelector: selection.selector,
@@ -115,9 +140,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
             element: selection.element,
             pageTitle: selection.pageTitle,
             pickedAt: selection.pickedAt,
+            pickerSessionId: session.id,
           },
         },
-        select: { position: true },
+        select: stepSummarySelect,
       });
 
       // A new draft step is an unpublished change even though no existing
@@ -128,7 +154,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         data: { updatedAt: new Date() },
       });
 
-      return step;
+      return created;
     });
 
     return NextResponse.json(
@@ -136,6 +162,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         stepPosition: step.position,
         projectId: session.projectId,
         flowName: session.flowName,
+        step: summarizeFlowStep(step, session.id),
       },
       { status: 201, headers: pickerCorsHeaders(session.origin, origin) },
     );
@@ -145,6 +172,89 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return NextResponse.json(
       { error: "Could not save the selection." },
       { status: 500, headers: pickerCorsHeaders(session.origin, origin) },
+    );
+  }
+}
+
+/**
+ * Removes a step created during this picker session (Undo). Steps that already
+ * existed in the draft are not removable here: the metadata carries the
+ * creating session id, so the picker can undo its own work without exposing a
+ * general delete endpoint through the unauthenticated capability.
+ */
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  const { sessionId } = await context.params;
+  const session = await getActivePickerSession(sessionId);
+  const origin = request.headers.get("origin");
+  const headers = pickerCorsHeaders(session?.origin ?? "", origin);
+
+  if (!session) {
+    return NextResponse.json(
+      { error: INVALID_SESSION },
+      { status: 404, headers: { ...invalidSessionCorsHeaders(origin), ...headers } },
+    );
+  }
+
+  if (origin !== session.origin) {
+    return forbidden(session, origin);
+  }
+
+  let requestedId = request.nextUrl.searchParams.get("stepId") ?? "";
+
+  if (!requestedId) {
+    try {
+      const body = (await request.json()) as { stepId?: unknown };
+      if (typeof body.stepId === "string") requestedId = body.stepId;
+    } catch {
+      // The query string is optional; undo-last works without a body.
+    }
+  }
+
+  const db = getDb();
+  const steps = await db.flowStep.findMany({
+    where: { flowId: session.flowId },
+    orderBy: { position: "asc" },
+    select: stepSummarySelect,
+  });
+  const owned = steps.filter(
+    (step) => readPickerSessionId(step.targetMetadata) === session.id,
+  );
+  const target = requestedId
+    ? owned.find((step) => step.id === requestedId)
+    : owned.at(-1);
+
+  if (!target) {
+    return NextResponse.json(
+      { error: "That step cannot be undone from the picker." },
+      { status: 404, headers },
+    );
+  }
+
+  try {
+    await deleteStepAndCompact(db, {
+      flowId: session.flowId,
+      stepId: target.id,
+    });
+    await db.flow.update({
+      where: { id: session.flowId },
+      data: { updatedAt: new Date() },
+    });
+
+    return NextResponse.json(
+      {
+        removedId: target.id,
+        projectId: session.projectId,
+        flowName: session.flowName,
+        steps: await currentSteps(session.flowId, session.id),
+      },
+      { status: 200, headers },
+    );
+  } catch (error) {
+    console.error("[picker] undo failed", error);
+
+    return NextResponse.json(
+      { error: "Could not remove the step." },
+      { status: 500, headers },
     );
   }
 }

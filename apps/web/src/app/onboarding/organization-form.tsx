@@ -28,7 +28,7 @@ export function OrganizationForm() {
         <span className="dsh-hint">
           {name.trim().length > 0 ? (
             <>
-              Your projects and their public keys live under{" "}
+              Your workspace will be named{" "}
               <code>{slugify(name)}</code>.
             </>
           ) : (

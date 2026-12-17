@@ -45,7 +45,7 @@ export function SetupBar({
         </span>
         <span className="dsh-setup-note">
           {doneCount === checks.length
-            ? "Everything is in place. Publish a new version or check the funnel."
+            ? "You're all set. Publish updates or check results on Tours."
             : nextCheck
               ? `Next: ${nextCheck.label.toLowerCase()}.`
               : "The highlighted step is next."}

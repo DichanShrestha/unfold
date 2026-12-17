@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
+  Crosshair,
   ExternalLink,
   History,
   Rocket,
@@ -12,18 +13,19 @@ import {
 import { ActionToast, SubmitButton } from "@/components/app/feedback";
 import { PageHead, SectionHead } from "@/components/app/ui";
 import { getPreferredAppOrigin } from "@/lib/picker";
+import { stepTitleForMetadata, targetLabelForMetadata } from "@/lib/step-target";
 import {
   getProjectForUser,
   listDraftFlowsForProject,
   requireWorkspace,
 } from "@/lib/workspace";
-import { publishFlow } from "../../actions";
+import { publishFlow, startPickerSession } from "../../actions";
 import { renameFlow } from "./actions";
 import { FlowStepsEditor, type EditorStep } from "./flow-steps-editor";
 import { PreviewButton } from "./preview-button";
 
 export const metadata = {
-  title: "Flow — Mavcue",
+  title: "Tour — Mavcue",
 };
 
 type SearchParams = {
@@ -109,7 +111,10 @@ async function FlowContent({
     id: step.id,
     position: step.position,
     type: step.type,
-    title: step.title ?? "",
+    title:
+      step.title?.trim() ||
+      stepTitleForMetadata(step.targetMetadata) ||
+      "",
     body: step.body ?? "",
     placement: step.placement,
     completionType: step.completionType,
@@ -117,10 +122,12 @@ async function FlowContent({
     completionRoute: step.completionRoute ?? "",
     routePattern: step.routePattern,
     targetSelector: step.targetSelector,
+    targetLabel: targetLabelForMetadata(step.targetMetadata),
     health: readMetadata(step.targetMetadata).health,
     showProgress: readShowProgress(step.presentation),
     updatedAt: step.updatedAt.toISOString(),
   }));
+  const pickerEnvironment = project.environments[0] ?? null;
 
   return (
     <>
@@ -138,6 +145,7 @@ async function FlowContent({
 
       <PageHead
         title={flow.name}
+        description="Edit each step's wording and behavior, then publish when the tour is ready for visitors."
         actions={
           <>
             {appOrigin ? (
@@ -166,12 +174,12 @@ async function FlowContent({
         <div className="dsh-editor-bar-copy">
           <span className={`dsh-chip${live ? " is-brand" : ""}`}>
             {live ? <span className="dsh-live-dot" aria-hidden /> : null}
-            {live ? `live v${live.version}` : "draft"}
+            {live ? `Live · v${live.version}` : "Draft"}
           </span>
           <span className="dsh-editor-bar-note">
             {stepCount === 0
-              ? "No steps yet — preview and publish unlock after the first pick."
-              : `${stepCount} step${stepCount === 1 ? "" : "s"} · draft edits never change the live version`}
+              ? "No steps yet. Open the picker to add the first one."
+              : `${stepCount} step${stepCount === 1 ? "" : "s"} · draft edits stay private until you publish`}
           </span>
         </div>
         <div className="dsh-editor-bar-actions">
@@ -189,7 +197,7 @@ async function FlowContent({
               icon={<Rocket aria-hidden />}
               pendingLabel="Publishing…"
             >
-              {live ? "Publish new version" : "Publish"}
+              {live ? "Publish update" : "Publish"}
             </SubmitButton>
           </form>
         </div>
@@ -200,18 +208,17 @@ async function FlowContent({
           <p className="dsh-notice is-amber">
             <History aria-hidden />
             <span>
-              v{latest?.version} is published but v{live?.version} is still live.
-              Make v{latest?.version} live from Tours, or publish the current draft as
-              a new version.
+              Version {latest?.version} is published, but visitors still see
+              version {live?.version}. Make v{latest?.version} live from Tours,
+              or publish this draft as a new version.
             </span>
           </p>
         ) : flow.hasDraftChanges && live ? (
           <p className="dsh-notice is-amber">
             <History aria-hidden />
             <span>
-              Unpublished changes — the draft differs from live v{live.version}.
-              Visitors keep seeing v{live.version} until you publish a new
-              version.
+              You have unpublished changes. Visitors keep seeing live version{" "}
+              {live.version} until you publish.
             </span>
           </p>
         ) : null}
@@ -241,7 +248,7 @@ async function FlowContent({
         <input type="hidden" name="flowId" value={flow.id} />
         <input type="hidden" name="expectedName" value={flow.name} />
         <label className="dsh-field">
-          <span className="dsh-label">Flow name</span>
+          <span className="dsh-label">Tour name</span>
           <input
             name="name"
             defaultValue={flow.name}
@@ -268,26 +275,55 @@ async function FlowContent({
               ? "none yet"
               : `${stepCount} step${stepCount === 1 ? "" : "s"}`
           }
-          aside="Edit everything, then save all steps together"
+          aside={
+            stepCount === 0
+              ? undefined
+              : "Edit everything, then save all steps together"
+          }
         />
 
         {stepCount === 0 ? (
           <div className="dsh-empty" style={{ padding: "28px 22px" }}>
             <span className="dsh-empty-mark" aria-hidden>
-              <Rocket />
+              <Crosshair />
             </span>
-            <h2 style={{ fontSize: 20 }}>There are no steps yet.</h2>
+            <h2 style={{ fontSize: 20 }}>No steps yet</h2>
             <p>
-              Open the picker and click the first element a new user should
-              see. It lands here as step one, ready to edit.
+              Open the picker in your app and click the first element a new
+              user should see. It lands here as step one, ready to edit.
             </p>
-            <Link
-              href={`/dashboard/projects/${project.id}/install`}
-              className="dsh-btn dsh-btn-dark"
-              style={{ marginTop: 18 }}
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 8,
+                marginTop: 18,
+              }}
             >
-              Back to install
-            </Link>
+              <form action={startPickerSession}>
+                <input type="hidden" name="projectId" value={project.id} />
+                {pickerEnvironment ? (
+                  <input
+                    type="hidden"
+                    name="env"
+                    value={pickerEnvironment.id}
+                  />
+                ) : null}
+                <SubmitButton
+                  className="dsh-btn dsh-btn-dark"
+                  icon={<Crosshair aria-hidden />}
+                  pendingLabel="Opening…"
+                >
+                  Open picker
+                </SubmitButton>
+              </form>
+              <Link
+                href={`/dashboard/projects/${project.id}/install`}
+                className="dsh-btn dsh-btn-light"
+              >
+                Open install
+              </Link>
+            </div>
           </div>
         ) : (
           <FlowStepsEditor

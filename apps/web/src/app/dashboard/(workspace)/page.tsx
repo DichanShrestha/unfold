@@ -78,7 +78,7 @@ async function DashboardContent({
 
       <PageHead
         title="Projects"
-        description="One project per product surface. Each carries its own environments, public keys and tours."
+        description="Projects organize your tours, environments, and install keys. Open one to keep building, or create a new project."
         actions={
           <>
             <Link href="/dashboard/guide" className="dsh-btn dsh-btn-light">
@@ -103,7 +103,7 @@ async function DashboardContent({
           <dt>Live tours</dt>
           <dd>{liveFlows}</dd>
           <span className="dsh-stat-note">
-            {totalFlows} flow{totalFlows === 1 ? "" : "s"} total
+            {totalFlows} tour{totalFlows === 1 ? "" : "s"} total
           </span>
         </div>
       </dl>
@@ -134,8 +134,9 @@ function EmptyProjects() {
       </span>
       <h2>No projects yet</h2>
       <p>
-        Create a project to get development, staging and production environments
-        with public keys, then drop the runtime into your app.
+        Create your first project to organize tours for a product. You&apos;ll
+        get development, staging, and production environments, plus a snippet
+        to install in your app.
       </p>
       <NewProjectTrigger label="Create your first project" />
     </div>

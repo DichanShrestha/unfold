@@ -38,6 +38,20 @@ export const pickerSelectionSchema = z.object({
 });
 export type PickerSelection = z.infer<typeof pickerSelectionSchema>;
 
+/** A compact view of a draft step returned to the picker and dashboard. */
+export const pickerStepSummarySchema = z.object({
+  id: z.string().min(1),
+  position: z.number().int().nonnegative(),
+  title: z.string(),
+  label: z.string().optional(),
+  route: z.string(),
+  selector: z.string(),
+  element: targetElementSchema.optional(),
+  /** True for picks created during the current picker session. */
+  removable: z.boolean().optional(),
+});
+export type PickerStepSummary = z.infer<typeof pickerStepSummarySchema>;
+
 const pickerMessageBaseShape = {
   sessionId: z.string().min(16).max(128),
 };

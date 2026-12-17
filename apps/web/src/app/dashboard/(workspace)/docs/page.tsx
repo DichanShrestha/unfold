@@ -27,7 +27,7 @@ const options = [
     name: "projectKey",
     type: "string",
     required: "yes*",
-    notes: "Public key of one environment. Safe in a browser; not a secret.",
+    notes: "Public install key for one environment. Safe in the browser; not a secret.",
   },
   {
     name: "preview",
@@ -96,11 +96,11 @@ const rules = [
 const responses = [
   {
     code: "200",
-    meaning: "Published flows for that key and environment.",
+    meaning: "Published tours for that key and environment.",
   },
   {
     code: "403",
-    meaning: "Origin is not on the environment allow-list.",
+    meaning: "This app address is not allowed for the environment.",
   },
   {
     code: "404",
@@ -113,11 +113,11 @@ export default function DocsPage() {
     <>
       <PageHead
         title="SDK and API reference"
-        description="The runtime is one function with three methods. Delivery and analytics are two endpoints keyed by a public environment key and an exact origin."
+        description="Install Mavcue with one function, load published tours, and send app events. Everything uses your install key and allowed app addresses."
         meta={
           <span className="dsh-meta">
-            <span className="dsh-meta-mono">Runtime v0</span>
-            <span>No framework dependency</span>
+            <span>Works with any framework</span>
+            <span>Current SDK</span>
           </span>
         }
         actions={
@@ -147,7 +147,7 @@ export default function DocsPage() {
             <span className="dsh-docs-card-label">New here</span>
             <span className="dsh-docs-card-title">Read the setup guide</span>
             <span className="dsh-hint">
-              Pick, compose, publish, prove — the whole loop in five minutes.
+              Install, pick, publish, and see results in about five minutes.
             </span>
             <span className="dsh-link">
               Open guide
@@ -162,13 +162,13 @@ export default function DocsPage() {
               rel="noreferrer"
               className="dsh-docs-card dsh-docs-demo"
             >
-              <span className="dsh-docs-card-label">Demo app</span>
-              <span className="dsh-docs-card-title">See a real run</span>
+              <span className="dsh-docs-card-label">Example app</span>
+              <span className="dsh-docs-card-title">See a tour in action</span>
               <span className="dsh-hint">
-                The demo already loads the runtime and reports events.
+                The Acme Studio sample app already has Mavcue installed.
               </span>
               <span className="dsh-link">
-                Open demo
+                Open example
                 <ArrowUpRight aria-hidden />
               </span>
             </a>
@@ -179,9 +179,9 @@ export default function DocsPage() {
           <section id="runtime" className="dsh-doc-section">
             <h2>startRuntime</h2>
             <p>
-              Call once per page in a client component, the root of an SPA or
-              after a script tag loads. The runtime reads the pathname and the
-              DOM only.
+              Call once per page in a client component, the root of an SPA, or
+              after a script tag loads. Mavcue only reads the page address and
+              the DOM.
             </p>
 
             <CodePanel
@@ -229,7 +229,7 @@ export function MavcueTour() {
 }`,
                 },
               ]}
-              footer={<span>Public key · one environment · no secret</span>}
+              footer={<span>Install key · one environment · safe in the browser</span>}
             />
 
             <div className="dsh-doc-options">
@@ -266,9 +266,9 @@ export function MavcueTour() {
           <section id="events" className="dsh-doc-section">
             <h2>Signals and rules</h2>
             <p>
-              A step ends on its published rule. Rule-based steps render no Next
-              button, so a visitor cannot click past the thing you asked them to
-              do.
+              A step ends on its published rule. Steps that use something other
+              than Next have no Next button, so visitors finish the action you
+              asked for.
             </p>
 
             <div className="dsh-table-wrap" style={{ marginTop: 14 }}>
@@ -331,8 +331,9 @@ window.dispatchEvent(
           <section id="delivery" className="dsh-doc-section">
             <h2>GET flows</h2>
             <p>
-              The only endpoint the runtime reads. It answers with published
-              snapshots for the key&apos;s environment; drafts are never served.
+              The endpoint Mavcue loads when your app starts. It returns the
+              published tours for the key&apos;s environment; drafts are never
+              served.
             </p>
 
             <CodePanel
@@ -371,7 +372,7 @@ window.dispatchEvent(
 }`,
                 },
               ]}
-              footer={<span>GET /api/sdk/flows · CORS by exact origin</span>}
+              footer={<span>GET /api/sdk/flows · allowed app addresses only</span>}
             />
 
             <div className="dsh-table-wrap" style={{ marginTop: 14 }}>
@@ -399,9 +400,8 @@ window.dispatchEvent(
           <section id="analytics" className="dsh-doc-section">
             <h2>POST events</h2>
             <p>
-              The runtime batches anonymous events and retries with an
-              idempotency key. You never call this yourself unless you are
-              building your own client.
+              Mavcue batches anonymous events and retries safely. You never call
+              this yourself unless you are building your own client.
             </p>
 
             <CodePanel
@@ -447,34 +447,36 @@ window.dispatchEvent(
             <h2>Limits and guarantees</h2>
             <ul className="dsh-facts">
               <li>
-                <b>Keys are public.</b> A key names one project and environment.
-                The allow-list of exact origins is what protects delivery.
+                <b>Keys are safe to share.</b> A key names one project and
+                environment. Your list of allowed app addresses controls where
+                tours can load.
               </li>
               <li>
-                <b>Exact origins.</b> Scheme, host and port must match. A path or
-                query in the allow-list is discarded when it is saved.
+                <b>Exact addresses.</b> Scheme, host, and port must match. A path
+                or query in an allowed address is discarded when it is saved.
               </li>
               <li>
-                <b>Immutable versions.</b> Publishing appends a snapshot. Rolling
-                back moves the live pointer; in-flight runs keep the definition
-                they started with.
+                <b>Published versions never change.</b> Publishing saves a new
+                version. Rolling back switches the live version; visitors
+                already in a tour finish the one they started.
               </li>
               <li>
                 <b>Anonymous by default.</b> Events carry a random id, never an
-                email or name. A blocked beacon loses an event instead of
-                breaking a tour.
+                email or name. A blocked request can miss an event without
+                interrupting a tour.
               </li>
               <li>
-                <b>Previews are isolated.</b> Draft previews use their own run
-                storage and report no analytics, so they cannot inflate a funnel.
+                <b>Previews stay separate.</b> Draft previews never report
+                results, so testing cannot inflate your numbers.
               </li>
             </ul>
 
             <p className="dsh-notice is-brand" style={{ marginTop: 16 }}>
               <ShieldCheck aria-hidden />
               <span>
-                Need a key or an origin? Open a project&apos;s Install surface —
-                it fills these snippets with the environment you selected.
+                Need a key or an allowed address? Open a project&apos;s Install
+                page and it will fill these snippets with the environment you
+                selected.
               </span>
             </p>
           </section>

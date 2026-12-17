@@ -24,9 +24,9 @@ export const metadata = {
 
 const sections = [
   { id: "loop", label: "How it works" },
-  { id: "install", label: "Install the runtime" },
+  { id: "install", label: "Install the SDK" },
   { id: "rules", label: "Completion rules" },
-  { id: "visit", label: "A visit, in order" },
+  { id: "visit", label: "Visitor experience" },
   { id: "notes", label: "Notes" },
   { id: "faq", label: "FAQ" },
 ];
@@ -54,30 +54,30 @@ const rules = [
     name: "Reach a route",
     value: "route_reached",
     when: "The visitor lands on a path.",
-    use: "Multi-page flows and client-side navigation.",
+    use: "Multi-page tours and client-side navigation.",
   },
 ];
 
 const faqs = [
   {
     q: "Do I need a browser extension?",
-    a: "No. The picker is part of the runtime you load in your own app. It records the element or section you selected, stays available so you can pick more steps or interact with your app, and never becomes part of the visitor's session.",
+    a: "No. The picker is built into the code you install in your own app. You open it from Mavcue, click elements in your app, and close it when you're done. Visitors never see it.",
   },
   {
     q: "Do I have to change my markup?",
-    a: "No. Mavcue stores a ranked list of selectors for the element you picked and walks that list at runtime. Data attributes make it more durable, but they are optional.",
+    a: "No. Mavcue saves several ways to find the element you picked and tries them in order. Adding a data attribute makes it more reliable, but it is optional.",
   },
   {
     q: "Why is nothing showing in my app yet?",
-    a: "A tour only runs after it has been published and the origin it is running on is on the environment's allow-list. Unpublished drafts are only visible in Preview.",
+    a: "A tour appears after you publish it, the address your app runs on is allowed, and a visitor opens the page where the tour starts. Unpublished edits only appear in Preview.",
   },
   {
     q: "Where do the numbers come from?",
-    a: "The runtime batches anonymous events from the browser. A blocked beacon loses events, so the funnel is best-effort — it never blocks or breaks a tour.",
+    a: "Mavcue collects anonymous views, completions, and skips from the browser in batches. A blocked network request can miss one, so the numbers are best-effort and never interrupt a tour.",
   },
   {
     q: "Can I undo a publish?",
-    a: "Yes. Every publish is an immutable version. Make an older version live and traffic moves to it on the next request; in-flight runs keep the definition they started with.",
+    a: "Yes. Every publish is kept as its own version. Make an older version live and visitors receive it on their next visit. Anyone already in the tour finishes the version they started.",
   },
 ];
 
@@ -165,11 +165,11 @@ window.dispatchEvent(
     <>
       <PageHead
         title="Setup guide"
-        description="Load one small runtime, pick real elements, publish an immutable version. This is the whole product."
+        description="Install Mavcue, pick elements from your real app, and publish when the tour is ready."
         meta={
           <span className="dsh-meta">
             <span>5 min read</span>
-            <span>Runtime · private beta</span>
+            <span>Works with any web framework</span>
           </span>
         }
       />
@@ -202,12 +202,13 @@ window.dispatchEvent(
                   >
                     <ShieldCheck aria-hidden />
                     {originCount > 0
-                      ? `${originCount} origin${originCount === 1 ? "" : "s"}`
-                      : "No origins"}
+                      ? `${originCount} allowed address${originCount === 1 ? "" : "es"}`
+                      : "No address allowed"}
                   </span>
                   <span className="dsh-chip is-quiet">
                     <FolderKanban aria-hidden />
-                    {first.environments.length} envs
+                    {first.environments.length} environment
+                    {first.environments.length === 1 ? "" : "s"}
                   </span>
                 </div>
 
@@ -224,8 +225,8 @@ window.dispatchEvent(
               <>
                 <p className="dsh-docs-card-title">No project yet</p>
                 <p className="dsh-hint">
-                  Create one to get three environments, real keys and a setup
-                  page that fills these snippets in.
+                  Create one to get your three environments, real install keys,
+                  and a setup page that fills these snippets in.
                 </p>
                 <Link
                   href="/dashboard#new-project"
@@ -246,13 +247,13 @@ window.dispatchEvent(
               rel="noreferrer"
               className="dsh-docs-card dsh-docs-demo"
             >
-              <span className="dsh-docs-card-label">Demo app</span>
-              <span className="dsh-docs-card-title">Try a real tour</span>
+              <span className="dsh-docs-card-label">Example app</span>
+              <span className="dsh-docs-card-title">See a tour in action</span>
               <span className="dsh-hint">
-                Acme Studio already has the runtime wired up.
+                The Acme Studio sample app already has Mavcue installed.
               </span>
               <span className="dsh-link">
-                Open demo
+                Open example
                 <ArrowUpRight aria-hidden />
               </span>
             </a>
@@ -263,17 +264,17 @@ window.dispatchEvent(
           <section id="loop" className="dsh-doc-section">
             <h2>How it works</h2>
             <p>
-              A step is a target, a piece of copy, a placement, a route and a
-              rule. Author it here, validated at publish, enforced by the runtime
-              in your app.
+              A tour is a series of short steps. Each step points at one element
+              in your app and shows a title and message. Build it here, publish
+              it, and visitors see it inside your app.
             </p>
 
             <div className="dsh-flowline">
               {[
-                ["Pick", "Click a real element or parent section in your app. A ranked selector is saved to the draft, and you can pick multiple steps across routes."],
-                ["Compose", "Write the copy, choose the placement and set the completion rule."],
-                ["Publish", "Freeze the draft into an immutable version. Delivery serves the live one."],
-                ["Prove", "Per-step views, completions and skips arrive from the real runtime."],
+                ["Pick", "Open your app in the picker and click the element you want to explain. Add as many steps as you need, across pages."],
+                ["Compose", "Write the title and message, choose where the tooltip sits, and decide what moves the visitor on."],
+                ["Publish", "Publishing makes the draft live. Later edits stay private until you publish again."],
+                ["Measure", "See how many visitors view and finish each step in Tours."],
               ].map(([title, body], index) => (
                 <div key={title} className="dsh-flowline-item">
                   <span className="dsh-flowline-num">
@@ -287,13 +288,13 @@ window.dispatchEvent(
           </section>
 
           <section id="install" className="dsh-doc-section">
-            <h2>Install the runtime</h2>
+            <h2>Install the SDK</h2>
             <p>
               Install <code>@mavcue/sdk</code> (<code>npm install @mavcue/sdk</code>),
               paste the component into your app, and render{" "}
               <code>&lt;MavcueTour /&gt;</code> once in your root layout
-              (<code>app/layout.tsx</code> in Next.js). It only reads the
-              pathname and the DOM.
+              (<code>app/layout.tsx</code> in Next.js). It only reads the page
+              address and the DOM.
             </p>
 
             {hasProject ? (
@@ -301,7 +302,8 @@ window.dispatchEvent(
                 <ShieldCheck aria-hidden />
                 <span>
                   These snippets already use the development key for{" "}
-                  <b>{projectName}</b>. Public keys are safe in a browser.
+                  <b>{projectName}</b>. Install keys are safe to include in your
+                  app.
                 </span>
               </p>
             ) : (
@@ -338,7 +340,8 @@ window.dispatchEvent(
               ]}
               footer={
                 <span>
-                  @mavcue/sdk · public key, not a secret · one call per page
+                  @mavcue/sdk · install key, safe in the browser · one call per
+                  page
                 </span>
               }
             />
@@ -372,8 +375,9 @@ window.dispatchEvent(
           <section id="rules" className="dsh-doc-section">
             <h2>Completion rules</h2>
             <p>
-              One rule per step. Rule-based steps render no Next button, so a
-              visitor cannot click past the thing you asked them to do.
+              Each step has one rule for moving on. Steps that use something
+              other than Next have no Next button, so visitors finish the action
+              you asked for.
             </p>
 
             <div className="dsh-table-wrap" style={{ marginTop: 14 }}>
@@ -382,7 +386,7 @@ window.dispatchEvent(
                   <tr>
                     <th>Rule</th>
                     <th>Ends when</th>
-                    <th>Use it for</th>
+                    <th>Best for</th>
                     <th>Value</th>
                   </tr>
                 </thead>
@@ -414,43 +418,44 @@ window.dispatchEvent(
           </section>
 
           <section id="visit" className="dsh-doc-section">
-            <h2>A visit, in order</h2>
+            <h2>What a visitor experiences</h2>
             <ol className="dsh-timeline">
               <li className="dsh-timeline-item">
-                <h3>The runtime asks for published flows</h3>
+                <h3>Mavcue loads your published tours</h3>
                 <p>
-                  It calls <code>GET /api/sdk/flows</code> with the environment
-                  key. The API answers only origins on that environment&apos;s
-                  allow-list.
+                  When your app starts, it asks for the published tours for this
+                  environment. Only allowed app addresses can load them.
                 </p>
               </li>
               <li className="dsh-timeline-item">
-                <h3>A matching route is found</h3>
+                <h3>The right tour starts</h3>
                 <p>
-                  The flow whose step lives on the current path starts. Completed
-                  or dismissed flows never start again for that visitor.
+                  A tour begins on the page where its first step lives. A
+                  visitor who already finished or dismissed it won&apos;t see it
+                  again.
                 </p>
               </li>
               <li className="dsh-timeline-item">
-                <h3>The target is resolved</h3>
+                <h3>The step finds its element</h3>
                 <p>
-                  The ranked selector list is walked until a real element
-                  matches. If nothing matches, the visitor sees a readable card
-                  with Skip and Close instead of a broken overlay.
+                  Mavcue tries each saved way of finding the element until one
+                  matches. If the element has changed, the visitor still gets a
+                  readable card with Skip and Close.
                 </p>
               </li>
               <li className="dsh-timeline-item">
-                <h3>The rule is enforced</h3>
+                <h3>The step moves on</h3>
                 <p>
-                  The step advances only on its click, event or route. Browser
-                  back pauses the run; resuming never replays a completed step.
+                  The tour advances when the visitor does what the step asks.
+                  Browser back pauses the tour, and coming back never replays a
+                  completed step.
                 </p>
               </li>
               <li className="dsh-timeline-item">
-                <h3>Anonymous events are batched</h3>
+                <h3>Results are counted anonymously</h3>
                 <p>
-                  Views, completions, skips and missing targets are queued and
-                  sent in batches. No email or identity is attached by default.
+                  Views, completions, skips, and missing elements are sent in
+                  batches. No email or name is attached.
                 </p>
               </li>
             </ol>
@@ -460,20 +465,19 @@ window.dispatchEvent(
             <h2>Notes</h2>
             <ul className="dsh-facts">
               <li>
-                <b>Exact origins.</b> Delivery, events and the picker accept
-                only the exact scheme, host and port you allow. Add the origin
-                your app actually runs on, for example{" "}
+                <b>Allowed addresses.</b> Tours only load on the exact addresses
+                you allow, including <code>https://</code> and any port. Add
+                each address where your app runs, for example{" "}
                 <code>https://app.example.com</code> in production.
               </li>
               <li>
-                <b>Versions, not edits.</b> Draft edits never change a live tour.
-                Publishing appends a snapshot; rolling back moves the live
-                pointer.
+                <b>Publish to update.</b> Editing a draft never changes what
+                visitors see. Publishing saves a new version, and you can switch
+                back to an older one at any time.
               </li>
               <li>
-                <b>Best-effort analytics.</b> A blocked beacon loses an event
-                rather than breaking the tour. Numbers are signal, not a billing
-                record.
+                <b>Numbers are a guide.</b> A blocked network request can miss a
+                result. Use the numbers to spot friction, not for billing.
               </li>
             </ul>
           </section>

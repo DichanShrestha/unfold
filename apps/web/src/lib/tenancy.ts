@@ -1,6 +1,8 @@
 import "server-only";
 
+import { suggestedStepTitle } from "@onboarding/schemas";
 import { getDb } from "@/lib/db";
+import { readTargetElement } from "@/lib/step-target";
 
 /**
  * Tenant-scoped queries. Every function requires a `userId` and derives access
@@ -211,7 +213,10 @@ function publishedDraftSignature(flow: {
 
       return {
         id: step.id,
-        title: step.title ?? `Step ${index + 1}`,
+        title:
+          step.title?.trim() ||
+          suggestedStepTitle(readTargetElement(step.targetMetadata) ?? undefined) ||
+          `Step ${index + 1}`,
         body: step.body ?? undefined,
         placement: step.placement,
         route: step.routePattern,

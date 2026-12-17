@@ -65,15 +65,15 @@ async function Install({
   const snippets = runtimeSnippets(apiOrigin, environment.publicKey);
   const originMessage =
     origin === "added"
-      ? "Origin allowed. The delivery API will serve published tours to it."
+      ? "Address allowed. Published tours can now load on it."
       : origin === "removed"
-        ? "Origin removed. Delivery from it is rejected immediately."
+        ? "Address removed. Tours will no longer load from it."
         : null;
   const originError =
     origin && origin !== "added" && origin !== "removed" ? origin : null;
   const pickerError =
     picker === "no_app_origin"
-      ? "Add your app's origin above before opening the picker. The origin is where the picker opens and must match the app running the SDK exactly, including scheme and port."
+      ? "Add your app's address below before opening the picker. It must match your running app exactly, including https:// or http:// and any port."
       : null;
 
   return (
@@ -82,12 +82,12 @@ async function Install({
 
       <PageHead
         title="Connect your app"
-        description={`Paste one snippet and allow your origin. Everything here is scoped to the ${environmentMeta.label.toLowerCase()} environment — switch environment in the rail to install another.`}
+        description={`Add your app's address, copy the install snippet, and pick your first element. These settings apply to the ${environmentMeta.label.toLowerCase()} environment — switch environments in the sidebar to set up another.`}
         meta={
           <span className="dsh-meta">
             <span>{environmentMeta.label} environment</span>
             <span className={originConfigured ? "dsh-meta-live" : undefined}>
-              {originConfigured ? "origin allowed" : "no origin yet"}
+              {originConfigured ? "Address allowed" : "No address yet"}
             </span>
             <span>{environmentMeta.description}</span>
           </span>
@@ -144,7 +144,7 @@ async function Install({
         <SectionHead
           id="connect-heading"
           title="Three steps"
-          aside="Key, origin, runtime. Nothing else is required."
+          aside="Key, app address, snippet. Nothing else is required."
         />
 
         <div className="dsh-connect">
@@ -154,14 +154,14 @@ async function Install({
                 {originConfigured ? <Check /> : "01"}
               </span>
               <div className="dsh-step-body">
-                <h3>Copy a key and allow your origin</h3>
+                <h3>Copy your key and allow your app&apos;s address</h3>
                 <p>
-                  Public keys identify the project and environment. The origin
-                  allow-list is what keeps the tour on your site.
+                  The key identifies this project and environment. Allowing your
+                  app&apos;s address keeps tours limited to your site.
                 </p>
 
                 <p className="dsh-label" style={{ marginTop: 12 }}>
-                  {environmentMeta.label} public key
+                  {environmentMeta.label} install key
                 </p>
                 <div className="dsh-key">
                   <KeyRound
@@ -178,12 +178,13 @@ async function Install({
                 </div>
 
                 <p className="dsh-label" style={{ marginTop: 14 }}>
-                  Allowed origins
+                  Allowed app addresses
                 </p>
                 {environment.allowedOrigins.length === 0 ? (
                   <p className="dsh-hint" style={{ marginTop: 4 }}>
-                    None yet. Delivery rejects every origin until one is allowed.
-                    Add the exact origin your app runs on, such as{" "}
+                    None yet. Tours will not load until you add the exact address
+                    where your app runs, including{" "}
+                    <code>https://</code> and any port, such as{" "}
                     <code>https://app.example.com</code>.
                   </p>
                 ) : (
@@ -216,7 +217,7 @@ async function Install({
 
                 {environment.allowedOrigins.length > 0 ? (
                   <p className="dsh-hint" style={{ marginTop: 6 }}>
-                    Open picker uses the first allowed origin:{" "}
+                    The picker opens your first allowed address:{" "}
                     <code>{environment.allowedOrigins[0]}</code>
                   </p>
                 ) : null}
@@ -232,7 +233,7 @@ async function Install({
                     name="origin"
                     type="url"
                     required
-                    aria-label="Origin to allow"
+                    aria-label="App address to allow"
                     placeholder="https://app.example.com"
                     className="dsh-input"
                   />
@@ -240,7 +241,7 @@ async function Install({
                     className="dsh-btn dsh-btn-light dsh-btn-sm"
                     pendingLabel="Allowing…"
                   >
-                    Allow
+                    Allow address
                   </SubmitButton>
                 </form>
               </div>
@@ -251,17 +252,18 @@ async function Install({
                 02
               </span>
               <div className="dsh-step-body">
-                <h3>Start the runtime in your app</h3>
+                <h3>Install the SDK in your app</h3>
                 <p>
                   Install <code>@mavcue/sdk</code> (<code>npm install @mavcue/sdk</code>),
                   paste the component from the code panel into your app, and
                   render <code>&lt;MavcueTour /&gt;</code> once in your root
-                  layout. It fetches published tours, matches the current route,
-                  renders the tour and accepts picker handoffs.
+                  layout. It loads your published tours and lets the picker open
+                  inside your app.
                 </p>
                 <p className="dsh-hint">
                   The <b>{environmentMeta.label.toLowerCase()}</b> key is already
-                  in the snippet. Switch environments in the rail and it follows.
+                  in the snippet. Switch environments in the sidebar and it
+                  follows.
                 </p>
               </div>
             </div>
@@ -271,13 +273,14 @@ async function Install({
                 {hasSteps ? <Check /> : "03"}
               </span>
               <div className="dsh-step-body">
-                <h3>Pick real elements in your app</h3>
+                <h3>Pick elements in your app</h3>
                 <p>
-                  Opens your app at the first allowed origin with a 30-minute
-                  picker session. Hover to highlight, click to select (or
-                  Alt+click a parent section), then save the step. Navigate
-                  routes, pick another element, or switch to Interact to open
-                  menus and modals. The picker stays armed until you close it.
+                  Opens your app at the first allowed address with a 30-minute
+                  picker session. Hover to highlight an element, click to select
+                  it, or Alt+click to choose a parent section. You can move
+                  between pages, pick several steps, and switch to Interact to
+                  open menus or modals. The picker stays active until you close
+                  it.
                 </p>
 
                 <div
@@ -352,15 +355,15 @@ async function Install({
                       borderColor: "rgba(255,255,255,.16)",
                     }}
                   >
-                    Public key, not a secret
+                    Install key, safe to share
                   </span>
                 </>
               }
             />
 
             <p className="dsh-hint" style={{ marginTop: 10 }}>
-              The runtime only ever receives published snapshots. The origin
-              allow-list decides which sites may load them.{" "}
+              Your app only receives published tours, and only from allowed
+              addresses.{" "}
               <Link href="/dashboard/guide#install" className="dsh-link">
                 Full guide
                 <ArrowRight aria-hidden />

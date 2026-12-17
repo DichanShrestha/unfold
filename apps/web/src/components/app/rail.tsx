@@ -33,7 +33,7 @@ const resources: RailSection = {
     ...(demoUrl
       ? [
           {
-            label: "Demo app",
+            label: "Example app",
             href: demoUrl,
             icon: "demo" as const,
             external: true,

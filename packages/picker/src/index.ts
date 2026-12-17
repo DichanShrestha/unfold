@@ -21,8 +21,10 @@ export {
 export { buildCandidates, createSelection } from "./capture";
 export {
   fetchPickerSession,
+  removePickerSelection,
   submitPickerSelection,
   type PickerSessionInfo,
   type PickerSubmitResult,
+  type PickerUndoResult,
 } from "./client";
 export { startPicker, type PickerHandle, type StartPickerOptions } from "./overlay";

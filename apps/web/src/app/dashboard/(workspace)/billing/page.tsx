@@ -92,7 +92,7 @@ function planStatus(
       return {
         label: "Trial ended",
         tone: "amber",
-        detail: `Your ${trialLabel} ended on ${formatDate(trialEndsAt)}. Add a payment method to keep tours running — nothing has been deleted.`,
+        detail: `Your ${trialLabel} ended on ${formatDate(trialEndsAt)}. Add a payment method to keep tours running — your projects and tours are safe.`,
         action: "start",
         actionLabel: "Add payment method",
       };
@@ -156,7 +156,7 @@ function planStatus(
         label: "On hold",
         tone: "amber",
         detail:
-          "The trial ended without a payment method, so billing paused instead of charging you. Add one to reactivate the plan.",
+          "Your trial ended without a payment method, so billing is paused. Add one to turn tours back on.",
         action: "portal",
         actionLabel: "Add payment method",
       };
@@ -166,7 +166,7 @@ function planStatus(
         label: "Past due",
         tone: "danger",
         detail:
-          "A renewal payment failed. Update the payment method to keep the plan — nothing else changes.",
+          "A renewal payment didn't go through. Update your payment method to keep tours running.",
         action: "portal",
         actionLabel: "Update payment method",
       };
@@ -176,7 +176,7 @@ function planStatus(
         label: "Starting",
         tone: "amber",
         detail:
-          "Checkout is still confirming. This page updates as soon as Dodo reports the subscription.",
+          "Checkout is still confirming. This page updates as soon as your payment is confirmed.",
         action: "portal",
         actionLabel: "Open billing",
       };
@@ -258,12 +258,12 @@ async function Billing({
     <>
       <PageHead
         title="Billing"
-        description="One plan, one price, every workspace feature included. Payment, tax and receipts are handled by Dodo Payments."
+        description="One simple monthly plan with every feature included. Payments, tax, and receipts are handled securely by Dodo Payments."
         meta={
           <span className="dsh-meta">
             <span>{pricing.planName} plan</span>
             <span>{activeUsersLabel} monthly active users</span>
-            <span className="dsh-meta-mono">Dodo Payments</span>
+            <span>Billed through Dodo Payments</span>
           </span>
         }
       />
@@ -277,14 +277,14 @@ async function Billing({
       {checkout === "return" && !syncFailed && !state.subscription ? (
         <p className="dsh-billing-notice is-quiet" role="status">
           Checkout returned without a subscription. If you completed a purchase,
-          it will appear here as soon as Dodo confirms it.
+          it will appear here as soon as your payment is confirmed.
         </p>
       ) : null}
 
       {checkout === "return" && syncFailed ? (
         <p className="dsh-billing-notice is-amber" role="status">
           Checkout returned, but the subscription has not reached us yet. It will
-          appear here as soon as Dodo confirms it — refresh in a minute.
+          appear here as soon as your payment is confirmed — refresh in a minute.
         </p>
       ) : null}
 
@@ -297,8 +297,8 @@ async function Billing({
       {!entitled ? (
         <p className="dsh-billing-notice is-amber" role="status">
           {state.trialEndsAt && !state.subscription
-            ? `Tours are paused. Your ${trialLabel} has ended, so visitors are shown no tours until you add a payment method. Nothing is deleted: projects, flows, published versions and analytics are all still here.`
-            : "Tours are paused. This workspace has no active plan, so visitors are shown no tours until one is started. Nothing is deleted: projects, flows, published versions and analytics are all still here."}
+            ? `Tours are paused. Your ${trialLabel} has ended, so visitors won't see tours until you add a payment method. Nothing is deleted: your projects, tours, and results are all still here.`
+            : "Tours are paused. This workspace has no active plan, so visitors won't see tours until one is started. Nothing is deleted: your projects, tours, and results are all still here."}
         </p>
       ) : null}
 
@@ -342,8 +342,8 @@ async function Billing({
               keep tours running.
             </li>
             <li>
-              <b>Cards stay on Dodo.</b> Mavcue stores the subscription status,
-              never payment details.
+              <b>Payment details stay with Dodo.</b> Mavcue never stores your
+              card information.
             </li>
             <li>
               <b>Tax is calculated at checkout</b> for your billing country.
@@ -376,13 +376,12 @@ async function Billing({
 
           <p className="dsh-billing-detail">
             {usage.overLimit
-              ? `The limit is reached. New tours pause until ${formatDate(usage.resetsAt)}; visitors already in a tour keep it. Nothing is charged as overage.`
+              ? `The limit is reached. New tours pause until ${formatDate(usage.resetsAt)}; visitors already in a tour keep it. You will never be charged overage.`
               : `People who saw a tour in ${usage.label}, counted once each. The counter resets on ${formatDate(usage.resetsAt)}.`}
           </p>
 
           <p className="dsh-billing-note">
-            One person counts once, even across projects. Environments are not
-            counted separately.
+            One person counts once, even across projects and environments.
           </p>
         </section>
       </div>
@@ -391,7 +390,7 @@ async function Billing({
         <SectionHead
           id="included-heading"
           title="Included in the plan"
-          aside="No add-ons, no seats to buy"
+          aside="Every feature, one price"
         />
 
         <div className="dsh-card dsh-billing-included">
@@ -412,11 +411,9 @@ async function Billing({
           </ul>
 
           <div className="dsh-billing-footer">
-            <p>
-              Questions about a bill? Reply to any receipt from Dodo Payments.
-            </p>
+            <p>Questions about a bill? Reply to any receipt from Dodo Payments.</p>
             <Link href="/pricing" className="dsh-link">
-              See the public pricing page
+              See pricing
               <ArrowUpRight aria-hidden />
             </Link>
           </div>

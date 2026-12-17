@@ -103,7 +103,7 @@ export function getSetupChecks(project: ProjectDetail, flows: DraftFlowSummary[]
   const checks = [
     {
       key: "origin",
-      label: "Origin allowed",
+      label: "App address allowed",
       done: originConfigured,
       section: "install",
     },

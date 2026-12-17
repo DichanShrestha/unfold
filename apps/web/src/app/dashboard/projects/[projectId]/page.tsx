@@ -88,7 +88,7 @@ async function Overview({
 
       <PageHead
         title={project.name}
-        description="One project is one product surface. Connect it once, then build and publish the tours your new users see."
+        description="Connect your app, pick real elements, and publish tours for your new users. Everything here is scoped to the environment you select."
         meta={
           <span className="dsh-meta">
             <span className="dsh-meta-mono">/{project.slug}</span>
@@ -135,7 +135,7 @@ async function Overview({
       {picker === "no_app_origin" ? (
         <ActionToast
           key={`picker-error-${t ?? ""}`}
-          message="Add your app's origin on Install before opening the picker. The origin must match the app running the SDK exactly, including scheme and port."
+          message="Add your app's address on Install before opening the picker. It must match your running app exactly, including https:// or http:// and any port."
           tone="error"
           clearKeys={["picker", "t"]}
           timeout={7000}
@@ -168,8 +168,8 @@ async function Overview({
       <section className="dsh-block" aria-labelledby="surfaces-heading">
         <SectionHead
           id="surfaces-heading"
-          title="Surfaces"
-          aside="Install, publish, deliver"
+          title="Set up and publish"
+          aside="Install, pick, and deliver tours"
         />
 
         <div className="dsh-grid-projects">
@@ -183,13 +183,13 @@ async function Overview({
               </span>
               <span className="dsh-card-stat">
                 {originCount > 0
-                  ? `${originCount} origin${originCount === 1 ? "" : "s"}`
+                  ? `${originCount} allowed address${originCount === 1 ? "" : "es"}`
                   : "Not connected"}
               </span>
             </div>
             <p className="dsh-surface-desc">
-              The public key, the origins allowed to load it, and the snippet
-              that starts the runtime.
+              Copy your install key, allow your app&apos;s address, and add the
+              snippet to your app.
             </p>
             <span className="dsh-project-foot">
               <span>{apiOrigin.replace(/^https?:\/\//, "")}</span>
@@ -214,8 +214,8 @@ async function Overview({
             </div>
             <p className="dsh-surface-desc">
               {flows.length === 0
-                ? "No tours yet. Pick the first element in your app and the draft appears here."
-                : "Drafts, versions and the live funnel for every tour in this environment."}
+                ? "No tours yet. Pick the first element in your app and your draft will appear here."
+                : "Pick elements in your app, edit the copy, and publish when the tour is ready."}
             </p>
             <span className="dsh-project-foot">
               <span>
@@ -243,11 +243,11 @@ async function Overview({
               </span>
             </div>
             <p className="dsh-surface-desc">
-              What each environment serves, which origins may load it, and how
-              rollback moves the live pointer.
+              See which version each environment is serving and which app
+              addresses are allowed to load it.
             </p>
             <span className="dsh-project-foot">
-              <span>Published snapshots only</span>
+              <span>Published versions only</span>
               <span className="dsh-project-open">
                 Open delivery
                 <ArrowRight aria-hidden />
@@ -262,7 +262,7 @@ async function Overview({
           id="live-heading"
           title="Live tours"
           count={`${ENVIRONMENT_META[environment.kind].label} · ${liveTourList.length}`}
-          aside="Numbers come from the runtime, per environment"
+          aside="Visitor activity for the selected environment"
         />
 
         {liveTourList.length === 0 ? (
@@ -270,10 +270,13 @@ async function Overview({
             <span className="dsh-empty-mark" aria-hidden>
               <Sparkles />
             </span>
-            <h2>Nothing is live in {ENVIRONMENT_META[environment.kind].label}</h2>
+            <h2>No live tours in {ENVIRONMENT_META[environment.kind].label}</h2>
             <p>
-              Publish a tour from Tours and the next delivery request picks it
-              up. {environment.kind === "DEVELOPMENT" ? "Switch environment in the rail to check the others." : "Use the environment selector in the rail to compare."}
+              Publish a tour from Tours and visitors will see it on their next
+              visit.{" "}
+              {environment.kind === "DEVELOPMENT"
+                ? "Use the environment picker in the sidebar to check the others."
+                : "Use the environment picker in the sidebar to compare."}
             </p>
             <Link
               href={projectPath(project.id, "tours")}
@@ -352,10 +355,9 @@ async function Overview({
           <div>
             <h3>Delete this project</h3>
             <p>
-              Permanently remove this project and all of its environments,
-              public keys, drafts, published tour versions, runs and events.
-              Your published tours stop being delivered immediately. This
-              cannot be undone.
+              Permanently remove this project, its environments, keys, drafts,
+              published tours, and results. Any live tours stop immediately.
+              This cannot be undone.
             </p>
           </div>
           {canDelete ? (

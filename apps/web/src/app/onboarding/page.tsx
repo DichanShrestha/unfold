@@ -47,9 +47,8 @@ export default function OnboardingPage() {
             <Eyebrow>New workspace</Eyebrow>
             <h1 className="dsh-auth-title">Create your workspace</h1>
             <p className="dsh-auth-lede">
-              A workspace holds your projects, their environments and their
-              tours. Next you&apos;ll create a project, then copy the runtime
-              snippet into your app.
+              A workspace is where your projects and tours live. Next,
+              you&apos;ll create a project and connect your app.
             </p>
 
             <div className="dsh-auth-form">
@@ -62,19 +61,19 @@ export default function OnboardingPage() {
           <div className="dsh-auth-points-inline">
             <span>
               <Check aria-hidden />
-              Dev, staging and production environments
+              Separate development, staging, and production versions
             </span>
             <span>
               <Crosshair aria-hidden />
-              Pick real elements in your app
+              Pick real elements right in your app
             </span>
             <span>
               <KeyRound aria-hidden />
-              Public keys with origin allow-lists
+              Install keys limited to your app&apos;s address
             </span>
             <span>
               <Rocket aria-hidden />
-              Immutable publishes with rollback
+              Safe publishing with version history
             </span>
           </div>
         </main>

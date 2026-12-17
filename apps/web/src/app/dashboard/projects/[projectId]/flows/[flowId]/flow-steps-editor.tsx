@@ -23,6 +23,7 @@ export type EditorStep = {
   completionRoute: string;
   routePattern: string;
   targetSelector: string | null;
+  targetLabel: string;
   health?: string;
   showProgress: boolean;
   updatedAt: string;
@@ -38,7 +39,25 @@ type StepValues = {
   showProgress: boolean;
 };
 
-const placements = ["auto", "top", "bottom", "left", "right", "center"];
+const placements = [
+  { value: "auto", label: "Automatic" },
+  { value: "top", label: "Above" },
+  { value: "bottom", label: "Below" },
+  { value: "left", label: "Left" },
+  { value: "right", label: "Right" },
+  { value: "center", label: "Centered" },
+];
+
+function healthLabel(health: string): string {
+  switch (health) {
+    case "stable":
+      return "Target found";
+    case "fragile":
+      return "Fragile target";
+    default:
+      return "Check target";
+  }
+}
 
 function valuesFor(step: EditorStep): StepValues {
   return {
@@ -67,13 +86,13 @@ function valuesMatch(a: StepValues, b: StepValues): boolean {
 function completionLabel(values: StepValues): string {
   switch (values.completionType) {
     case "target_click":
-      return "Target click";
+      return "Clicks the highlighted element";
     case "event":
-      return `Event ${values.completionEvent || "—"}`;
+      return `App event · ${values.completionEvent || "not set"}`;
     case "route_reached":
-      return `Reach ${values.completionRoute || "—"}`;
+      return `Reaches ${values.completionRoute || "a page"}`;
     default:
-      return "Next button";
+      return "Clicks Next";
   }
 }
 
@@ -186,13 +205,19 @@ export function FlowStepsEditor({
                 <span className="dsh-editor-index" aria-hidden>
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <h3>{value.title.trim() || "Untitled step"}</h3>
-                <code className="dsh-editor-route">{step.routePattern}</code>
-                {step.health ? (
-                  <span className="dsh-chip is-quiet">
-                    {step.health.replace("_", " ")}
-                  </span>
-                ) : null}
+                <div className="dsh-editor-heading">
+                  <h3>
+                    {value.title.trim() ||
+                      step.targetLabel ||
+                      `Step ${index + 1}`}
+                  </h3>
+                  <p className="dsh-editor-target">
+                    <span>{step.targetLabel || "Target element"}</span>
+                    <code className="dsh-editor-route">
+                      {step.routePattern}
+                    </code>
+                  </p>
+                </div>
                 {dirty ? (
                   <span className="dsh-chip is-amber">Unsaved</span>
                 ) : null}
@@ -249,14 +274,16 @@ export function FlowStepsEditor({
                     update(index, { title: event.target.value })
                   }
                   maxLength={120}
-                  placeholder="What should the visitor notice?"
+                  placeholder={
+                    step.targetLabel || "What should the visitor notice?"
+                  }
                   className="dsh-input"
                   autoComplete="off"
                 />
               </label>
 
               <label className="dsh-field" htmlFor={`${fieldId}-body`}>
-                <span className="dsh-label">Body</span>
+                <span className="dsh-label">Message</span>
                 <textarea
                   id={`${fieldId}-body`}
                   name={`body_${index}`}
@@ -284,8 +311,8 @@ export function FlowStepsEditor({
                     className="dsh-select"
                   >
                     {placements.map((placement) => (
-                      <option key={placement} value={placement}>
-                        {placement}
+                      <option key={placement.value} value={placement.value}>
+                        {placement.label}
                       </option>
                     ))}
                   </select>
@@ -314,7 +341,7 @@ export function FlowStepsEditor({
 
               <div className="dsh-rules">
                 <label className="dsh-field" htmlFor={`${fieldId}-completion`}>
-                  <span className="dsh-label">Completes on</span>
+                  <span className="dsh-label">Completes when</span>
                   <select
                     id={`${fieldId}-completion`}
                     name={`completionType_${index}`}
@@ -326,15 +353,15 @@ export function FlowStepsEditor({
                     }
                     className="dsh-select"
                   >
-                    <option value="button">Next button</option>
+                    <option value="button">The visitor clicks Next</option>
                     <option
                       value="target_click"
                       disabled={!step.targetSelector}
                     >
-                      Click the target
+                      The highlighted element is clicked
                     </option>
-                    <option value="event">App event</option>
-                    <option value="route_reached">Reach a route</option>
+                    <option value="event">Your app sends an event</option>
+                    <option value="route_reached">The visitor reaches a page</option>
                   </select>
                 </label>
 
@@ -380,25 +407,41 @@ export function FlowStepsEditor({
 
                 <p className="dsh-rules-note">
                   {value.completionType === "button"
-                    ? "Next button waits for the visitor. They control when the tour moves on."
+                    ? "Waits for the visitor to click Next, so they move at their own pace."
                     : value.completionType === "target_click"
                       ? "Completes when the visitor clicks the highlighted element."
                       : value.completionType === "event"
-                        ? "Completes when your app dispatches this onboarding:event."
-                        : "Completes when the visitor lands on this path."}
+                        ? "Completes when your app sends this event."
+                        : "Completes when the visitor lands on this page path."}
                 </p>
               </div>
             </div>
 
             <div className="dsh-editor-foot">
-              <code className="dsh-editor-selector">
-                {step.targetSelector ?? "No selector"}
-              </code>
-              <span className="dsh-editor-meta">
-                {step.type === "welcome_modal" ? "Welcome modal" : "Spotlight"}
-                {" · "}
-                {completionLabel(value)}
-              </span>
+              <div className="dsh-editor-summary">
+                <span className="dsh-editor-target-name">
+                  {step.targetLabel || "Element"}
+                </span>
+                <span className="dsh-editor-meta">
+                  {step.type === "welcome_modal" ? "Welcome modal" : "Spotlight"}
+                  {" · "}
+                  {completionLabel(value)}
+                </span>
+              </div>
+
+              {step.targetSelector || step.health ? (
+                <details className="dsh-editor-tech">
+                  <summary>Element details</summary>
+                  <div className="dsh-editor-tech-body">
+                    {step.targetSelector ? (
+                      <code>{step.targetSelector}</code>
+                    ) : null}
+                    {step.health ? (
+                      <span>{healthLabel(step.health)}</span>
+                    ) : null}
+                  </div>
+                </details>
+              ) : null}
             </div>
 
             <details className="dsh-editor-delete">
@@ -408,8 +451,8 @@ export function FlowStepsEditor({
               </summary>
               <div className="dsh-editor-delete-body">
                 <p>
-                  Removes step {index + 1} from the draft. Published versions
-                  keep their snapshot.
+                  Removes this step from the draft. A published tour keeps its
+                  last published version.
                 </p>
                 <button
                   type="button"

@@ -87,9 +87,9 @@ export default function PricingPage() {
                     {activeUsersLabel} monthly active users
                   </span>
                   <p>
-                    Counted once per person per month, per environment. Past the
-                    limit, new tours pause until the month resets — no overage
-                    charges.
+                    Counted once per person per month across your workspace. Past
+                    the limit, new tours pause until the month resets — no
+                    overage charges.
                   </p>
                 </div>
               </div>

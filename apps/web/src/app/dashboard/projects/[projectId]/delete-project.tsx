@@ -146,9 +146,9 @@ function DeleteProjectDialog({
               Delete project
             </h2>
             <p id="delete-project-modal-desc" className="dsh-modal-desc">
-              This permanently deletes <strong>{projectName}</strong> and every
-              environment, public key, draft, published tour version, run and
-              event in it. This cannot be undone.
+              This permanently deletes <strong>{projectName}</strong> and all of
+              its environments, install keys, drafts, published tours, and
+              results. Live tours stop immediately. This cannot be undone.
             </p>
           </div>
           <button
@@ -188,8 +188,8 @@ function DeleteProjectDialog({
                 aria-describedby="delete-project-hint"
               />
               <p className="dsh-hint" id="delete-project-hint">
-                This action is permanent. Active tours for this project stop
-                being delivered immediately.
+                This cannot be undone. Tours in this project stop for visitors
+                right away.
               </p>
             </div>
           </div>

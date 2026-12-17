@@ -4239,3 +4239,315 @@ a.dsh-progress-item.is-next:hover {
     border-top: 1px solid var(--d-line);
   }
 }
+
+/* --------------------------------------------------------- production polish */
+
+.dsh-page-desc {
+  max-width: 600px;
+  font-size: 14px;
+}
+
+.dsh-section-title {
+  font-size: 14px;
+  letter-spacing: -0.015em;
+}
+
+.dsh-section-aside {
+  max-width: 420px;
+  line-height: 1.45;
+}
+
+.dsh-block {
+  margin-top: 28px;
+}
+
+.dsh-block .dsh-section-head {
+  margin-top: 0;
+}
+
+.dsh-steps {
+  padding: 0;
+}
+
+/* Tours list: the picked target is part of the step's identity. */
+.dsh-step-target {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--d-brand);
+}
+
+.dsh-step-meta {
+  max-width: 42%;
+}
+
+.dsh-step-tech {
+  max-width: 100%;
+  font-size: 10.5px;
+  color: var(--d-soft);
+}
+
+.dsh-step-tech summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+  transition: color 0.14s ease;
+}
+
+.dsh-step-tech summary::-webkit-details-marker {
+  display: none;
+}
+
+.dsh-step-tech summary::before {
+  content: "▸";
+  font-size: 9px;
+}
+
+.dsh-step-tech[open] summary::before {
+  content: "▾";
+}
+
+.dsh-step-tech summary:hover {
+  color: var(--d-ink);
+}
+
+.dsh-step-tech code {
+  display: block;
+  max-width: 280px;
+  margin-top: 4px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(10, 10, 12, 0.04);
+  color: var(--d-muted);
+  font-family: var(--d-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Version history stays available without competing with the live tour. */
+.dsh-versions {
+  border-top: 1px solid var(--d-line);
+}
+
+.dsh-versions summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--d-muted);
+  user-select: none;
+  transition: color 0.14s ease;
+}
+
+.dsh-versions summary::-webkit-details-marker {
+  display: none;
+}
+
+.dsh-versions summary:hover {
+  color: var(--d-ink);
+}
+
+.dsh-versions summary svg {
+  width: 12px;
+  height: 12px;
+  color: var(--d-soft);
+}
+
+.dsh-versions summary::after {
+  content: "▸";
+  margin-left: auto;
+  color: var(--d-soft);
+  font-size: 9px;
+}
+
+.dsh-versions[open] summary::after {
+  content: "▾";
+}
+
+.dsh-versions-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 0 16px 12px;
+}
+
+/* Editor step header: title first, target and page second, status last. */
+.dsh-editor-head {
+  align-items: flex-start;
+  padding: 12px 16px;
+}
+
+.dsh-editor-head-main {
+  align-items: flex-start;
+  flex: 1;
+  flex-wrap: nowrap;
+}
+
+.dsh-editor-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.dsh-editor-heading h3 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-editor-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--d-brand);
+}
+
+.dsh-editor-route {
+  color: var(--d-soft);
+  font-family: var(--d-mono);
+  font-size: 10px;
+}
+
+.dsh-editor-body {
+  gap: 14px;
+  padding: 16px;
+}
+
+.dsh-editor-foot {
+  align-items: flex-start;
+  padding: 10px 16px;
+}
+
+.dsh-editor-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.dsh-editor-target-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--d-muted);
+}
+
+.dsh-editor-meta {
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 10.5px;
+}
+
+.dsh-editor-tech {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dsh-editor-tech summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 10.5px;
+  color: var(--d-soft);
+  text-align: right;
+  transition: color 0.14s ease;
+}
+
+.dsh-editor-tech summary::-webkit-details-marker {
+  display: none;
+}
+
+.dsh-editor-tech summary:hover {
+  color: var(--d-ink);
+}
+
+.dsh-editor-tech-body {
+  display: flex;
+  max-width: 420px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.dsh-editor-tech-body code {
+  max-width: 100%;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(10, 10, 12, 0.04);
+  color: var(--d-muted);
+  font-family: var(--d-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.dsh-editor-tech-body span {
+  font-size: 10.5px;
+  color: var(--d-soft);
+}
+
+.dsh-editor-delete summary {
+  padding: 10px 16px;
+}
+
+.dsh-editor-delete-body {
+  padding: 11px 16px;
+}
+
+.dsh-rules {
+  gap: 12px;
+  padding: 14px;
+}
+
+.dsh-save-dock {
+  padding: 12px 16px;
+}
+
+@media (max-width: 700px) {
+  .dsh-step-meta {
+    max-width: 100%;
+  }
+
+  .dsh-step-tech {
+    align-self: flex-start;
+  }
+
+  .dsh-step-tech code {
+    max-width: 100%;
+  }
+
+  .dsh-editor-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dsh-editor-tech summary {
+    text-align: left;
+  }
+
+  .dsh-editor-tech-body {
+    align-items: flex-start;
+    max-width: 100%;
+  }
+
+  .dsh-editor-heading h3 {
+    white-space: normal;
+  }
+}

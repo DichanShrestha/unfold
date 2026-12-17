@@ -3,6 +3,7 @@ import {
   placementSchema,
   publishedFlowDefinitionSchema,
   routeMatchSchema,
+  suggestedStepTitle,
   type FlowStep,
 } from "@onboarding/schemas";
 import { z } from "zod";
@@ -93,7 +94,10 @@ function toFlowStep(step: DraftStep, index: number): FlowStep {
       step.type === "tooltip" || step.type === "spotlight_tooltip"
         ? "spotlight_tooltip"
         : "welcome_modal",
-    title: step.title ?? `Step ${index + 1}`,
+    title:
+      step.title?.trim() ||
+      suggestedStepTitle(metadata.element) ||
+      `Step ${index + 1}`,
     body: step.body ?? undefined,
     placement: placement.success ? placement.data : "auto",
     presentation: {
