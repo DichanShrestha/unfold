@@ -302,6 +302,28 @@ async function main() {
     clickNoTarget,
   );
 
+  const presentationBuilt = build([
+    draftStep({
+      presentation: {
+        backdrop: "strong",
+        showArrow: false,
+        showProgress: false,
+        dismissible: false,
+      },
+    }),
+  ]);
+  const presentation = presentationBuilt.ok
+    ? presentationBuilt.definition.steps[0]?.presentation
+    : undefined;
+  check(
+    "presentation settings survive publishing",
+    presentation?.backdrop === "strong" &&
+      presentation.showArrow === false &&
+      presentation.showProgress === false &&
+      presentation.dismissible === false,
+    presentation,
+  );
+
   console.log("\nConcurrency guard:");
 
   const guarded = await prisma.flowStep.findFirstOrThrow({

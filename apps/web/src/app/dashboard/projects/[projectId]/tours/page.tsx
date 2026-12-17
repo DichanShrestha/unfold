@@ -234,6 +234,11 @@ async function Tours({
                       ) : (
                         <span className="dsh-chip">draft</span>
                       )}
+                      {flow.hasDraftChanges ? (
+                        <span className="dsh-chip is-amber">
+                          unpublished changes
+                        </span>
+                      ) : null}
                       <span className="dsh-section-count">
                         {flow.steps.length} step
                         {flow.steps.length === 1 ? "" : "s"}
@@ -288,17 +293,31 @@ async function Tours({
                             <span className="dsh-step-index" aria-hidden>
                               {step.position + 1}
                             </span>
-                            <code className="dsh-step-selector">
-                              {step.targetSelector}
-                            </code>
-                            <code className="dsh-step-route">
-                              {step.routePattern}
-                            </code>
-                            {metadata.health ? (
-                              <span className="dsh-chip is-quiet">
-                                {metadata.health.replace("_", " ")}
-                              </span>
-                            ) : null}
+                            <div className="dsh-step-main">
+                              <p className="dsh-step-title">
+                                {step.title?.trim() || "Untitled step"}
+                              </p>
+                              {step.body?.trim() ? (
+                                <p className="dsh-step-body">{step.body}</p>
+                              ) : (
+                                <p className="dsh-step-body is-empty">
+                                  No body copy yet
+                                </p>
+                              )}
+                            </div>
+                            <div className="dsh-step-meta">
+                              <code className="dsh-step-route">
+                                {step.routePattern}
+                              </code>
+                              <code className="dsh-step-selector">
+                                {step.targetSelector ?? "No selector"}
+                              </code>
+                              {metadata.health ? (
+                                <span className="dsh-chip is-quiet">
+                                  {metadata.health.replace("_", " ")}
+                                </span>
+                              ) : null}
+                            </div>
                           </li>
                         );
                       })}

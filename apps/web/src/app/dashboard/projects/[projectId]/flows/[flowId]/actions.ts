@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { normalizeRoute } from "@onboarding/schemas";
+import type { Prisma } from "@/generated/prisma/client";
 import { requireUser } from "@/lib/auth";
 import { deleteStepAndCompact, moveStepWithinFlow } from "@/lib/builder";
 import { getDb } from "@/lib/db";
@@ -28,10 +29,17 @@ const COMPLETIONS = new Set([
 
 const EVENT_NAME_PATTERN = /^[A-Za-z0-9_.:-]{1,120}$/;
 
-function flowPath(projectId: string, flowId: string, message: string) {
+function flowPath(
+  projectId: string,
+  flowId: string,
+  message: string,
+  hash?: string,
+) {
   // The timestamp remounts the toast even when the same message appears twice
   // in a row, such as deleting two steps back to back.
-  return `/dashboard/projects/${projectId}/flows/${flowId}?${message}&t=${Date.now()}`;
+  return `/dashboard/projects/${projectId}/flows/${flowId}?${message}&t=${Date.now()}${
+    hash ? `#${hash}` : ""
+  }`;
 }
 
 function revalidate(projectId: string, flowId: string) {
@@ -152,123 +160,313 @@ export async function openPreview(input: {
   return { ok: true, url: session.demoUrl };
 }
 
-export async function updateStep(formData: FormData) {
-  const user = await requireUser();
-  const projectId = String(formData.get("projectId") ?? "");
-  const flowId = String(formData.get("flowId") ?? "");
-  const stepId = String(formData.get("stepId") ?? "");
-  const title = String(formData.get("title") ?? "").trim();
-  const body = String(formData.get("body") ?? "").trim();
-  const placement = String(formData.get("placement") ?? "auto");
-  const showProgress = formData.get("showProgress") === "on";
-  const completionType = String(formData.get("completionType") ?? "button");
-  const completionEvent = String(formData.get("completionEvent") ?? "").trim();
-  const completionRoute = String(formData.get("completionRoute") ?? "").trim();
-  const expectedUpdatedAt = String(formData.get("expectedUpdatedAt") ?? "");
+type StepFormValues = {
+  title: string;
+  body: string;
+  placement: string;
+  showProgress: boolean;
+  completionType: string;
+  completionEvent: string;
+  completionRoute: string;
+};
 
-  if (!projectId || !flowId || !stepId) {
-    redirect("/dashboard");
+type StepForBulkSave = {
+  id: string;
+  position: number;
+  routePattern: string;
+  targetSelector: string | null;
+  title: string | null;
+  body: string | null;
+  placement: string;
+  completionType: string;
+  completionEvent: string | null;
+  completionRoute: string | null;
+  presentation: unknown;
+  updatedAt: Date;
+};
+
+class StaleBulkSaveError extends Error {}
+
+function readStepForm(formData: FormData, index: number): StepFormValues {
+  return {
+    title: String(formData.get(`title_${index}`) ?? "").trim(),
+    body: String(formData.get(`body_${index}`) ?? "").trim(),
+    placement: String(formData.get(`placement_${index}`) ?? "auto"),
+    showProgress: formData
+      .getAll(`showProgress_${index}`)
+      .includes("true"),
+    completionType: String(
+      formData.get(`completionType_${index}`) ?? "button",
+    ),
+    completionEvent: String(
+      formData.get(`completionEvent_${index}`) ?? "",
+    ).trim(),
+    completionRoute: String(
+      formData.get(`completionRoute_${index}`) ?? "",
+    ).trim(),
+  };
+}
+
+/** The same rules the publish builder enforces, reported against a step number. */
+function validateStepValues(
+  values: StepFormValues,
+  step: StepForBulkSave,
+  stepNumber: number,
+): string | null {
+  if (values.title.length > 120) {
+    return `Step ${stepNumber}: title is too long.`;
   }
 
-  if (title.length > 120) {
-    redirect(flowPath(projectId, flowId, "error=Title+is+too+long"));
+  if (values.body.length > 600) {
+    return `Step ${stepNumber}: body is too long.`;
   }
 
-  if (body.length > 600) {
-    redirect(flowPath(projectId, flowId, "error=Body+is+too+long"));
+  if (!PLACEMENTS.has(values.placement)) {
+    return `Step ${stepNumber}: unknown placement.`;
   }
 
-  if (!PLACEMENTS.has(placement)) {
-    redirect(flowPath(projectId, flowId, "error=Unknown+placement"));
+  if (!COMPLETIONS.has(values.completionType)) {
+    return `Step ${stepNumber}: unknown completion rule.`;
   }
 
-  if (!COMPLETIONS.has(completionType)) {
-    redirect(flowPath(projectId, flowId, "error=Unknown+completion+rule"));
+  if (
+    values.completionType === "event" &&
+    !EVENT_NAME_PATTERN.test(values.completionEvent)
+  ) {
+    return `Step ${stepNumber}: an event step needs an event name like project_created.`;
   }
 
-  if (completionType === "event" && !EVENT_NAME_PATTERN.test(completionEvent)) {
-    redirect(
-      flowPath(
-        projectId,
-        flowId,
-        "error=An+event+step+needs+an+event+name+like+project_created",
-      ),
-    );
+  if (values.completionType === "target_click" && !step.targetSelector) {
+    return `Step ${stepNumber}: click completion needs a target element.`;
   }
 
-  const step = await stepForUser({ userId: user.id, projectId, flowId, stepId });
-
-  if (!step) {
-    redirect(flowPath(projectId, flowId, "error=Step+not+found"));
-  }
-
-  if (stepIsStale(step, expectedUpdatedAt)) {
-    redirect(flowPath(projectId, flowId, STALE_STEP));
-  }
-
-  if (completionType === "target_click" && !step.targetSelector) {
-    redirect(
-      flowPath(
-        projectId,
-        flowId,
-        "error=Click+completion+needs+a+step+with+a+target+element",
-      ),
-    );
-  }
-
-  if (completionType === "route_reached") {
-    if (!completionRoute.startsWith("/") || completionRoute.length > 2048) {
-      redirect(
-        flowPath(
-          projectId,
-          flowId,
-          "error=Route+completion+needs+a+path+starting+with+%2F",
-        ),
-      );
+  if (values.completionType === "route_reached") {
+    if (
+      !values.completionRoute.startsWith("/") ||
+      values.completionRoute.length > 2048
+    ) {
+      return `Step ${stepNumber}: route completion needs a path starting with /.`;
     }
 
     if (
-      normalizeRoute(completionRoute) === normalizeRoute(step.routePattern)
+      normalizeRoute(values.completionRoute) ===
+      normalizeRoute(step.routePattern)
     ) {
+      return `Step ${stepNumber}: the completion route must differ from the step route.`;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Saves every step in one transaction.
+ *
+ * The old editor posted one form per step, which meant a page with six steps
+ * was six separate round trips and a partial save could leave the draft in a
+ * mixed state. This action reads the whole form, validates it first, and then
+ * writes only rows whose values actually changed. Every row carries the
+ * `updatedAt` stamp the editor rendered, so a tab that lost the race cannot
+ * overwrite newer edits.
+ */
+export async function saveAllSteps(formData: FormData) {
+  const user = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "");
+  const flowId = String(formData.get("flowId") ?? "");
+  const stepCount = Number(formData.get("stepCount") ?? 0);
+
+  if (!projectId || !flowId) {
+    redirect("/dashboard");
+  }
+
+  if (
+    !Number.isInteger(stepCount) ||
+    stepCount < 1 ||
+    stepCount > 200
+  ) {
+    redirect(flowPath(projectId, flowId, "error=Nothing+to+save"));
+  }
+
+  const flow = await getDb().flow.findFirst({
+    where: {
+      id: flowId,
+      projectId,
+      project: {
+        organization: { memberships: { some: { userId: user.id } } },
+      },
+    },
+    select: {
+      id: true,
+      steps: {
+        orderBy: { position: "asc" },
+        select: {
+          id: true,
+          position: true,
+          routePattern: true,
+          targetSelector: true,
+          title: true,
+          body: true,
+          placement: true,
+          completionType: true,
+          completionEvent: true,
+          completionRoute: true,
+          presentation: true,
+          updatedAt: true,
+        },
+      },
+    },
+  });
+
+  if (!flow) {
+    redirect(flowPath(projectId, flowId, "error=Flow+not+found"));
+  }
+
+  if (flow.steps.length !== stepCount) {
+    redirect(
+      flowPath(
+        projectId,
+        flowId,
+        "error=The+steps+changed+in+another+tab.+Reload+and+edit+them+again.",
+        "flow-steps",
+      ),
+    );
+  }
+
+  const changes: Array<{
+    id: string;
+    stamp: Date | undefined;
+    data: {
+      title: string | null;
+      body: string | null;
+      placement: string;
+      completionType: string;
+      completionEvent: string | null;
+      completionRoute: string | null;
+      presentation: Prisma.InputJsonValue;
+    };
+  }> = [];
+
+  for (let index = 0; index < flow.steps.length; index += 1) {
+    const step = flow.steps[index] as StepForBulkSave;
+    const submittedId = String(formData.get(`stepId_${index}`) ?? "");
+    const expectedUpdatedAt = String(
+      formData.get(`expectedUpdatedAt_${index}`) ?? "",
+    );
+
+    if (submittedId !== step.id || stepIsStale(step, expectedUpdatedAt)) {
       redirect(
         flowPath(
           projectId,
           flowId,
-          "error=The+completion+route+must+differ+from+this+step%27s+route",
+          STALE_STEP,
+          "flow-steps",
         ),
       );
     }
+
+    const values = readStepForm(formData, index);
+    const error = validateStepValues(values, step, index + 1);
+
+    if (error) {
+      redirect(
+        flowPath(
+          projectId,
+          flowId,
+          `error=${encodeURIComponent(error)}`,
+          "flow-steps",
+        ),
+      );
+    }
+
+    const presentation =
+      step.presentation && typeof step.presentation === "object"
+        ? (step.presentation as Record<string, unknown>)
+        : {};
+    const currentShowProgress = presentation.showProgress !== false;
+    const completionEvent =
+      values.completionType === "event" ? values.completionEvent : null;
+    const completionRoute =
+      values.completionType === "route_reached"
+        ? values.completionRoute
+        : null;
+
+    const changed =
+      (values.title || null) !== step.title ||
+      (values.body || null) !== step.body ||
+      values.placement !== step.placement ||
+      values.completionType !== step.completionType ||
+      completionEvent !== step.completionEvent ||
+      completionRoute !== step.completionRoute ||
+      values.showProgress !== currentShowProgress;
+
+    if (!changed) {
+      continue;
+    }
+
+    changes.push({
+      id: step.id,
+      stamp: expectedStamp(expectedUpdatedAt),
+      data: {
+        title: values.title || null,
+        body: values.body || null,
+        placement: values.placement,
+        completionType: values.completionType,
+        completionEvent,
+        completionRoute,
+        presentation: {
+          ...presentation,
+          showProgress: values.showProgress,
+        } as Prisma.InputJsonValue,
+      },
+    });
   }
 
-  const existing =
-    step.presentation && typeof step.presentation === "object"
-      ? (step.presentation as Record<string, unknown>)
-      : {};
+  if (changes.length === 0) {
+    revalidate(projectId, flowId);
+    redirect(flowPath(projectId, flowId, "saved=none", "flow-steps"));
+  }
 
-  const stamp = expectedStamp(expectedUpdatedAt);
-  const updated = await getDb().flowStep.updateMany({
-    where: { id: step.id, ...(stamp ? { updatedAt: stamp } : {}) },
-    data: {
-      title: title.length > 0 ? title : null,
-      body: body.length > 0 ? body : null,
-      placement,
-      completionType,
-      completionEvent:
-        completionType === "event" ? completionEvent : null,
-      completionRoute:
-        completionType === "route_reached" ? completionRoute : null,
-      presentation: { ...existing, showProgress },
-    },
-  });
+  try {
+    await getDb().$transaction(async (transaction) => {
+      for (const change of changes) {
+        const updated = await transaction.flowStep.updateManyAndReturn({
+          where: {
+            id: change.id,
+            ...(change.stamp ? { updatedAt: change.stamp } : {}),
+          },
+          data: change.data,
+          select: { id: true },
+        });
 
-  // Lost the compare-and-swap to a concurrent save: the row changed between
-  // the read above and this write. Refuse rather than overwrite.
-  if (updated.count === 0) {
-    redirect(flowPath(projectId, flowId, STALE_STEP));
+        if (updated.length === 0) {
+          throw new StaleBulkSaveError();
+        }
+      }
+
+      // Deletions and additions touch the flow row; touching it on a bulk save
+      // keeps the "draft is ahead of the live version" check reliable.
+      await transaction.flow.update({
+        where: { id: flow.id },
+        data: { updatedAt: new Date() },
+      });
+    });
+  } catch (error) {
+    if (error instanceof StaleBulkSaveError) {
+      redirect(
+        flowPath(
+          projectId,
+          flowId,
+          "error=One+or+more+steps+changed+in+another+tab.+Reload+and+edit+them+again.",
+          "flow-steps",
+        ),
+      );
+    }
+
+    throw error;
   }
 
   revalidate(projectId, flowId);
-  redirect(flowPath(projectId, flowId, `saved=${stepId}`));
+  redirect(flowPath(projectId, flowId, "saved=all", "flow-steps"));
 }
 
 export async function deleteStep(formData: FormData) {
@@ -300,6 +498,11 @@ export async function deleteStep(formData: FormData) {
   if (!deleted) {
     redirect(flowPath(projectId, flowId, "error=Step+not+found"));
   }
+
+  await getDb().flow.update({
+    where: { id: flowId },
+    data: { updatedAt: new Date() },
+  });
 
   revalidate(projectId, flowId);
   redirect(flowPath(projectId, flowId, "saved=deleted"));

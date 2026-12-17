@@ -96,6 +96,14 @@ function toFlowStep(step: DraftStep, index: number): FlowStep {
     title: step.title ?? `Step ${index + 1}`,
     body: step.body ?? undefined,
     placement: placement.success ? placement.data : "auto",
+    presentation: {
+      ...(step.presentation && typeof step.presentation === "object"
+        ? (step.presentation as Record<string, unknown>)
+        : {}),
+      showProgress:
+        (step.presentation as { showProgress?: boolean } | null)?.showProgress !==
+        false,
+    },
     target: step.targetSelector
       ? {
           route: {

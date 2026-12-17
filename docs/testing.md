@@ -225,9 +225,10 @@ npm run verify:delivery
 
 `verify:builder` publishes in-memory drafts through `buildPublishedDefinition`
 and asserts that a `target_click` step round-trips, an event step keeps its
-name, a route step keeps its path, and that an event without a name, a route
-without a path, a route equal to the step's own route, and a click step without
-a target are all rejected with a readable error.
+name, a route step keeps its path, presentation settings survive publishing,
+and that an event without a name, a route without a path, a route equal to the
+step's own route, and a click step without a target are all rejected with a
+readable error.
 
 `verify:delivery` seeds a flow whose first step is `target_click` and second is
 `event: project_created`, then asserts the published snapshot and the snapshot
@@ -300,14 +301,67 @@ and keeps its value.
 3. Navigate and reload inside the preview tab: the token survives in
    `sessionStorage` and the preview restarts from the draft's first step. Exit
    clears it and returns the tab to the published tour.
-4. Save a step, then re-submit the same form with the previous `updatedAt`
-   (or simply save in a second tab after the first tab saved). The second save
-   is refused with "This step changed in another tab. Reload and edit it again."
-   and the first save stays in place.
+4. Save a step in one tab, then submit an edit from a tab still holding the
+   previous `updatedAt` (or delete/move a step in between). The stale batch is
+   refused with "One or more steps changed in another tab. Reload and edit them
+   again." and no part of it is written.
 
 Observed on the activation flow: the preview rendered "Start with a project
 (draft)" at v3 with no published version created, and a stale re-submit left
 the fresh title untouched.
+
+## Batch step editing and runtime UI
+
+### Automated
+
+```bash
+npm run verify:builder
+npm run typecheck
+npm run lint
+```
+
+`verify:builder` includes a presentation round-trip check: a draft step with
+`{ backdrop: "strong", showArrow: false, showProgress: false, dismissible:
+false }` publishes with those exact values. The existing completion,
+ordering, deletion and CAS checks run unchanged.
+
+### In a real browser
+
+Sandbox editor (`/dashboard/projects/<project>/flows/<flowId>`):
+
+- Edit title, body and **Show progress** across multiple steps without saving;
+  each edited step highlights, gets an **Unsaved** chip, and the sticky dock
+  counts "N unsaved steps". Move/delete buttons are disabled while dirty.
+  **Discard** returns to the last saved values.
+- **Save all changes** shows a spinner, then the toast "All steps saved.
+  Publish a new version to update the live tour.", and the inputs keep the new
+  values after the redirect (no state reset). Reloading the page persists them.
+  **Show progress** survives as `presentation.showProgress` on the draft row.
+- The editor shows the amber "Unpublished changes — the draft differs from
+  live vN" notice and the Tours page shows the amber `unpublished changes`
+  chip with the new step title/body. Publishing clears both and the new copy
+  appears in delivery.
+- Moving a step with `useTransition` swaps order and toasts "Step order
+  saved."; deleting a step opens the `<details>` confirmation, compacts
+  positions and toasts "Step deleted. Publish a new version to update the
+  live tour."
+
+Demo runtime (`http://localhost:3001`, allowed origin on the project):
+
+- The first step renders the branded card: flow-name eyebrow, `Step N of M`
+  badge, progress bar, focused title/body, spotlight pulse, soft backdrop and
+  arrow pointing at the target. `#mavcue-runtime-styles` exists once.
+- A `showProgress: false` step hides the badge and bar. `backdrop: "none"` /
+  `"strong"` change the dimming; `showArrow: false` hides the arrow;
+  placement `top`/`bottom`/`left`/`right` places the arrow on the facing side;
+  `auto` picks below/above/side when a tall target leaves no vertical room
+  (verified on `/projects/new`, where the card sits above the form instead of
+  covering it).
+- Rule-based steps show the callout ("Waiting for the app event…", "Click the
+  highlighted element to continue.") and no Next button. Escape or `×` closes
+  a dismissible step; preview cards carry a `Preview` badge; a paused run shows
+  the bottom-left Resume pill. Destroying the runtime removes the stylesheet
+  and all `mvc-*` nodes.
 
 ## Billing (Milestone 8)
 

@@ -152,7 +152,116 @@ export type DraftFlowSummary = {
   /** Newest 20 snapshots; older history is not shown yet. */
   versions: FlowVersionSummary[];
   steps: DraftStepSummary[];
+  /** Draft differs from the live snapshot, so publishing is needed to update visitors. */
+  hasDraftChanges: boolean;
 };
+
+type PublishedSnapshotStep = {
+  id?: string;
+  title?: string;
+  body?: string;
+  placement?: string;
+  presentation?: unknown;
+  target?: { route?: { pattern?: string; match?: string }; selector?: string };
+  completion?: { type?: string; eventName?: string; route?: string };
+};
+
+function normalizedPresentation(value: unknown) {
+  const source =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+
+  return {
+    backdrop:
+      source.backdrop === "none" ||
+      source.backdrop === "strong" ||
+      source.backdrop === "soft"
+        ? source.backdrop
+        : "soft",
+    showArrow: source.showArrow !== false,
+    showProgress: source.showProgress !== false,
+    dismissible: source.dismissible !== false,
+    primaryActionLabel:
+      typeof source.primaryActionLabel === "string" &&
+      source.primaryActionLabel.length > 0
+        ? source.primaryActionLabel
+        : undefined,
+    secondaryActionLabel:
+      typeof source.secondaryActionLabel === "string" &&
+      source.secondaryActionLabel.length > 0
+        ? source.secondaryActionLabel
+        : undefined,
+  };
+}
+
+function publishedDraftSignature(flow: {
+  name: string;
+  steps: DraftStepSummary[];
+}) {
+  return JSON.stringify({
+    name: flow.name,
+    steps: flow.steps.map((step, index) => {
+      const completionType =
+        step.completionType === "event" ||
+        step.completionType === "route_reached" ||
+        step.completionType === "target_click"
+          ? step.completionType
+          : "button";
+
+      return {
+        id: step.id,
+        title: step.title ?? `Step ${index + 1}`,
+        body: step.body ?? undefined,
+        placement: step.placement,
+        route: step.routePattern,
+        match: step.routeMatch,
+        selector: step.targetSelector ?? undefined,
+        completionType,
+        eventName:
+          completionType === "event"
+            ? (step.completionEvent ?? undefined)
+            : undefined,
+        completionRoute:
+          completionType === "route_reached"
+            ? (step.completionRoute ?? undefined)
+            : undefined,
+        presentation: normalizedPresentation(step.presentation),
+      };
+    }),
+  });
+}
+
+function liveSnapshotSignature(definition: unknown, flowName: string) {
+  const snapshot =
+    definition && typeof definition === "object"
+      ? (definition as { name?: string; steps?: PublishedSnapshotStep[] })
+      : {};
+  const steps = Array.isArray(snapshot.steps) ? snapshot.steps : [];
+
+  return JSON.stringify({
+    name: snapshot.name ?? flowName,
+    steps: steps.map((step) => ({
+      id: step.id,
+      title: step.title,
+      body: step.body,
+      placement: step.placement,
+      route: step.target?.route?.pattern,
+      match: step.target?.route?.match,
+      selector: step.target?.selector,
+      completionType: step.completion?.type ?? "button",
+      eventName:
+        step.completion?.type === "event"
+          ? step.completion.eventName
+          : undefined,
+      completionRoute:
+        step.completion?.type === "route_reached"
+          ? step.completion.route
+          : undefined,
+      presentation: normalizedPresentation(step.presentation),
+    })),
+  });
+}
 
 /**
  * Draft flows are builder data, so they are only readable by a member of the
@@ -172,7 +281,9 @@ export async function listDraftFlowsForProject(
       id: true,
       name: true,
       status: true,
-      activeVersion: { select: { version: true, publishedAt: true } },
+      activeVersion: {
+        select: { version: true, publishedAt: true, definition: true },
+      },
       versions: {
         orderBy: { version: "desc" },
         take: 20,
@@ -201,5 +312,15 @@ export async function listDraftFlowsForProject(
     },
   });
 
-  return flows;
+  return flows.map(({ activeVersion, ...flow }) => {
+    const live = activeVersion
+      ? { version: activeVersion.version, publishedAt: activeVersion.publishedAt }
+      : null;
+    const hasDraftChanges =
+      activeVersion !== null &&
+      publishedDraftSignature(flow) !==
+        liveSnapshotSignature(activeVersion.definition, flow.name);
+
+    return { ...flow, activeVersion: live, hasDraftChanges };
+  });
 }

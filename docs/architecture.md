@@ -157,18 +157,36 @@ uncompleted step instead of restarting the tour.
 
 The flow editor lives at
 `/dashboard/projects/[projectId]/flows/[flowId]`. It renames the flow and edits
-each draft step's title, body, placement and progress label, and it can move
-steps up/down or delete one (ADR 0012).
+each draft step's title, body, placement, completion rule and presentation
+settings, and it can move steps up/down or delete one (ADR 0012).
 
+- **One form, one save.** `FlowStepsEditor` is a single controlled form over
+  every step. Edits are local until **Save all changes**, which sends all
+  fields in one `saveAllSteps` transaction: each step is re-validated, only
+  changed rows are written, and every changed row carries its original
+  `updatedAt` in a compare-and-swap `where` clause. A conflicting edit rolls
+  the whole batch back with a readable error instead of half-saving. The save
+  is a `SubmitButton` (spinner + toast), dirty steps are highlighted, and
+  **Discard** resets local state. Move/delete actions are disabled while there
+  are unsaved edits so the batch cannot be applied to a reordered list.
 - Every action writes `flows` or `flow_steps`; `flow_versions` is untouched.
-  The page says the live tour changes on the next publish.
+  Draft edits never reach live traffic until **Publish new version**.
+- The editor and the project's Tours page make draft-vs-live explicit: the
+  page compares the normalized draft steps and flow name with the live
+  `FlowVersion.definition` and shows an amber "Unpublished changes" notice
+  (editor) and chip (Tours). The comparison is content-based, not
+  `updatedAt`-based, so it clears immediately after publish with no race.
+- The Tours page lists each draft step's title and body, or "No body copy yet",
+  so copy can be reviewed without opening the editor.
 - Step actions resolve the step through `flow → project → membership` in one
   query, so a guessed id from another workspace finds nothing.
 - `flow_steps` is unique on `(flow_id, position)`. A swap parks the moved step
   on `-1`, moves the neighbour, then sets the moved step. Deletion renumbers
-  the remainder `0..n-1`.
+  the remainder `0..n-1` and touches `flows.updated_at`.
 - Publishing from the editor calls the same `publishFlow` action as the project
-  page, so the snapshot contract is identical.
+  page, so the snapshot contract is identical. `toFlowStep` copies the draft
+  `presentation` object into the snapshot (`backdrop`, `showArrow`,
+  `dismissible`, labels, and `showProgress` defaulting to `true`).
 - Step and name forms render the `updatedAt` (or the current name) they read.
   A save carrying an older stamp is refused instead of overwriting; `updateStep`
   puts the stamp in its `where` clause, so the check and the write are one
@@ -300,6 +318,39 @@ one of the environment's allow-listed origins (ADR 0009).
 CORS here protects customers from tours executing on the wrong site; it is not
 a confidentiality boundary. Published flow definitions are public content, and
 a non-browser client can forge an `Origin`.
+
+### Runtime UI
+
+All runtime visuals are namespaced `mvc-` and injected as one scoped
+`<style id="mavcue-runtime-styles">` stylesheet on first mount, ref-counted
+across instances and removed when the last runtime is destroyed, so nothing
+lingers after the tour, preview or picker ends. The rules reset the properties
+host apps commonly set globally (button appearance, heading margins,
+`box-sizing`, text alignment) so the card renders consistently inside any
+customer product.
+
+- **Tooltip card:** flow-name eyebrow, `Step N of M` badge, optional preview
+  badge, thin progress bar (`presentation.showProgress`), title, body, and a
+  footer with Back/Next or the completion hint. The card is focusable and
+  focused with `preventScroll` when it opens; close is `×` or Escape when the
+  step is `dismissible`.
+- **Placement:** `top`/`bottom`/`left`/`right`/`center` as authored. `auto`
+  tries below, above, right then left and falls back to the side with room
+  when a tall target (form, table) leaves no vertical space, instead of
+  clamping the card over the element it explains. The arrow follows the chosen
+  side and is hidden when `showArrow` is false or placement is `center`.
+- **Backdrop:** `presentation.backdrop` selects `none` (outline + glow only),
+  `soft` (default) or `strong` spotlight dimming and overlay scrim. Centered
+  welcome/missing cards share the same backdrop variants.
+- **Rule-based completion:** non-button steps show a callout ("Waiting for the
+  app event…", "Click the highlighted element to continue.", "Continue to
+  /path to finish this step.") and no Next button.
+- **Missing target and paused states:** missing targets retry briefly, then
+  render a centered card on the shared backdrop; a paused run shows a
+  dismissible bottom-left pill with Resume. Both use the same `mvc-` card and
+  button styles.
+- **Motion:** `prefers-reduced-motion` disables the pop/pulse/transition
+  animations.
 
 ## Event ingestion and analytics
 

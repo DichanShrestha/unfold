@@ -2,15 +2,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   ExternalLink,
   History,
   Rocket,
   Save,
-  Trash2,
 } from "lucide-react";
 import { ActionToast, SubmitButton } from "@/components/app/feedback";
 import { PageHead, SectionHead } from "@/components/app/ui";
@@ -21,7 +18,8 @@ import {
   requireWorkspace,
 } from "@/lib/workspace";
 import { publishFlow } from "../../actions";
-import { deleteStep, moveStep, renameFlow, updateStep } from "./actions";
+import { renameFlow } from "./actions";
+import { FlowStepsEditor, type EditorStep } from "./flow-steps-editor";
 import { PreviewButton } from "./preview-button";
 
 export const metadata = {
@@ -42,33 +40,22 @@ function readMetadata(value: unknown): StepMetadata {
   return typeof value === "object" && value !== null ? (value as StepMetadata) : {};
 }
 
-function readPresentation(value: unknown): { showProgress: boolean } {
+function readShowProgress(value: unknown): boolean {
   const presentation =
     typeof value === "object" && value !== null
       ? (value as { showProgress?: boolean })
       : {};
 
-  return { showProgress: presentation.showProgress !== false };
+  return presentation.showProgress !== false;
 }
 
-function completionLabel(
-  type: string | null,
-  event: string | null,
-  route: string | null,
-): string {
-  switch (type) {
-    case "target_click":
-      return "Target click";
-    case "event":
-      return `Event ${event ?? "—"}`;
-    case "route_reached":
-      return `Reach ${route ?? "—"}`;
-    default:
-      return "Next button";
-  }
-}
-
-const placements = ["auto", "top", "bottom", "left", "right", "center"];
+const SAVED_MESSAGES: Record<string, string> = {
+  name: "Flow name saved.",
+  order: "Step order saved.",
+  deleted: "Step deleted. Publish a new version to update the live tour.",
+  all: "All steps saved. Publish a new version to update the live tour.",
+  none: "No changes to save.",
+};
 
 export default function FlowPage({
   params,
@@ -113,16 +100,27 @@ async function FlowContent({
     latest !== null && live !== null && latest.version > live.version;
   const appOrigin = getPreferredAppOrigin(project.environments);
   const stepCount = flow.steps.length;
-  const savedMessage =
-    saved === "name"
-      ? "Flow name saved."
-      : saved === "order"
-        ? "Step order saved."
-        : saved === "deleted"
-          ? "Step deleted. Publish a new version to update the live tour."
-          : saved
-            ? "Step saved. Publish a new version to update the live tour."
-            : null;
+  const savedMessage = saved
+    ? (SAVED_MESSAGES[saved] ??
+      "Step saved. Publish a new version to update the live tour.")
+    : null;
+
+  const editorSteps: EditorStep[] = flow.steps.map((step) => ({
+    id: step.id,
+    position: step.position,
+    type: step.type,
+    title: step.title ?? "",
+    body: step.body ?? "",
+    placement: step.placement,
+    completionType: step.completionType,
+    completionEvent: step.completionEvent ?? "",
+    completionRoute: step.completionRoute ?? "",
+    routePattern: step.routePattern,
+    targetSelector: step.targetSelector,
+    health: readMetadata(step.targetMetadata).health,
+    showProgress: readShowProgress(step.presentation),
+    updatedAt: step.updatedAt.toISOString(),
+  }));
 
   return (
     <>
@@ -186,13 +184,13 @@ async function FlowContent({
             <input type="hidden" name="projectId" value={project.id} />
             <input type="hidden" name="flowId" value={flow.id} />
             <SubmitButton
-            className="dsh-btn dsh-btn-dark dsh-btn-sm"
-            disabled={stepCount === 0}
-            icon={<Rocket aria-hidden />}
-            pendingLabel="Publishing…"
-          >
-            {live ? "Publish new version" : "Publish"}
-          </SubmitButton>
+              className="dsh-btn dsh-btn-dark dsh-btn-sm"
+              disabled={stepCount === 0}
+              icon={<Rocket aria-hidden />}
+              pendingLabel="Publishing…"
+            >
+              {live ? "Publish new version" : "Publish"}
+            </SubmitButton>
           </form>
         </div>
       </div>
@@ -205,6 +203,15 @@ async function FlowContent({
               v{latest?.version} is published but v{live?.version} is still live.
               Make v{latest?.version} live from Tours, or publish the current draft as
               a new version.
+            </span>
+          </p>
+        ) : flow.hasDraftChanges && live ? (
+          <p className="dsh-notice is-amber">
+            <History aria-hidden />
+            <span>
+              Unpublished changes — the draft differs from live v{live.version}.
+              Visitors keep seeing v{live.version} until you publish a new
+              version.
             </span>
           </p>
         ) : null}
@@ -261,7 +268,7 @@ async function FlowContent({
               ? "none yet"
               : `${stepCount} step${stepCount === 1 ? "" : "s"}`
           }
-          aside="Reorder with the arrows — positions apply to the draft"
+          aside="Edit everything, then save all steps together"
         />
 
         {stepCount === 0 ? (
@@ -283,233 +290,14 @@ async function FlowContent({
             </Link>
           </div>
         ) : (
-          <div className="dsh-editor">
-            {flow.steps.map((step, index) => {
-              const metadata = readMetadata(step.targetMetadata);
-              const { showProgress } = readPresentation(step.presentation);
-              const isFirst = index === 0;
-              const isLast = index === stepCount - 1;
-
-              return (
-                <article
-                  key={step.id}
-                  id={`step-${step.id}`}
-                  className="dsh-editor-step"
-                >
-                  <div className="dsh-editor-head">
-                    <div className="dsh-editor-head-main">
-                      <span className="dsh-editor-index" aria-hidden>
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <h3>{step.title ?? "Untitled step"}</h3>
-                      <code className="dsh-editor-route">{step.routePattern}</code>
-                      {metadata.health ? (
-                        <span className="dsh-chip is-quiet">
-                          {metadata.health.replace("_", " ")}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="dsh-editor-actions">
-                      <form action={moveStep}>
-                        <input type="hidden" name="projectId" value={project.id} />
-                        <input type="hidden" name="flowId" value={flow.id} />
-                        <input type="hidden" name="stepId" value={step.id} />
-                        <input
-                          type="hidden"
-                          name="expectedUpdatedAt"
-                          value={step.updatedAt.toISOString()}
-                        />
-                        <input type="hidden" name="direction" value="up" />
-                        <SubmitButton
-                          disabled={isFirst}
-                          aria-label="Move step up"
-                          className="dsh-icon-btn"
-                          icon={<ArrowUp aria-hidden />}
-                        />
-                      </form>
-                      <form action={moveStep}>
-                        <input type="hidden" name="projectId" value={project.id} />
-                        <input type="hidden" name="flowId" value={flow.id} />
-                        <input type="hidden" name="stepId" value={step.id} />
-                        <input
-                          type="hidden"
-                          name="expectedUpdatedAt"
-                          value={step.updatedAt.toISOString()}
-                        />
-                        <input type="hidden" name="direction" value="down" />
-                        <SubmitButton
-                          disabled={isLast}
-                          aria-label="Move step down"
-                          className="dsh-icon-btn"
-                          icon={<ArrowDown aria-hidden />}
-                        />
-                      </form>
-                    </div>
-                  </div>
-
-                  <form action={updateStep} className="dsh-editor-body">
-                    <input type="hidden" name="projectId" value={project.id} />
-                    <input type="hidden" name="flowId" value={flow.id} />
-                    <input type="hidden" name="stepId" value={step.id} />
-                    <input
-                      type="hidden"
-                      name="expectedUpdatedAt"
-                      value={step.updatedAt.toISOString()}
-                    />
-
-                    <label className="dsh-field">
-                      <span className="dsh-label">Title</span>
-                      <input
-                        name="title"
-                        defaultValue={step.title ?? ""}
-                        maxLength={120}
-                        placeholder={flow.name}
-                        className="dsh-input"
-                      />
-                    </label>
-
-                    <label className="dsh-field">
-                      <span className="dsh-label">Body</span>
-                      <textarea
-                        name="body"
-                        defaultValue={step.body ?? ""}
-                        maxLength={600}
-                        rows={2}
-                        placeholder="Explain what to do in this step."
-                        className="dsh-textarea"
-                      />
-                    </label>
-
-                    <div className="dsh-editor-row">
-                      <label className="dsh-field">
-                        <span className="dsh-label">Placement</span>
-                        <select
-                          name="placement"
-                          defaultValue={step.placement}
-                          className="dsh-select"
-                        >
-                          {placements.map((placement) => (
-                            <option key={placement} value={placement}>
-                              {placement}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-
-                      <div className="dsh-editor-save">
-                        <label className="dsh-check" style={{ marginRight: "auto" }}>
-                          <input
-                            type="checkbox"
-                            name="showProgress"
-                            defaultChecked={showProgress}
-                          />
-                          Show progress
-                        </label>
-                        <SubmitButton
-                          className="dsh-btn dsh-btn-dark dsh-btn-sm"
-                          icon={<Save aria-hidden />}
-                          pendingLabel="Saving…"
-                        >
-                          Save step
-                        </SubmitButton>
-                      </div>
-                    </div>
-
-                    <div className="dsh-rules">
-                      <label className="dsh-field">
-                        <span className="dsh-label">Completes on</span>
-                        <select
-                          name="completionType"
-                          defaultValue={step.completionType}
-                          className="dsh-select"
-                        >
-                          <option value="button">Next button</option>
-                          <option value="target_click">Click the target</option>
-                          <option value="event">App event</option>
-                          <option value="route_reached">Reach a route</option>
-                        </select>
-                      </label>
-
-                      <label className="dsh-field">
-                        <span className="dsh-label">Event name</span>
-                        <input
-                          name="completionEvent"
-                          defaultValue={step.completionEvent ?? ""}
-                          maxLength={120}
-                          placeholder="project_created"
-                          className="dsh-input dsh-input-mono"
-                        />
-                      </label>
-
-                      <label className="dsh-field">
-                        <span className="dsh-label">Completion route</span>
-                        <input
-                          name="completionRoute"
-                          defaultValue={step.completionRoute ?? ""}
-                          maxLength={2048}
-                          placeholder="/projects/new"
-                          className="dsh-input dsh-input-mono"
-                        />
-                      </label>
-
-                      <p className="dsh-rules-note">
-                        <b>Next button</b> waits for the visitor.{" "}
-                        <b>Click the target</b> completes when the highlighted
-                        element is clicked. <b>App event</b> completes when the
-                        host dispatches the event name. <b>Reach a route</b>{" "}
-                        completes when the visitor lands on the completion path.
-                      </p>
-                    </div>
-                  </form>
-
-                  <div className="dsh-editor-foot">
-                    <code className="dsh-editor-selector">
-                      {step.targetSelector ?? "No selector"}
-                    </code>
-                    <span className="dsh-editor-meta">
-                      {step.type === "welcome_modal"
-                        ? "Welcome modal"
-                        : "Spotlight"}
-                      {" · "}
-                      {completionLabel(
-                        step.completionType,
-                        step.completionEvent,
-                        step.completionRoute,
-                      )}
-                    </span>
-                  </div>
-
-                  <details className="dsh-editor-delete">
-                    <summary>
-                      <Trash2 aria-hidden />
-                      Delete step
-                    </summary>
-                    <form action={deleteStep}>
-                      <input type="hidden" name="projectId" value={project.id} />
-                      <input type="hidden" name="flowId" value={flow.id} />
-                      <input type="hidden" name="stepId" value={step.id} />
-                      <input
-                        type="hidden"
-                        name="expectedUpdatedAt"
-                        value={step.updatedAt.toISOString()}
-                      />
-                      <p>
-                        Removes step {index + 1} from the draft. Published
-                        versions keep their snapshot.
-                      </p>
-                      <SubmitButton
-                        className="dsh-btn dsh-btn-danger dsh-btn-xs"
-                        pendingLabel="Deleting…"
-                      >
-                        Delete
-                      </SubmitButton>
-                    </form>
-                  </details>
-                </article>
-              );
-            })}
-          </div>
+          <FlowStepsEditor
+            key={editorSteps
+              .map((step) => `${step.id}:${step.updatedAt}`)
+              .join("|")}
+            projectId={project.id}
+            flowId={flow.id}
+            steps={editorSteps}
+          />
         )}
       </section>
     </>

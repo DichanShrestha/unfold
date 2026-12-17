@@ -101,7 +101,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         select: { position: true },
       });
 
-      return transaction.flowStep.create({
+      const step = await transaction.flowStep.create({
         data: {
           flowId: session.flowId,
           position: (last?.position ?? -1) + 1,
@@ -119,6 +119,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
         },
         select: { position: true },
       });
+
+      // A new draft step is an unpublished change even though no existing
+      // flow_step row was edited. Touching the flow keeps the editor's
+      // draft-vs-live indicator honest.
+      await transaction.flow.update({
+        where: { id: session.flowId },
+        data: { updatedAt: new Date() },
+      });
+
+      return step;
     });
 
     return NextResponse.json(

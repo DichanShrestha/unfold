@@ -5,7 +5,7 @@ picker point at your real elements.
 
 - One install, no peer dependencies to wire up.
 - Framework-agnostic: reads the DOM and `location.pathname`, nothing else.
-- ~36 KB of code (11 KB gzipped) and one `zod` dependency.
+- ~56 KB of code (18 KB gzipped) and one `zod` dependency.
 - ESM, CommonJS and TypeScript declarations in the same package.
 - Nothing is injected until you call it: a page with the SDK imported but not
   started is byte-for-byte unchanged.
@@ -204,9 +204,12 @@ Both are deliberate states, not errors: the runtime stays quiet on the page.
 
 ## Content Security Policy
 
-The SDK injects DOM nodes and inline styles but no `<style>` element, so
-`style-src` does not need `unsafe-inline` for it. What it does need is network
-access to your dashboard origin:
+The SDK injects DOM nodes, inline positioning styles and one scoped `<style>`
+element (`#mavcue-runtime-styles`) that is removed when the runtime is
+destroyed. A strict `style-src` therefore needs `'unsafe-inline'` (or a hash
+that you update with each SDK release); no CSS is loaded from the network and
+no `<script>` is injected. Network access to your dashboard origin is also
+required:
 
 ```
 connect-src https://app.mavcue.com
@@ -214,6 +217,27 @@ connect-src https://app.mavcue.com
 
 If you serve the dashboard from a different origin in staging, add that one
 too. No scripts are loaded from the network: the SDK ships everything it runs.
+
+## What the tour looks like
+
+Every runtime instance uses the same small set of `mvc-`-prefixed classes:
+a white rounded card with the flow name as an eyebrow, a `Step N of M` badge,
+a slim progress bar and a focused title/body, plus Back/Next or the completion
+hint. Each step's presentation settings control the look:
+
+| Setting | Values | Default | Effect |
+| --- | --- | --- | --- |
+| `backdrop` | `none`, `soft`, `strong` | `soft` | Spotlight/scrim dimming around the target |
+| `showArrow` | boolean | `true` | Arrow from the card toward the target |
+| `showProgress` | boolean | `true` | Progress bar and `Step N of M` badge |
+| `dismissible` | boolean | `true` | Close button and Escape-to-dismiss |
+| `primaryActionLabel` / `secondaryActionLabel` | string | — | Override the Next/Finish or Back label |
+
+Centered cards (welcome, missing target) use the same card styling and
+backdrop variants. A paused run shows a small bottom-left pill with **Resume**,
+and draft previews add a `Preview` badge. All animations respect
+`prefers-reduced-motion`. The injected stylesheet is removed when
+`handle.destroy()` runs.
 
 ## Browser support
 

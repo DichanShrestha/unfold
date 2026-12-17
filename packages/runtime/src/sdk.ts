@@ -106,6 +106,97 @@ const ONE_SHOT_EVENTS = new Set<RuntimeEvent["name"]>([
   "flow_dismissed",
 ]);
 
+const STYLE_ID = "mavcue-runtime-styles";
+let styleRefs = 0;
+
+/**
+ * All runtime visuals live under the `mvc-` prefix and are injected as one
+ * scoped stylesheet instead of dozens of inline styles. The rules reset the
+ * handful of properties host apps commonly set globally (buttons, headings,
+ * box-sizing) so the tour looks the same inside any customer product, and the
+ * stylesheet is removed once the last runtime instance is destroyed.
+ */
+const RUNTIME_CSS = `
+.mvc-card{box-sizing:border-box;position:relative;width:352px;max-width:calc(100vw - 24px);padding:18px;border:1px solid rgba(15,15,20,.08);border-radius:18px;background:#fff;color:#111114;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;letter-spacing:normal;text-align:left;box-shadow:0 24px 64px -16px rgba(15,15,20,.36),0 8px 20px -8px rgba(15,15,20,.18),0 1px 2px rgba(15,15,20,.06);animation:mvc-pop .22s cubic-bezier(.16,1,.3,1);-webkit-font-smoothing:antialiased;}
+.mvc-card *{box-sizing:border-box;}
+.mvc-card:focus{outline:none;}
+.mvc-head{display:flex;align-items:flex-start;gap:12px;}
+.mvc-head-main{min-width:0;flex:1;}
+.mvc-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 12px;font-size:10.5px;font-weight:600;line-height:1;letter-spacing:.075em;text-transform:uppercase;color:#6b6b76;}
+.mvc-flow-name{display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4f46e5;}
+.mvc-step-badge{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;background:#f3f4f6;color:#4b4b55;font-size:9.5px;letter-spacing:.06em;white-space:nowrap;}
+.mvc-preview-badge{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:9.5px;letter-spacing:.06em;white-space:nowrap;}
+.mvc-close{flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-3px -5px 0 0;padding:0;border:1px solid transparent;border-radius:9px;background:transparent;color:#71717a;font:inherit;font-size:18px;line-height:1;cursor:pointer;transition:background .15s ease,color .15s ease;}
+.mvc-close:hover{background:#f4f4f5;color:#111114;}
+.mvc-close:focus-visible{outline:2px solid #4f46e5;outline-offset:2px;}
+.mvc-progress{height:4px;margin:0 0 14px;border-radius:999px;background:#eef0f4;overflow:hidden;}
+.mvc-progress-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#444ce7,#6366f1);transition:width .28s cubic-bezier(.16,1,.3,1);}
+.mvc-title{margin:0;padding:0;font-family:inherit;font-size:17px;font-weight:650;line-height:1.3;letter-spacing:-.02em;color:#111114;}
+.mvc-body{margin:8px 0 0;padding:0;font-family:inherit;font-size:13.5px;line-height:1.6;color:#52525b;white-space:pre-wrap;}
+.mvc-callout{display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding:10px 12px;border:1px solid rgba(79,70,229,.16);border-radius:12px;background:#f5f5ff;color:#3730a3;font-size:12px;line-height:1.5;}
+.mvc-callout-dot{flex:none;width:7px;height:7px;margin-top:5px;border-radius:999px;background:#4f46e5;box-shadow:0 0 0 4px rgba(79,70,229,.12);}
+.mvc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;}
+.mvc-spacer{flex:1;}
+.mvc-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0;min-height:36px;padding:8px 14px;border-radius:10px;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1;letter-spacing:normal;text-transform:none;cursor:pointer;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .1s ease;}
+.mvc-btn:active{transform:translateY(1px);}
+.mvc-btn:focus-visible{outline:2px solid #4f46e5;outline-offset:2px;}
+.mvc-btn-primary{border:1px solid #4338ca;background:#4f46e5;color:#fff;box-shadow:0 6px 14px -6px rgba(79,70,229,.55);}
+.mvc-btn-primary:hover{background:#4338ca;}
+.mvc-btn-ghost{border:1px solid rgba(15,15,20,.12);background:#fff;color:#3f3f46;}
+.mvc-btn-ghost:hover{background:#f8f8fa;color:#111114;}
+.mvc-arrow{position:absolute;display:none;width:12px;height:12px;border:1px solid rgba(15,15,20,.08);background:#fff;}
+.mvc-card[data-arrow="top"] .mvc-arrow{display:block;top:-7px;border-right:0;border-bottom:0;transform:rotate(45deg);}
+.mvc-card[data-arrow="bottom"] .mvc-arrow{display:block;bottom:-7px;border-right:0;border-bottom:0;transform:rotate(225deg);}
+.mvc-card[data-arrow="left"] .mvc-arrow{display:block;left:-7px;border-right:0;border-bottom:0;transform:rotate(-45deg);}
+.mvc-card[data-arrow="right"] .mvc-arrow{display:block;right:-7px;border-right:0;border-bottom:0;transform:rotate(135deg);}
+.mvc-spotlight{position:fixed;z-index:2147483000;pointer-events:none;border-radius:14px;outline:2px solid rgba(99,102,241,.95);outline-offset:3px;box-shadow:0 0 0 9999px rgba(9,9,11,.5),0 0 0 1px rgba(255,255,255,.3),0 0 34px 6px rgba(79,70,229,.32);transition:left .18s cubic-bezier(.16,1,.3,1),top .18s cubic-bezier(.16,1,.3,1),width .18s cubic-bezier(.16,1,.3,1),height .18s cubic-bezier(.16,1,.3,1),box-shadow .2s ease;}
+.mvc-spotlight[data-backdrop="none"]{box-shadow:0 0 0 1px rgba(255,255,255,.3),0 0 30px 6px rgba(79,70,229,.28);}
+.mvc-spotlight[data-backdrop="soft"]{box-shadow:0 0 0 9999px rgba(9,9,11,.44),0 0 0 1px rgba(255,255,255,.3),0 0 34px 6px rgba(79,70,229,.32);}
+.mvc-spotlight[data-backdrop="strong"]{box-shadow:0 0 0 9999px rgba(9,9,11,.68),0 0 0 1px rgba(255,255,255,.3),0 0 34px 6px rgba(79,70,229,.32);}
+.mvc-spotlight::after{content:"";position:absolute;inset:-8px;border-radius:20px;border:2px solid rgba(99,102,241,.5);pointer-events:none;animation:mvc-pulse 2.2s cubic-bezier(.2,.6,.3,1) infinite;}
+.mvc-overlay{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;padding:20px;pointer-events:none;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+.mvc-scrim{position:absolute;inset:0;pointer-events:none;transition:background .2s ease;}
+.mvc-overlay[data-backdrop="none"] .mvc-scrim{background:transparent;}
+.mvc-overlay[data-backdrop="soft"] .mvc-scrim{background:rgba(9,9,11,.32);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}
+.mvc-overlay[data-backdrop="strong"] .mvc-scrim{background:rgba(9,9,11,.58);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
+.mvc-card-centered{width:min(420px,calc(100vw - 32px));padding:22px;pointer-events:auto;}
+.mvc-card-centered .mvc-title{font-size:20px;}
+.mvc-missing-message{margin:10px 0 0;padding:0;font-size:12.5px;line-height:1.55;color:#71717a;}
+.mvc-pill{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147483002;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:8px 9px 8px 14px;border:1px solid rgba(15,15,20,.1);border-radius:14px;background:#fff;color:#111114;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:12.5px;line-height:1.2;box-shadow:0 18px 44px -12px rgba(15,15,20,.35),0 2px 6px rgba(15,15,20,.08);animation:mvc-pop .2s ease-out;}
+.mvc-pill-dot{flex:none;width:8px;height:8px;border-radius:999px;background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.14);}
+.mvc-pill-text{font-size:12.5px;font-weight:600;}
+@keyframes mvc-pop{from{opacity:0;transform:translateY(8px) scale(.98);}to{opacity:1;transform:none;}}
+@keyframes mvc-pulse{0%{opacity:.55;transform:scale(.985);}70%,100%{opacity:0;transform:scale(1.045);}}
+@media (prefers-reduced-motion:reduce){
+  .mvc-card,.mvc-pill{animation:none;}
+  .mvc-spotlight{transition:none;}
+  .mvc-spotlight::after{animation:none;opacity:0;}
+  .mvc-btn{transition:none;}
+  .mvc-progress-fill{transition:none;}
+}
+`;
+
+function ensureRuntimeStyles() {
+  styleRefs += 1;
+
+  if (document.getElementById(STYLE_ID)) {
+    return;
+  }
+
+  const style = document.createElement("style");
+  style.id = STYLE_ID;
+  style.textContent = RUNTIME_CSS;
+  document.head.appendChild(style);
+}
+
+function releaseRuntimeStyles() {
+  styleRefs = Math.max(0, styleRefs - 1);
+
+  if (styleRefs === 0) {
+    document.getElementById(STYLE_ID)?.remove();
+  }
+}
+
 type ActiveRun = {
   flow: PublishedFlowDefinition;
   state: FlowRunState;
@@ -124,6 +215,8 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     console.warn("[onboarding] a project key or preview token is required");
     return { resume() {}, track() {}, destroy() {} };
   }
+
+  ensureRuntimeStyles();
 
   let destroyed = false;
   let flows: PublishedFlowDefinition[] = [];
@@ -413,7 +506,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
     if (step.completion.type === "button") {
       const spacer = document.createElement("span");
-      spacer.style.cssText = "flex:1;";
+      spacer.className = "mvc-spacer";
       actions.appendChild(spacer);
 
       const label =
@@ -422,15 +515,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       const next = actionButton(label, "primary");
       next.addEventListener("click", () => advance(true));
       actions.appendChild(next);
-      return;
     }
-
-    const hint = document.createElement("p");
-    hint.textContent = completionHint(step);
-    hint.dataset.runtimeCompletion = step.completion.type;
-    hint.style.cssText =
-      "margin:0 0 0 auto;font-size:11px;line-height:1.5;color:#52525b;text-align:right;";
-    actions.appendChild(hint);
   }
 
   function trackHostEvent(name: string) {
@@ -799,17 +884,10 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       trackedElement = result.element;
       const rect = result.element.getBoundingClientRect();
       spotlight = document.createElement("div");
+      spotlight.className = "mvc-spotlight";
+      spotlight.dataset.backdrop = step.presentation.backdrop ?? "soft";
       spotlight.setAttribute("aria-hidden", "true");
-      spotlight.style.cssText = [
-        "position:fixed",
-        "pointer-events:none",
-        "border-radius:10px",
-        `box-shadow:0 0 0 9999px rgba(9,9,11,0.55)`,
-        "outline:2px solid rgba(99,102,241,0.9)",
-        "outline-offset:2px",
-        `z-index:${Z_SPOTLIGHT}`,
-        "transition:all 120ms ease",
-      ].join(";");
+      spotlight.style.zIndex = String(Z_SPOTLIGHT);
       placeSpotlight(rect);
       document.body.appendChild(spotlight);
       tooltip = renderTooltip(step, rect);
@@ -838,45 +916,81 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
   function renderTooltip(step: FlowStep, rect: DOMRect): HTMLDivElement {
     const card = buildCard(step);
-    card.setAttribute("role", "dialog");
+    card.classList.add("mvc-tooltip");
     card.setAttribute("aria-modal", "false");
-    card.setAttribute("aria-label", step.title ?? "Onboarding step");
     card.style.position = "fixed";
     card.style.zIndex = String(Z_TOOLTIP);
-    card.style.maxWidth = "min(340px, calc(100vw - 24px))";
     card.style.pointerEvents = "auto";
     document.body.appendChild(card);
     positionTooltip(card, step, rect);
+    focusCard(card);
 
     return card;
+  }
+
+  function clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), Math.max(min, max));
+  }
+
+  function hideArrow(card: HTMLElement) {
+    delete card.dataset.arrow;
+
+    for (const arrow of card.querySelectorAll<HTMLElement>(".mvc-arrow")) {
+      arrow.style.left = "";
+      arrow.style.top = "";
+    }
   }
 
   function positionTooltip(card: HTMLElement, step: FlowStep, rect: DOMRect) {
     const width = card.offsetWidth;
     const height = card.offsetHeight;
     const margin = 12;
-    const gap = 14;
+    const gap = 16;
 
     let top = rect.bottom + gap;
     let left = rect.left;
 
     if (step.placement === "top") {
       top = rect.top - height - gap;
-    } else if (step.placement === "auto" && top + height > window.innerHeight - margin) {
-      top = rect.top - height - gap;
-    }
-
-    if (step.placement === "center") {
+    } else if (step.placement === "center") {
       top = (window.innerHeight - height) / 2;
       left = (window.innerWidth - width) / 2;
-    }
-
-    if (step.placement === "left") {
+    } else if (step.placement === "left") {
       left = rect.left - width - gap;
       top = rect.top;
     } else if (step.placement === "right") {
       left = rect.right + gap;
       top = rect.top;
+    } else if (step.placement === "auto") {
+      // Prefer below, then above. Tall targets (a full form, a table) leave no
+      // vertical room on smaller viewports, so fall back to the side with
+      // space instead of clamping the card over the very element it explains.
+      const sideTop = clamp(
+        rect.top,
+        margin,
+        window.innerHeight - height - margin,
+      );
+      const below = { left: rect.left, top: rect.bottom + gap };
+      const above = { left: rect.left, top: rect.top - height - gap };
+      const candidates = [
+        below,
+        above,
+        { left: rect.right + gap, top: sideTop },
+        { left: rect.left - width - gap, top: sideTop },
+      ];
+      const fits = (candidate: { left: number; top: number }) =>
+        candidate.left >= margin &&
+        candidate.top >= margin &&
+        candidate.left + width <= window.innerWidth - margin &&
+        candidate.top + height <= window.innerHeight - margin;
+      const chosen =
+        candidates.find(fits) ??
+        (window.innerHeight - margin - rect.bottom >= rect.top - margin
+          ? below
+          : above);
+
+      left = chosen.left;
+      top = chosen.top;
     }
 
     left = Math.min(Math.max(left, margin), window.innerWidth - width - margin);
@@ -884,6 +998,62 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
+
+    const arrow = card.querySelector<HTMLElement>(".mvc-arrow");
+
+    if (!arrow || !step.presentation.showArrow || step.placement === "center") {
+      hideArrow(card);
+      return;
+    }
+
+    let side: "top" | "bottom" | "left" | "right" | null = null;
+
+    if (step.placement === "top") {
+      side = "bottom";
+    } else if (step.placement === "bottom") {
+      side = "top";
+    } else if (step.placement === "left") {
+      side = "right";
+    } else if (step.placement === "right") {
+      side = "left";
+    } else if (step.placement === "auto") {
+      if (top >= rect.bottom - 4) {
+        side = "top";
+      } else if (top + height <= rect.top + 4) {
+        side = "bottom";
+      } else if (left >= rect.right - 4) {
+        side = "left";
+      } else if (left + width <= rect.left + 4) {
+        side = "right";
+      }
+    }
+
+    if (!side) {
+      hideArrow(card);
+      return;
+    }
+
+    const arrowSize = 12;
+    arrow.style.left = "";
+    arrow.style.top = "";
+
+    if (side === "top" || side === "bottom") {
+      const targetCenterX = rect.left + rect.width / 2;
+      arrow.style.left = `${clamp(targetCenterX - left, 24, width - 24) - arrowSize / 2}px`;
+    } else {
+      const targetCenterY = rect.top + rect.height / 2;
+      arrow.style.top = `${clamp(targetCenterY - top, 24, height - 24) - arrowSize / 2}px`;
+    }
+
+    card.dataset.arrow = side;
+  }
+
+  function focusCard(card: HTMLElement) {
+    window.requestAnimationFrame(() => {
+      if (card.isConnected) {
+        card.focus({ preventScroll: true });
+      }
+    });
   }
 
   function renderMissing(step: FlowStep) {
@@ -921,100 +1091,153 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
   function renderCenteredCard(step: FlowStep, message?: string): HTMLDivElement {
     const wrapper = document.createElement("div");
-    wrapper.style.cssText = [
-      "position:fixed",
-      "inset:0",
-      "display:grid",
-      "place-items:center",
-      "padding:16px",
-      "pointer-events:none",
-      `z-index:${Z_TOOLTIP}`,
-    ].join(";");
+    wrapper.className = "mvc-overlay";
+    wrapper.dataset.backdrop = step.presentation.backdrop ?? "soft";
 
-    const card = buildCard(step, false);
-    card.style.position = "relative";
-    card.style.pointerEvents = "auto";
-    card.style.maxWidth = "380px";
+    const scrim = document.createElement("div");
+    scrim.className = "mvc-scrim";
+    scrim.setAttribute("aria-hidden", "true");
+    wrapper.appendChild(scrim);
+
+    const card = buildCard(step, false, "centered");
 
     if (message) {
       const copy = document.createElement("p");
+      copy.className = "mvc-missing-message";
       copy.textContent = message;
-      copy.style.cssText =
-        "margin:8px 0 0;font-size:13px;line-height:1.55;color:#52525b;";
       card.appendChild(copy);
     }
 
     const actions = document.createElement("div");
+    actions.className = "mvc-actions";
     actions.dataset.runtimeActions = "";
-    actions.style.cssText =
-      "display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;";
     card.appendChild(actions);
 
     wrapper.appendChild(card);
     document.body.appendChild(wrapper);
+    focusCard(card);
     return wrapper;
   }
 
-  function buildCard(step: FlowStep, withActions = true): HTMLDivElement {
+  function buildCard(
+    step: FlowStep,
+    withActions = true,
+    variant: "tooltip" | "centered" = "tooltip",
+  ): HTMLDivElement {
     const card = document.createElement("div");
-    card.style.cssText = [
-      "box-sizing:border-box",
-      "padding:14px 16px",
-      "border-radius:14px",
-      "border:1px solid rgba(9,9,11,0.08)",
-      "background:#ffffff",
-      "color:#18181b",
-      "font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif",
-      "box-shadow:0 18px 48px rgba(9,9,11,0.24)",
-      "width:320px",
-    ].join(";");
+    card.className =
+      variant === "centered" ? "mvc-card mvc-card-centered" : "mvc-card";
+    card.setAttribute("role", "dialog");
+    card.setAttribute(
+      "aria-modal",
+      variant === "centered" ? "true" : "false",
+    );
+    card.tabIndex = -1;
+
+    const titleId = `mvc-title-${randomId()}`;
+    card.setAttribute("aria-labelledby", titleId);
+
+    const arrow = document.createElement("span");
+    arrow.className = "mvc-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    card.appendChild(arrow);
 
     const header = document.createElement("div");
-    header.style.cssText = "display:flex;align-items:flex-start;gap:8px;";
+    header.className = "mvc-head";
 
     const heading = document.createElement("div");
-    heading.style.cssText = "min-width:0;flex:1;";
+    heading.className = "mvc-head-main";
 
-    if (step.presentation.showProgress && active) {
-      const progress = document.createElement("p");
-      const total = active.flow.steps.length;
-      const current = stepIndex(active.flow, active.state) + 1;
-      progress.textContent = `Step ${current} of ${total}`;
-      progress.style.cssText =
-        "margin:0;font-size:10px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#71717a;";
-      heading.appendChild(progress);
+    const eyebrow = document.createElement("div");
+    eyebrow.className = "mvc-eyebrow";
+
+    if (active) {
+      const flowName = document.createElement("span");
+      flowName.className = "mvc-flow-name";
+      flowName.textContent = active.flow.name;
+      eyebrow.appendChild(flowName);
+
+      if (step.presentation.showProgress) {
+        const total = active.flow.steps.length;
+        const current = stepIndex(active.flow, active.state) + 1;
+        const badge = document.createElement("span");
+        badge.className = "mvc-step-badge";
+        badge.textContent = `Step ${current} of ${total}`;
+        eyebrow.appendChild(badge);
+      }
+    }
+
+    if (previewToken) {
+      const previewBadge = document.createElement("span");
+      previewBadge.className = "mvc-preview-badge";
+      previewBadge.textContent = "Preview";
+      eyebrow.appendChild(previewBadge);
+    }
+
+    if (eyebrow.childElementCount > 0) {
+      heading.appendChild(eyebrow);
     }
 
     const title = document.createElement("h2");
+    title.className = "mvc-title";
+    title.id = titleId;
     title.textContent = step.title ?? active?.flow.name ?? "Onboarding";
-    title.style.cssText =
-      "margin:4px 0 0;font-size:14px;font-weight:600;line-height:1.35;";
     heading.appendChild(title);
     header.appendChild(heading);
 
-    const close = document.createElement("button");
-    close.type = "button";
-    close.setAttribute("aria-label", "Close tour");
-    close.textContent = "×";
-    close.style.cssText =
-      "flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:#71717a;font-size:16px;line-height:1;cursor:pointer;";
-    close.addEventListener("click", () => finish(true));
-    header.appendChild(close);
+    if (step.presentation.dismissible !== false) {
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "mvc-close";
+      close.setAttribute("aria-label", "Close tour");
+      close.textContent = "×";
+      close.addEventListener("click", () => finish(true));
+      header.appendChild(close);
+    }
+
     card.appendChild(header);
+
+    if (step.presentation.showProgress && active) {
+      const total = Math.max(active.flow.steps.length, 1);
+      const current = stepIndex(active.flow, active.state) + 1;
+      const progress = document.createElement("div");
+      progress.className = "mvc-progress";
+      progress.setAttribute("aria-hidden", "true");
+
+      const fill = document.createElement("span");
+      fill.className = "mvc-progress-fill";
+      fill.style.width = `${Math.min(100, Math.round((current / total) * 100))}%`;
+      progress.appendChild(fill);
+      card.appendChild(progress);
+    }
 
     if (step.body) {
       const body = document.createElement("p");
+      body.className = "mvc-body";
       body.textContent = step.body;
-      body.style.cssText =
-        "margin:8px 0 0;font-size:12.5px;line-height:1.55;color:#52525b;white-space:pre-wrap;";
       card.appendChild(body);
+    }
+
+    if (step.completion.type !== "button") {
+      const callout = document.createElement("div");
+      callout.className = "mvc-callout";
+      callout.dataset.runtimeCompletion = step.completion.type;
+
+      const dot = document.createElement("span");
+      dot.className = "mvc-callout-dot";
+      dot.setAttribute("aria-hidden", "true");
+      callout.appendChild(dot);
+
+      const hint = document.createElement("span");
+      hint.textContent = completionHint(step);
+      callout.appendChild(hint);
+      card.appendChild(callout);
     }
 
     if (withActions) {
       const actions = document.createElement("div");
+      actions.className = "mvc-actions";
       actions.dataset.runtimeActions = "";
-      actions.style.cssText =
-        "display:flex;align-items:center;gap:8px;margin-top:14px;";
       appendStepActions(actions, step);
       card.appendChild(actions);
     }
@@ -1025,11 +1248,8 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   function actionButton(label: string, kind: "primary" | "ghost"): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
+    button.className = `mvc-btn mvc-btn-${kind}`;
     button.textContent = label;
-    button.style.cssText =
-      kind === "primary"
-        ? "border:0;border-radius:8px;background:#4f46e5;color:#ffffff;font-size:12px;font-weight:600;padding:7px 12px;cursor:pointer;"
-        : "border:1px solid #e4e4e7;border-radius:8px;background:#ffffff;color:#3f3f46;font-size:12px;font-weight:500;padding:7px 12px;cursor:pointer;";
     return button;
   }
 
@@ -1039,28 +1259,18 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     if (!active.flow.steps[stepIndex(active.flow, active.state)]) return;
 
     const pill = document.createElement("div");
+    pill.className = "mvc-pill";
     pill.setAttribute("role", "status");
-    pill.style.cssText = [
-      "position:fixed",
-      "left:16px",
-      "bottom:16px",
-      `z-index:${Z_PILL}`,
-      "display:flex",
-      "align-items:center",
-      "gap:10px",
-      "padding:8px 10px 8px 14px",
-      "border-radius:12px",
-      "border:1px solid rgba(9,9,11,0.1)",
-      "background:#ffffff",
-      "color:#18181b",
-      "font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif",
-      "box-shadow:0 12px 32px rgba(9,9,11,0.18)",
-      "max-width:calc(100vw - 32px)",
-    ].join(";");
+    pill.style.zIndex = String(Z_PILL);
+
+    const dot = document.createElement("span");
+    dot.className = "mvc-pill-dot";
+    dot.setAttribute("aria-hidden", "true");
+    pill.appendChild(dot);
 
     const text = document.createElement("span");
+    text.className = "mvc-pill-text";
     text.textContent = "Tour paused";
-    text.style.cssText = "font-size:12px;font-weight:500;";
     pill.appendChild(text);
 
     const button = actionButton("Resume", "primary");
@@ -1285,6 +1495,16 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     }
   }
 
+  function onDocumentKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !active || destroyed) return;
+
+    const step = active.flow.steps[stepIndex(active.flow, active.state)];
+
+    if (step && step.presentation.dismissible !== false) {
+      finish(true);
+    }
+  }
+
   function onPopState() {
     if (!active || active.state.status !== "active") {
       schedulePathCheck();
@@ -1440,6 +1660,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   window.addEventListener("onboarding:event", onHostEvent);
   document.addEventListener("visibilitychange", onVisibilityChange);
   document.addEventListener("click", onDocumentClick, true);
+  document.addEventListener("keydown", onDocumentKeyDown);
 
   // Route changes in SPAs commit DOM before/with the pathname update, so watch
   // mutations plus the Navigation API for an immediate response. The interval
@@ -1489,6 +1710,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       trackHostEvent(name);
     },
     destroy() {
+      if (destroyed) return;
       destroyed = true;
       active = null;
       window.removeEventListener("scroll", onScrollOrResize, true);
@@ -1498,6 +1720,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       window.removeEventListener("onboarding:event", onHostEvent);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       document.removeEventListener("click", onDocumentClick, true);
+      document.removeEventListener("keydown", onDocumentKeyDown);
       pathObserver.disconnect();
       navigation?.removeEventListener("currententrychange", schedulePathCheck);
       if (routeFrame) window.cancelAnimationFrame(routeFrame);
@@ -1517,6 +1740,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
       clearAll();
       clearMissingRetry();
+      releaseRuntimeStyles();
     },
   };
 }
