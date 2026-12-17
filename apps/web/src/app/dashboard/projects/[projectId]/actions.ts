@@ -36,6 +36,66 @@ function projectSurface(
 }
 
 /**
+ * Permanently removes a project and everything scoped to it. Only owners and
+ * admins may delete; the browser must type the project name to confirm.
+ */
+export async function deleteProject(formData: FormData) {
+  const user = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "");
+  const confirmation = String(formData.get("confirm") ?? "").trim();
+
+  if (!projectId) {
+    redirect("/dashboard");
+  }
+
+  const project = await getProjectForUser(user.id, projectId);
+
+  if (!project) {
+    redirect("/dashboard");
+  }
+
+  const db = getDb();
+  const membership = await db.membership.findUnique({
+    where: {
+      userId_organizationId: {
+        userId: user.id,
+        organizationId: project.organization.id,
+      },
+    },
+    select: { role: true },
+  });
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "ADMIN")
+  ) {
+    redirect(`/dashboard/projects/${project.id}?delete=forbidden&t=${Date.now()}`);
+  }
+
+  if (confirmation.toLowerCase() !== project.name.trim().toLowerCase()) {
+    redirect(`/dashboard/projects/${project.id}?delete=mismatch&t=${Date.now()}`);
+  }
+
+  let deleted = false;
+
+  try {
+    await db.project.delete({ where: { id: project.id } });
+    deleted = true;
+  } catch (error) {
+    console.error("[projects] delete failed", error);
+  }
+
+  if (!deleted) {
+    redirect(`/dashboard/projects/${project.id}?delete=failed&t=${Date.now()}`);
+  }
+
+  revalidatePath("/dashboard");
+  redirect(
+    `/dashboard?deleted=${encodeURIComponent(project.name)}&t=${Date.now()}`,
+  );
+}
+
+/**
  * Starts a picker session and sends the browser to the app origin configured
  * for this environment. The session id is the only credential the app receives;
  * it expires after 30 minutes and can save several steps while active.

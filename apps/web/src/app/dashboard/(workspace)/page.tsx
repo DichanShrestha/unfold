@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, Waypoints } from "lucide-react";
 import { listProjectsForUser, requireWorkspace } from "@/lib/workspace";
+import { ActionToast } from "@/components/app/feedback";
 import { PageHead, SectionHead } from "@/components/app/ui";
 import { NewProjectTrigger } from "./create-project-form";
 import { ProjectsTable } from "./projects-table";
@@ -10,10 +11,19 @@ export const metadata = {
   title: "Projects — Mavcue",
 };
 
-export default function DashboardPage() {
+type SearchParams = {
+  deleted?: string;
+  t?: string;
+};
+
+export default function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
-      <DashboardContent />
+      <DashboardContent searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -24,8 +34,13 @@ const createdAtFormat = new Intl.DateTimeFormat("en", {
   year: "numeric",
 });
 
-async function DashboardContent() {
+async function DashboardContent({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   const { user } = await requireWorkspace();
+  const { deleted, t } = await searchParams;
   const projects = await listProjectsForUser(user.id);
   const environmentCount = projects.reduce(
     (total, project) => total + project.environmentCount,
@@ -52,6 +67,15 @@ async function DashboardContent() {
 
   return (
     <>
+      {deleted ? (
+        <ActionToast
+          key={`deleted-${t ?? ""}`}
+          message={`Deleted project “${deleted.slice(0, 80)}”.`}
+          tone="success"
+          clearKeys={["deleted", "t"]}
+        />
+      ) : null}
+
       <PageHead
         title="Projects"
         description="One project per product surface. Each carries its own environments, public keys and tours."

@@ -21,6 +21,7 @@ import {
   loadProject,
   projectPath,
 } from "./project-data";
+import { DeleteProjectButton } from "./delete-project";
 import { ProjectCrumbs, SetupBar } from "./project-head";
 
 export const metadata = {
@@ -30,6 +31,7 @@ export const metadata = {
 type SearchParams = {
   picker?: string;
   env?: string;
+  delete?: string;
   t?: string;
 };
 
@@ -55,8 +57,12 @@ async function Overview({
   searchParams: Promise<SearchParams>;
 }) {
   const { projectId } = await params;
-  const { picker, env, t } = await searchParams;
-  const { project, environment, flows } = await loadProject(projectId, env);
+  const { picker, env, delete: deleteError, t } = await searchParams;
+  const { workspace, project, environment, flows } = await loadProject(
+    projectId,
+    env,
+  );
+  const canDelete = workspace.role === "OWNER" || workspace.role === "ADMIN";
   const analytics = await getProjectAnalytics(project.id, environment.id);
   const statsByFlow = new Map(analytics.map((item) => [item.flowId, item]));
   const apiOrigin = await getRequestOrigin();
@@ -132,6 +138,22 @@ async function Overview({
           message="Add your app's origin on Install before opening the picker. The origin must match the app running the SDK exactly, including scheme and port."
           tone="error"
           clearKeys={["picker", "t"]}
+          timeout={7000}
+        />
+      ) : null}
+
+      {deleteError ? (
+        <ActionToast
+          key={`delete-error-${t ?? ""}`}
+          message={
+            deleteError === "forbidden"
+              ? "Only a workspace owner or admin can delete this project."
+              : deleteError === "mismatch"
+                ? "Type the project name exactly to confirm deletion."
+                : "Could not delete this project. Try again."
+          }
+          tone="error"
+          clearKeys={["delete", "t"]}
           timeout={7000}
         />
       ) : null}
@@ -319,6 +341,34 @@ async function Overview({
             </table>
           </div>
         )}
+      </section>
+
+      <section
+        className="dsh-block dsh-danger-zone"
+        aria-labelledby="danger-zone-heading"
+      >
+        <SectionHead id="danger-zone-heading" title="Danger zone" />
+        <div className="dsh-danger-card">
+          <div>
+            <h3>Delete this project</h3>
+            <p>
+              Permanently remove this project and all of its environments,
+              public keys, drafts, published tour versions, runs and events.
+              Your published tours stop being delivered immediately. This
+              cannot be undone.
+            </p>
+          </div>
+          {canDelete ? (
+            <DeleteProjectButton
+              projectId={project.id}
+              projectName={project.name}
+            />
+          ) : (
+            <span className="dsh-hint">
+              Only a workspace owner or admin can delete this project.
+            </span>
+          )}
+        </div>
       </section>
     </>
   );
