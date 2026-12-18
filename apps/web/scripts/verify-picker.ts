@@ -135,6 +135,36 @@ async function main() {
     again,
   );
 
+  const secondFlow = await prisma.flow.create({
+    data: { projectId: owner.project.id, name: "Second tour" },
+    select: { id: true, name: true },
+  });
+  const targeted = await createPickerSession({
+    userId: owner.user.id,
+    projectId: owner.project.id,
+    flowId: secondFlow.id,
+    dashboardOrigin,
+  });
+  const targetedActive = targeted
+    ? await getActivePickerSession(targeted.sessionId)
+    : null;
+  check(
+    "a session can target a specific tour instead of the first one",
+    targeted?.flowName === secondFlow.name &&
+      targetedActive?.flowId === secondFlow.id,
+    { targeted, targetedActive },
+  );
+
+  check(
+    "an unknown flow id does not mint a session",
+    (await createPickerSession({
+      userId: owner.user.id,
+      projectId: owner.project.id,
+      flowId: `missing-${run}`,
+      dashboardOrigin,
+    })) === null,
+  );
+
   console.log("\nScope and authorization:");
 
   const crossTenant = await createPickerSession({

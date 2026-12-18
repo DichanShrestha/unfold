@@ -132,6 +132,7 @@ export async function startPickerSession(formData: FormData) {
     userId: user.id,
     projectId,
     environmentId: environment.id,
+    flowId: String(formData.get("flowId") ?? "") || undefined,
     dashboardOrigin: await getRequestOrigin(),
   });
 

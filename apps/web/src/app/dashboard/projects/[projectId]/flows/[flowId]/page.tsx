@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { ActionToast, SubmitButton } from "@/components/app/feedback";
 import { PageHead, SectionHead } from "@/components/app/ui";
-import { getPreferredAppOrigin } from "@/lib/picker";
+import { getAppOrigin, getPreferredAppOrigin } from "@/lib/picker";
 import { stepTitleForMetadata, targetLabelForMetadata } from "@/lib/step-target";
 import {
   getProjectForUser,
@@ -127,7 +127,14 @@ async function FlowContent({
     showProgress: readShowProgress(step.presentation),
     updatedAt: step.updatedAt.toISOString(),
   }));
-  const pickerEnvironment = project.environments[0] ?? null;
+  const pickerEnvironment =
+    project.environments.find(
+      (environment) =>
+        environment.kind === "DEVELOPMENT" && getAppOrigin(environment),
+    ) ??
+    project.environments.find((environment) => getAppOrigin(environment)) ??
+    project.environments[0] ??
+    null;
 
   return (
     <>
@@ -183,6 +190,22 @@ async function FlowContent({
           </span>
         </div>
         <div className="dsh-editor-bar-actions">
+          {stepCount > 0 ? (
+            <form action={startPickerSession}>
+              <input type="hidden" name="projectId" value={project.id} />
+              <input type="hidden" name="flowId" value={flow.id} />
+              {pickerEnvironment ? (
+                <input type="hidden" name="env" value={pickerEnvironment.id} />
+              ) : null}
+              <SubmitButton
+                className="dsh-btn dsh-btn-light dsh-btn-sm"
+                icon={<Crosshair aria-hidden />}
+                pendingLabel="Opening…"
+              >
+                Add steps
+              </SubmitButton>
+            </form>
+          ) : null}
           <PreviewButton
             projectId={project.id}
             flowId={flow.id}
@@ -302,6 +325,7 @@ async function FlowContent({
             >
               <form action={startPickerSession}>
                 <input type="hidden" name="projectId" value={project.id} />
+                <input type="hidden" name="flowId" value={flow.id} />
                 {pickerEnvironment ? (
                   <input
                     type="hidden"

@@ -82,6 +82,8 @@ export async function createPickerSession(input: {
   userId: string;
   projectId: string;
   environmentId?: string;
+  /** When provided, picks append to this draft flow instead of the first one. */
+  flowId?: string;
   dashboardOrigin: string;
 }): Promise<CreatedPickerSession | null> {
   const project = await getProjectForUser(input.userId, input.projectId);
@@ -108,7 +110,20 @@ export async function createPickerSession(input: {
 
   const db = getDb();
 
+  const requestedFlow = input.flowId
+    ? await db.flow.findFirst({
+        where: { id: input.flowId, projectId: project.id },
+        select: { id: true, name: true },
+      })
+    : null;
+
+  if (input.flowId && !requestedFlow) {
+    // A flow id was supplied but does not belong to this project.
+    return null;
+  }
+
   const flow =
+    requestedFlow ??
     (await db.flow.findFirst({
       where: { projectId: project.id },
       orderBy: { createdAt: "asc" },

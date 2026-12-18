@@ -265,6 +265,26 @@ async function Tours({
                         <Pencil aria-hidden />
                         Edit steps
                       </Link>
+                      <form action={startPickerSession}>
+                        <input
+                          type="hidden"
+                          name="projectId"
+                          value={project.id}
+                        />
+                        <input
+                          type="hidden"
+                          name="env"
+                          value={environment.id}
+                        />
+                        <input type="hidden" name="flowId" value={flow.id} />
+                        <SubmitButton
+                          className="dsh-btn dsh-btn-light dsh-btn-xs"
+                          icon={<Crosshair aria-hidden />}
+                          pendingLabel="Opening…"
+                        >
+                          Add steps
+                        </SubmitButton>
+                      </form>
                       <form action={publishFlow}>
                         <input
                           type="hidden"
