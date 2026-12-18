@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { trialLabel } from "@/lib/pricing";
 import { slugify } from "@/lib/slug";
 import { createOrganization } from "./actions";
 
@@ -54,7 +55,7 @@ export function OrganizationForm() {
       </button>
 
       <p className="dsh-auth-foot" style={{ marginTop: 2 }}>
-        You become the owner of this workspace. Your 14-day free trial starts
+        You become the owner of this workspace. Your {trialLabel} starts
         automatically — no card required.
       </p>
     </form>

@@ -1,5 +1,6 @@
 import { Reveal } from "./reveal";
 import { demoUrl } from "./config";
+import { monthlyPriceLabel, trialLabel } from "@/lib/pricing";
 
 const blocks = [
   {
@@ -775,8 +776,8 @@ export function Start() {
         </div>
 
         <p className="mk-note">
-          14-day free trial, no card required. Then $29 a month, one plan, no
-          seat minimum.
+          {trialLabel}, no card required. Then {monthlyPriceLabel} a month, one
+          plan, no seat minimum.
         </p>
       </div>
     </section>

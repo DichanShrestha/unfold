@@ -5,7 +5,7 @@
 ## Context
 
 Mavcue is leaving beta and needs a real price. The brief is one paid plan:
-$29 a month after a 14-day free trial, every feature included, no tiers, no
+$29 a month after a 7-day free trial, every feature included, no tiers, no
 add-ons. A limit is needed so a single workspace cannot run unbounded traffic
 through a $29 plan, and the number has to appear on the pricing page rather
 than in a contract.
@@ -17,7 +17,7 @@ should not require a card if the payment provider allows it.
 The trial starts automatically when the first workspace is created after a
 sign-up: waiting for a checkout click left new workspaces paused by the
 delivery gate, and asking for a card before the product could be tried broke
-the promise on the pricing page. The workspace gets one 14-day trial, tracked
+the promise on the pricing page. The workspace gets one 7-day trial, tracked
 server-side on `organizations.trial_ends_at`; adding a payment method later
 hands the remaining days to Dodo instead of starting a fresh trial.
 

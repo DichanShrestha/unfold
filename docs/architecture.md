@@ -433,7 +433,7 @@ Milestone 4 schema (`apps/web/prisma/schema.prisma`):
 - `Environment` / `Project` / `Flow` → `FlowRun` (one row per visit, keyed by
   the client run id) → `FlowEvent` (unique `eventKey`, step id, route,
   timestamp)
-- `Organization` → `trialEndsAt` (the automatic cardless 14-day trial started
+- `Organization` → `trialEndsAt` (the automatic cardless 7-day trial started
   at workspace creation), `BillingCustomer` (one Dodo customer) and
   `Subscription` (one row: status, price, trial end, period end);
   `BillingEvent` stores the webhook id for idempotency (ADR 0015)
@@ -452,7 +452,7 @@ Dodo Payments is the merchant of record. The app creates a hosted checkout
 session server-side and mirrors subscription state from signed webhooks
 (`POST /api/billing/webhook`) and from the checkout return path. No card data
 reaches this app, and the dashboard never asks for it. The plan — $29/month,
-14-day card-optional trial, 5,000 monthly active users — lives in
+7-day card-optional trial, 5,000 monthly active users — lives in
 `lib/pricing.ts` and is shared by the pricing page, checkout and
 `npm run billing:setup` (ADR 0015). Creating the first workspace starts the
 trial automatically with no card; adding a payment method later sends only the

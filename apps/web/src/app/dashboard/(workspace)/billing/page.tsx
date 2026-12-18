@@ -103,7 +103,7 @@ function planStatus(
       tone: "quiet",
       detail: `Start with a ${trialLabel}, no card required. After it, ${monthlyPriceLabel} a month, cancel any time.`,
       action: "start",
-      actionLabel: "Start 14-day trial",
+      actionLabel: `Start ${trialLabel}`,
     };
   }
 

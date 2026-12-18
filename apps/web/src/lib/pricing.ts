@@ -13,7 +13,7 @@ export const pricing = {
   /** Minor units, so the API and the UI cannot disagree. */
   monthlyPriceCents: 2900,
   currency: "USD",
-  trialDays: 14,
+  trialDays: 7,
   /** Unique end users who see a tour in a calendar month, per workspace. */
   monthlyActiveUsers: 5000,
   features: [

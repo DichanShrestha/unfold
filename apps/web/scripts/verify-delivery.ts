@@ -38,6 +38,7 @@ import {
 import type { RuntimeAnalyticsEvent } from "@onboarding/schemas";
 import { buildPublishedDefinition } from "../src/lib/publish";
 import { forgetDeliveryEntitlement } from "../src/lib/billing";
+import { pricing } from "../src/lib/pricing";
 import { getDeliveryState } from "../src/lib/delivery-gate";
 import { slugify } from "../src/lib/slug";
 
@@ -871,7 +872,7 @@ async function main() {
         status,
         priceCents: 2900,
         currency: "USD",
-        trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+        trialEndsAt: new Date(Date.now() + pricing.trialDays * 24 * 60 * 60 * 1000),
       },
       update: { status },
     });
@@ -887,7 +888,9 @@ async function main() {
 
   await prisma.organization.update({
     where: { id: owner.organization.id },
-    data: { trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000) },
+    data: {
+      trialEndsAt: new Date(Date.now() + pricing.trialDays * 24 * 60 * 60 * 1000),
+    },
   });
   forgetDeliveryEntitlement(owner.organization.id);
   const cardlessTrial = await getDeliveryState(owner.organization.id);

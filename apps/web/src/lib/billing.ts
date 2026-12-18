@@ -11,7 +11,7 @@ import { pricing } from "@/lib/pricing";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The one cardless 14-day trial every workspace starts with at signup. */
+/** The one cardless 7-day trial every workspace starts with at signup. */
 export function trialEndsAtFrom(start: Date = new Date()): Date {
   return new Date(start.getTime() + pricing.trialDays * DAY_MS);
 }

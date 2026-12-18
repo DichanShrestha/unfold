@@ -64,7 +64,7 @@ export async function createOrganization(
         data: {
           name: parsed.data.name,
           slug,
-          // The 14-day cardless trial begins with the workspace, right after
+          // The 7-day cardless trial begins with the workspace, right after
           // the first sign-up, rather than waiting for a checkout click.
           trialEndsAt: trialEndsAtFrom(),
         },

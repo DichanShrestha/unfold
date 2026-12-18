@@ -367,7 +367,7 @@ Demo runtime (`http://localhost:3001`, allowed origin on the project):
 
 ### Without Dodo credentials
 
-Creating a workspace immediately starts its cardless 14-day trial
+Creating a workspace immediately starts its cardless 7-day trial
 (`organizations.trial_ends_at`), so a fresh account serves tours right away
 and `/dashboard/billing` reads "Trial · N days left" with **Add payment
 method** disabled when billing is not configured. The page still renders the

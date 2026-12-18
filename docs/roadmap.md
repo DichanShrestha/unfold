@@ -343,13 +343,13 @@ live version.
 
 ## Milestone 8 — Launch pricing and billing 🟡 Built, Dodo credentials pending
 
-One plan ($29/month after a 14-day trial), a public pricing page, a billing
+One plan ($29/month after a 7-day trial), a public pricing page, a billing
 surface in the workspace, and the same configuration in Dodo Payments.
 
 **Delivered**
 
 - `apps/web/src/lib/pricing.ts` is the single definition of the plan: $29
-  (2,900 minor units), USD, 14-day trial, 5,000 monthly active users, and the
+  (2,900 minor units), USD, 7-day trial, 5,000 monthly active users, and the
   six included features. The marketing page, dashboard, checkout and setup
   script read it.
 - `/pricing` — one plan card (no tiers), the MAU limit with its consequence,

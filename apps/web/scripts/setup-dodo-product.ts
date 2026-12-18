@@ -3,7 +3,7 @@
  * `src/lib/pricing.ts`.
  *
  * The price page, the checkout call and this product all read the same
- * constants, so $29 / month / 14-day trial cannot drift between them. Running
+ * constants, so $29 / month / 7-day trial cannot drift between them. Running
  * the script twice is safe: with `DODO_PAYMENTS_PRODUCT_ID` set it verifies the
  * existing product instead of creating a second one.
  *
