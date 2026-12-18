@@ -55,7 +55,7 @@ const SAVED_MESSAGES: Record<string, string> = {
   name: "Flow name saved.",
   order: "Step order saved.",
   deleted: "Step deleted. Publish a new version to update the live tour.",
-  all: "All steps saved. Publish a new version to update the live tour.",
+  all: "All changes saved. Publish a new version to update the live tour.",
   none: "No changes to save.",
 };
 
@@ -111,6 +111,7 @@ async function FlowContent({
     id: step.id,
     position: step.position,
     type: step.type,
+    label: step.label ?? "",
     title:
       step.title?.trim() ||
       stepTitleForMetadata(step.targetMetadata) ||
@@ -301,7 +302,7 @@ async function FlowContent({
           aside={
             stepCount === 0
               ? undefined
-              : "Edit everything, then save all steps together"
+              : "Drag to reorder, then select a step to edit"
           }
         />
 

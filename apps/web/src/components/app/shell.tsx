@@ -1,15 +1,211 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
+  Suspense,
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { MavcueMark } from "@/components/marketing/brand";
+import {
+  RAIL_ATTR,
+  RAIL_PREF_KEY,
+  isToursRoute,
+} from "./rail-preference";
+
+// External store for the saved desktop rail preference. Snapshot 0 means the
+// stored value has not been read yet (SSR and the hydration pass); 1 means
+// collapsed and 2 means expanded. A primitive snapshot is easy for
+// useSyncExternalStore to compare and keeps the first client render stable.
+type RailPrefSnapshot = 0 | 1 | 2;
+
+let railPrefReady = false;
+let railPrefValue = false;
+const railPrefListeners = new Set<() => void>();
+
+function readStoredRailPreference(): boolean {
+  try {
+    return window.localStorage.getItem(RAIL_PREF_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function emitRailPreference() {
+  for (const listener of railPrefListeners) {
+    listener();
+  }
+}
+
+function getRailPrefSnapshot(): RailPrefSnapshot {
+  if (!railPrefReady) {
+    return 0;
+  }
+
+  return railPrefValue ? 1 : 2;
+}
+
+function getServerRailPrefSnapshot(): RailPrefSnapshot {
+  return 0;
+}
+
+function subscribeRailPreference(onChange: () => void): () => void {
+  railPrefListeners.add(onChange);
+
+  function onStorage(event: StorageEvent) {
+    if (event.key !== null && event.key !== RAIL_PREF_KEY) {
+      return;
+    }
+
+    railPrefReady = true;
+    railPrefValue = readStoredRailPreference();
+    emitRailPreference();
+  }
+
+  window.addEventListener("storage", onStorage);
+
+  return () => {
+    railPrefListeners.delete(onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function hydrateRailPreference() {
+  if (railPrefReady) {
+    return;
+  }
+
+  railPrefReady = true;
+  railPrefValue = readStoredRailPreference();
+  emitRailPreference();
+}
+
+function saveRailPreference(collapsed: boolean) {
+  railPrefReady = true;
+  railPrefValue = collapsed;
+
+  try {
+    window.localStorage.setItem(RAIL_PREF_KEY, collapsed ? "1" : "0");
+  } catch {
+    // Private mode or blocked storage: keep the in-memory choice.
+  }
+
+  emitRailPreference();
+}
+
+function RailCollapseToggle({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="dsh-rail-toggle"
+      title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      aria-expanded={!collapsed}
+      aria-controls="dsh-sidebar"
+      onClick={onToggle}
+    >
+      <PanelLeftOpen aria-hidden className="dsh-rail-toggle-open" />
+      <PanelLeftClose aria-hidden className="dsh-rail-toggle-close" />
+      <span className="dsh-sr-only">
+        <span className="dsh-rail-toggle-when-collapsed">Expand sidebar</span>
+        <span className="dsh-rail-toggle-when-expanded">Collapse sidebar</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The sidebar is the only part of the frame that needs the current route: Tours
+ * always starts collapsed, other routes follow a saved choice. Keeping the
+ * pathname read in this leaf lets the rest of the frame stay in the static shell.
+ */
+function RailRouteBoundary({ rail }: { rail: ReactNode }) {
+  const pathname = usePathname();
+  const toursRoute = isToursRoute(pathname);
+
+  return (
+    <RailFrame rail={rail} pathname={pathname} toursRoute={toursRoute} />
+  );
+}
+
+function RailFrame({
+  rail,
+  pathname,
+  toursRoute,
+}: {
+  rail: ReactNode;
+  pathname: string;
+  toursRoute: boolean;
+}) {
+  const pref = useSyncExternalStore(
+    subscribeRailPreference,
+    getRailPrefSnapshot,
+    getServerRailPrefSnapshot,
+  );
+  const prefReady = pref !== 0;
+  const savedCollapsed = pref === 1;
+
+  useEffect(() => {
+    hydrateRailPreference();
+  }, []);
+
+  // Tours always starts collapsed; other routes follow the saved choice. A
+  // manual toggle only overrides the current path, so navigating into a tour
+  // (or a new tour page) immediately returns to the route default.
+  const [override, setOverride] = useState<{
+    pathname: string;
+    collapsed: boolean;
+  } | null>(null);
+  const routeCollapsed = toursRoute ? true : savedCollapsed;
+  const collapsed =
+    override && override.pathname === pathname
+      ? override.collapsed
+      : routeCollapsed;
+
+  useEffect(() => {
+    // On first load the inline script owns the attribute until the stored
+    // preference has been read; after that keep <html> in sync for client
+    // navigation too.
+    if (!toursRoute && !prefReady) {
+      return;
+    }
+
+    document.documentElement.setAttribute(
+      RAIL_ATTR,
+      collapsed ? "true" : "false",
+    );
+  }, [collapsed, toursRoute, prefReady]);
+
+  function toggleRail() {
+    const next = !collapsed;
+    setOverride({ pathname, collapsed: next });
+
+    if (!toursRoute) {
+      saveRailPreference(next);
+    }
+  }
+
+  return (
+    <div
+      className="dsh-rail-slot"
+      data-collapsed={collapsed ? "true" : "false"}
+    >
+      <RailCollapseToggle collapsed={collapsed} onToggle={toggleRail} />
+      {rail}
+    </div>
+  );
+}
 
 /**
  * The workspace frame: a fixed rail on desktop and the same rail in a drawer
@@ -30,7 +226,7 @@ export function AppFrame({
   const wasOpen = useRef(false);
 
   // The drawer belongs to one page. Close it whenever a link or form inside it
-  // is used, without reading the pathname (which would block prerendering).
+  // is used, without reading the pathname in the frame itself.
   function onDrawerClick(event: MouseEvent<HTMLDivElement>) {
     if (!open) {
       return;
@@ -149,7 +345,15 @@ export function AppFrame({
           >
             <X aria-hidden />
           </button>
-          {rail}
+          <Suspense
+            fallback={
+              <div className="dsh-rail-slot" data-collapsed="false">
+                <RailSkeleton />
+              </div>
+            }
+          >
+            <RailRouteBoundary rail={rail} />
+          </Suspense>
         </div>
       </div>
 
@@ -163,7 +367,7 @@ export function AppFrame({
 /** Placeholder while the rail's workspace or project query resolves. */
 export function RailSkeleton() {
   return (
-    <aside className="dsh-rail" aria-hidden>
+    <aside className="dsh-rail" id="dsh-sidebar" aria-hidden>
       <span className="dsh-rail-brand">
         <MavcueMark className="dsh-brand-mark" />
         <span>Mavcue</span>

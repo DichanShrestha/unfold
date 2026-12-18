@@ -9,7 +9,7 @@ import { deleteStepAndCompact, moveStepWithinFlow } from "@/lib/builder";
 import { getDb } from "@/lib/db";
 import { createPreviewSession } from "@/lib/preview";
 import { getRequestOrigin } from "@/lib/request-origin";
-import { expectedStamp, stepIsStale } from "@/lib/stale";
+import { stepIsStale } from "@/lib/stale";
 
 const PLACEMENTS = new Set([
   "auto",
@@ -161,6 +161,7 @@ export async function openPreview(input: {
 }
 
 type StepFormValues = {
+  label: string;
   title: string;
   body: string;
   placement: string;
@@ -173,6 +174,7 @@ type StepFormValues = {
 type StepForBulkSave = {
   id: string;
   position: number;
+  label: string | null;
   routePattern: string;
   targetSelector: string | null;
   title: string | null;
@@ -187,23 +189,35 @@ type StepForBulkSave = {
 
 class StaleBulkSaveError extends Error {}
 
-function readStepForm(formData: FormData, index: number): StepFormValues {
+function readStepForm(
+  formData: FormData,
+  stepKey: string,
+  legacyIndex: number,
+  existingLabel: string | null,
+): StepFormValues {
+  // New forms key inputs by step id, so reordering the form does not rename
+  // fields. Fall back to the old index-keyed fields for a tab left open
+  // across a deploy.
+  const keyed = formData.has(`title_${stepKey}`);
+  const value = (name: string) =>
+    String(
+      formData.get(
+        keyed ? `${name}_${stepKey}` : `${name}_${legacyIndex}`,
+      ) ?? "",
+    ).trim();
+  const showProgress = formData
+    .getAll(keyed ? `showProgress_${stepKey}` : `showProgress_${legacyIndex}`)
+    .includes("true");
+
   return {
-    title: String(formData.get(`title_${index}`) ?? "").trim(),
-    body: String(formData.get(`body_${index}`) ?? "").trim(),
-    placement: String(formData.get(`placement_${index}`) ?? "auto"),
-    showProgress: formData
-      .getAll(`showProgress_${index}`)
-      .includes("true"),
-    completionType: String(
-      formData.get(`completionType_${index}`) ?? "button",
-    ),
-    completionEvent: String(
-      formData.get(`completionEvent_${index}`) ?? "",
-    ).trim(),
-    completionRoute: String(
-      formData.get(`completionRoute_${index}`) ?? "",
-    ).trim(),
+    label: keyed ? value("label") : (existingLabel ?? "").trim(),
+    title: value("title"),
+    body: value("body"),
+    placement: value("placement") || "auto",
+    showProgress,
+    completionType: value("completionType") || "button",
+    completionEvent: value("completionEvent"),
+    completionRoute: value("completionRoute"),
   };
 }
 
@@ -213,6 +227,10 @@ function validateStepValues(
   step: StepForBulkSave,
   stepNumber: number,
 ): string | null {
+  if (values.label.length > 80) {
+    return `Step ${stepNumber}: label is too long.`;
+  }
+
   if (values.title.length > 120) {
     return `Step ${stepNumber}: title is too long.`;
   }
@@ -302,6 +320,7 @@ export async function saveAllSteps(formData: FormData) {
         select: {
           id: true,
           position: true,
+          label: true,
           routePattern: true,
           targetSelector: true,
           title: true,
@@ -332,10 +351,32 @@ export async function saveAllSteps(formData: FormData) {
     );
   }
 
+  const stepsById = new Map(
+    flow.steps.map((step) => [step.id, step as StepForBulkSave]),
+  );
+  const order: string[] = [];
+  const stamps = new Map<string, string>();
+  const submitted = new Set<string>();
+
+  for (let index = 0; index < stepCount; index += 1) {
+    const submittedId = String(formData.get(`stepId_${index}`) ?? "");
+    const expectedUpdatedAt = String(
+      formData.get(`expectedUpdatedAt_${index}`) ?? "",
+    );
+
+    if (!stepsById.has(submittedId) || submitted.has(submittedId)) {
+      redirect(flowPath(projectId, flowId, STALE_STEP, "flow-steps"));
+    }
+
+    submitted.add(submittedId);
+    order.push(submittedId);
+    stamps.set(submittedId, expectedUpdatedAt);
+  }
+
   const changes: Array<{
     id: string;
-    stamp: Date | undefined;
     data: {
+      label: string | null;
       title: string | null;
       body: string | null;
       placement: string;
@@ -345,15 +386,13 @@ export async function saveAllSteps(formData: FormData) {
       presentation: Prisma.InputJsonValue;
     };
   }> = [];
+  let orderChanged = false;
 
-  for (let index = 0; index < flow.steps.length; index += 1) {
-    const step = flow.steps[index] as StepForBulkSave;
-    const submittedId = String(formData.get(`stepId_${index}`) ?? "");
-    const expectedUpdatedAt = String(
-      formData.get(`expectedUpdatedAt_${index}`) ?? "",
-    );
+  for (let index = 0; index < order.length; index += 1) {
+    const step = stepsById.get(order[index]!)!;
+    const expectedUpdatedAt = stamps.get(step.id) ?? "";
 
-    if (submittedId !== step.id || stepIsStale(step, expectedUpdatedAt)) {
+    if (stepIsStale(step, expectedUpdatedAt)) {
       redirect(
         flowPath(
           projectId,
@@ -364,7 +403,7 @@ export async function saveAllSteps(formData: FormData) {
       );
     }
 
-    const values = readStepForm(formData, index);
+    const values = readStepForm(formData, step.id, index, step.label);
     const error = validateStepValues(values, step, index + 1);
 
     if (error) {
@@ -376,6 +415,10 @@ export async function saveAllSteps(formData: FormData) {
           "flow-steps",
         ),
       );
+    }
+
+    if (index !== step.position) {
+      orderChanged = true;
     }
 
     const presentation =
@@ -391,6 +434,7 @@ export async function saveAllSteps(formData: FormData) {
         : null;
 
     const changed =
+      (values.label || null) !== step.label ||
       (values.title || null) !== step.title ||
       (values.body || null) !== step.body ||
       values.placement !== step.placement ||
@@ -405,8 +449,8 @@ export async function saveAllSteps(formData: FormData) {
 
     changes.push({
       id: step.id,
-      stamp: expectedStamp(expectedUpdatedAt),
       data: {
+        label: values.label || null,
         title: values.title || null,
         body: values.body || null,
         placement: values.placement,
@@ -421,26 +465,58 @@ export async function saveAllSteps(formData: FormData) {
     });
   }
 
-  if (changes.length === 0) {
+  if (changes.length === 0 && !orderChanged) {
     revalidate(projectId, flowId);
     redirect(flowPath(projectId, flowId, "saved=none", "flow-steps"));
   }
 
   try {
     await getDb().$transaction(async (transaction) => {
-      for (const change of changes) {
-        const updated = await transaction.flowStep.updateManyAndReturn({
-          where: {
-            id: change.id,
-            ...(change.stamp ? { updatedAt: change.stamp } : {}),
-          },
-          data: change.data,
-          select: { id: true },
-        });
+      // Re-check every stamp inside the transaction so a save that raced
+      // another tab cannot reorder or overwrite newer rows.
+      const current = await transaction.flowStep.findMany({
+        where: { flowId: flow.id },
+        select: { id: true, position: true, updatedAt: true },
+      });
 
-        if (updated.length === 0) {
+      if (current.length !== order.length) {
+        throw new StaleBulkSaveError();
+      }
+
+      const currentById = new Map(current.map((row) => [row.id, row]));
+
+      for (const id of order) {
+        const row = currentById.get(id);
+
+        if (!row || stepIsStale(row, stamps.get(id) ?? "")) {
           throw new StaleBulkSaveError();
         }
+      }
+
+      if (orderChanged) {
+        // Two-phase renumbering: move every row to a unique negative
+        // position first, then to its final slot, so the (flow, position)
+        // unique constraint never collides mid-swap.
+        for (let index = 0; index < order.length; index += 1) {
+          await transaction.flowStep.update({
+            where: { id: order[index]! },
+            data: { position: -(index + 1) },
+          });
+        }
+
+        for (let index = 0; index < order.length; index += 1) {
+          await transaction.flowStep.update({
+            where: { id: order[index]! },
+            data: { position: index },
+          });
+        }
+      }
+
+      for (const change of changes) {
+        await transaction.flowStep.update({
+          where: { id: change.id },
+          data: change.data,
+        });
       }
 
       // Deletions and additions touch the flow row; touching it on a bulk save

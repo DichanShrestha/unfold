@@ -72,8 +72,10 @@ export async function WorkspaceRail() {
   const { user, workspace } = await requireWorkspace();
 
   return (
-    <aside className="dsh-rail">
-      <RailBrand />
+    <aside className="dsh-rail" id="dsh-sidebar">
+      <div className="dsh-rail-top">
+        <RailBrand />
+      </div>
       <RailWorkspace
         name={workspace.organization.name}
         slug={workspace.organization.slug}
@@ -132,13 +134,24 @@ export async function ProjectRail({
   ];
 
   return (
-    <aside className="dsh-rail">
-      <RailBrand />
-      <Link href="/dashboard" className="dsh-rail-back">
+    <aside className="dsh-rail" id="dsh-sidebar">
+      <div className="dsh-rail-top">
+        <RailBrand />
+      </div>
+      <Link
+        href="/dashboard"
+        className="dsh-rail-back"
+        aria-label="All projects"
+        title="All projects"
+      >
         <ArrowLeft aria-hidden />
-        All projects
+        <span className="dsh-rail-back-label">All projects</span>
       </Link>
-      <div className="dsh-rail-project">
+      <div
+        className="dsh-rail-project"
+        title={project.name}
+        aria-label={`Project: ${project.name}`}
+      >
         <span className="dsh-rail-project-mark" aria-hidden>
           {project.name.slice(0, 2).toUpperCase()}
         </span>
@@ -164,7 +177,7 @@ function RailBrand() {
   return (
     <Link href="/dashboard" className="dsh-rail-brand" aria-label="Mavcue dashboard">
       <MavcueMark className="dsh-brand-mark" />
-      <span>Mavcue</span>
+      <span className="dsh-rail-brand-name">Mavcue</span>
     </Link>
   );
 }
@@ -179,7 +192,7 @@ function RailWorkspace({
   role: string;
 }) {
   return (
-    <div className="dsh-ws">
+    <div className="dsh-ws" title={name} aria-label={name}>
       <span className="dsh-ws-mark" aria-hidden>
         {name.slice(0, 2).toUpperCase()}
       </span>

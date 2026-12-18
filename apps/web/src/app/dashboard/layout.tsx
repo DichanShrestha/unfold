@@ -1,4 +1,5 @@
 import { marketingFontClass } from "@/components/marketing/fonts";
+import { RAIL_PREF_SCRIPT } from "@/components/app/rail-preference";
 import "@/components/app/app.css";
 
 /**
@@ -11,5 +12,10 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <div className={`dsh ${marketingFontClass}`}>{children}</div>;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: RAIL_PREF_SCRIPT }} />
+      <div className={`dsh ${marketingFontClass}`}>{children}</div>
+    </>
+  );
 }

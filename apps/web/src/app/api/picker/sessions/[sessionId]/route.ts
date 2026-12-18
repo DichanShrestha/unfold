@@ -44,6 +44,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     select: {
       id: true,
       position: true,
+      label: true,
       title: true,
       routePattern: true,
       targetSelector: true,

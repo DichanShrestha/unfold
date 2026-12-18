@@ -127,6 +127,7 @@ export type DraftStepSummary = {
   id: string;
   position: number;
   type: string;
+  label: string | null;
   title: string | null;
   body: string | null;
   placement: string;
@@ -300,6 +301,7 @@ export async function listDraftFlowsForProject(
           id: true,
           position: true,
           type: true,
+          label: true,
           title: true,
           body: true,
           placement: true,

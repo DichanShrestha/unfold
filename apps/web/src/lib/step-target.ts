@@ -40,6 +40,7 @@ export function summarizeFlowStep(
   step: {
     id: string;
     position: number;
+    label?: string | null;
     title: string | null;
     routePattern: string;
     targetSelector: string | null;
@@ -55,6 +56,7 @@ export function summarizeFlowStep(
     id: step.id,
     position: step.position,
     title:
+      step.label?.trim() ||
       step.title?.trim() ||
       suggestedStepTitle(element) ||
       `Step ${step.position + 1}`,

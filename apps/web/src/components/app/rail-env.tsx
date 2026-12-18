@@ -32,6 +32,7 @@ export function RailEnv({
       <div className="dsh-rail-env-list" role="group" aria-label="Environment">
         {environments.map((environment) => {
           const active = environment.id === activeId;
+          const label = labelForEnvironment(environment.kind);
 
           return (
             <Link
@@ -39,9 +40,14 @@ export function RailEnv({
               href={`${pathname}?env=${encodeURIComponent(environment.id)}`}
               className="dsh-rail-env-item"
               aria-current={active ? "true" : undefined}
+              aria-label={`${label} environment`}
+              title={`${label} environment`}
               scroll={false}
             >
-              {labelForEnvironment(environment.kind)}
+              <span className="dsh-rail-env-long">{label}</span>
+              <span className="dsh-rail-env-short" aria-hidden>
+                {label.charAt(0)}
+              </span>
             </Link>
           );
         })}

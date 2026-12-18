@@ -143,6 +143,9 @@ model FlowStep {
   flowId          String   @map("flow_id")
   position        Int
   type            String
+  // Internal name the customer writes to recognize this step in the outline.
+  // Never published to visitors; their copy lives in `title` and `body`.
+  label           String?
   title           String?
   body            String?
   placement       String   @default("auto")

@@ -141,9 +141,11 @@ function RailNavList({
                   target="_blank"
                   rel="noreferrer"
                   className="dsh-rail-link"
+                  aria-label={item.label}
+                  title={`${item.label} (opens in a new tab)`}
                 >
                   <Icon aria-hidden />
-                  {item.label}
+                  <span className="dsh-rail-link-label">{item.label}</span>
                   <span className="dsh-rail-ext" aria-hidden>
                     ↗
                   </span>
@@ -157,9 +159,11 @@ function RailNavList({
                 href={href}
                 className="dsh-rail-link"
                 aria-current={active ? "page" : undefined}
+                aria-label={item.label}
+                title={item.label}
               >
                 <Icon aria-hidden />
-                {item.label}
+                <span className="dsh-rail-link-label">{item.label}</span>
               </Link>
             );
           })}

@@ -323,6 +323,7 @@ async function Tours({
                           step.targetMetadata,
                         );
                         const title =
+                          step.label?.trim() ||
                           step.title?.trim() ||
                           stepTitleForMetadata(step.targetMetadata) ||
                           `Step ${step.position + 1}`;

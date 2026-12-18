@@ -46,6 +46,7 @@ export async function OPTIONS(request: NextRequest, context: RouteContext) {
 const stepSummarySelect = {
   id: true,
   position: true,
+  label: true,
   title: true,
   routePattern: true,
   targetSelector: true,
