@@ -209,6 +209,18 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     return { resume() {}, track() {}, destroy() {} };
   }
 
+  // The app can be rendered inside an iframe (previews, embeds) that shares
+  // localStorage with the top window. A second runtime in that frame would
+  // read the top window's run and pause it because the frame's path is not
+  // the step's route, so only the top window runs the tour.
+  try {
+    if (window.self !== window.top) {
+      return { resume() {}, track() {}, destroy() {} };
+    }
+  } catch {
+    return { resume() {}, track() {}, destroy() {} };
+  }
+
   const previewToken = options.preview?.token ?? null;
 
   if (!previewToken && !options.projectKey) {
@@ -636,6 +648,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
         active.flow.steps[stepIndex(active.flow, active.state)];
 
       if (!current || current.id !== stepId || !stepRouteMatches(current)) {
+        missingRetryTimer = 0;
         return;
       }
 
@@ -652,8 +665,18 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
           attempt,
           MISSING_TARGET_RETRY_MS,
         );
-      } else {
-        missingRetryTimer = 0;
+        return;
+      }
+
+      missingRetryTimer = 0;
+
+      // Only surface the "element is missing" card once the wait has really
+      // run out. Until then the page may simply still be rendering the step's
+      // route, and flashing a centered card before the anchored tooltip would
+      // read as an error followed by a jump across the screen.
+      if (active) {
+        emit({ name: "target_missing", flowId: active.flow.flowId, stepId });
+        renderMissing(step);
       }
     };
 
@@ -875,8 +898,10 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       const result = resolveTarget(document, candidatesFor(step.target));
 
       if (!result || !(result.element instanceof Element)) {
-        emit({ name: "target_missing", flowId: active.flow.flowId, stepId: step.id });
-        renderMissing(step);
+        // A client-side route can commit before the page has rendered the
+        // step's target (streamed HTML, client data, hydration). Wait quietly
+        // for it instead of drawing the centered fallback, so the step opens
+        // directly beside the element it points at.
         waitForStepTarget(step);
         return;
       }
@@ -1466,7 +1491,11 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
         const step = active.flow.steps[stepIndex(active.flow, active.state)];
 
         if (step) {
-          renderMissing(step);
+          // The host page re-rendered or hydrated and replaced the node. Wait
+          // for the target to come back rather than dropping a centered error
+          // card on top of the page.
+          clearStepUi();
+          waitForStepTarget(step);
         }
 
         return;
