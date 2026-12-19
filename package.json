@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "npm run dev --workspace @onboarding/web",
     "dev:demo": "npm run dev --workspace @onboarding/demo",
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspace @onboarding/demo --workspace @onboarding/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint packages && npm run lint --workspaces --if-present",
     "db:generate": "npm run db:generate --workspace @onboarding/web",

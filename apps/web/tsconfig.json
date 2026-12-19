@@ -11,7 +11,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@mavcue/sdk": ["../../packages/sdk/src/index.ts"]
     }
   },
   "include": [
