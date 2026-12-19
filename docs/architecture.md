@@ -8,8 +8,9 @@ onboarding-builder/
 │   ├── web/            Dashboard + delivery API (Next.js App Router)
 │   └── demo/           A small customer-like SaaS used to test the product
 ├── packages/
-│   ├── schemas/        Shared Zod contracts (flow, events, identity, picker)
-│   ├── runtime/        Framework-independent runtime SDK (fetch, route, spotlight)
+│   ├── schemas/        Shared Zod contracts (flow, catalog, events, identity, picker)
+│   ├── runtime/        Framework-independent runtime SDK (fetch, route, spotlight, manual start)
+│   ├── launcher/       In-app Help button, catalog panel and route suggestions
 │   ├── picker/         In-app element picker (overlay, capture, API client)
 │   ├── sdk/            Customer-facing `@mavcue/sdk` bundle (ESM, CJS, d.ts)
 │   └── ui/             shadcn/ui primitives for the dashboard
@@ -23,8 +24,9 @@ Boundaries are enforced by convention and by imports, not by tooling yet:
 | `apps/web` | `schemas`, `ui` | `runtime` internals, `demo` |
 | `apps/demo` | `picker`, `runtime` (the SDKs a customer would install) | `ui`, `schemas`, `web` |
 | `packages/runtime` | `schemas` | React, Next.js, `ui`, `web` |
+| `packages/launcher` | `schemas`, `runtime` (types only) | React, Next.js, `ui`, `web` |
 | `packages/picker` | `schemas` | React, Next.js, `ui`, `web` |
-| `packages/sdk` | `schemas`, `runtime`, `picker` (bundled at build time) | `ui`, `web`, `demo` |
+| `packages/sdk` | `schemas`, `runtime`, `launcher`, `picker` (bundled at build time) | `ui`, `web`, `demo` |
 | `packages/ui` | React, Base UI | `web`, `runtime`, `picker`, `sdk` |
 | `packages/schemas` | Zod | everything else |
 
@@ -49,8 +51,19 @@ runtime leakage.
    It depends on no React, Next.js or UI package. Cross-route steps can use an
    optional host `navigate`/`prefetch` hook (for example Next.js
    `router.push`/`router.prefetch`) for client-side transitions; without one
-   it falls back to a full navigation. The SDK only exposes an `onEvent` hook
-   for observability.
+   it falls back to a full navigation. `start(flowId)` starts one published
+   guide explicitly, enforces single-tour arbitration, and replays a
+   completed or dismissed guide as a fresh run. The SDK also exposes an
+   `onEvent` hook for observability.
+4. **In-app Help launcher — `packages/launcher`.** A small, framework-free
+   floating Help button and panel bundled by `@mavcue/sdk` (`install`) in live
+   mode unless `launcher: false`. It lists published guides from the
+   lightweight catalog, puts route-matching guides first (while keeping the
+   rest available), updates on SPA navigation, and starts the chosen guide
+   through the runtime with `source: "launcher"`. It is rendered in the host
+   page rather than an iframe so tours can spotlight and scroll real elements.
+   Its styles are namespaced `mvl-` in `#mavcue-launcher-styles`; it never
+   interrupts an active tour and closes before starting one.
 
 ## Accounts and sessions
 
@@ -137,7 +150,9 @@ Contracts live in `packages/schemas/src/identity.ts`.
 ## Flow authoring and publishing
 
 Drafts are relational (`flows`, `flow_steps`) because a builder needs
-per-step writes, ordering, and partial updates. Publishing serialises the
+per-step writes, ordering, and partial updates. A flow also has an optional
+short `description` (up to 280 characters) edited beside its name in the flow
+editor and copied into every published snapshot. Publishing serialises the
 current draft into an immutable `flow_versions.definition` JSON document,
 validated against `publishedFlowDefinitionSchema`.
 
@@ -170,7 +185,9 @@ settings, and it can move steps up/down or delete one (ADR 0012).
   **Discard** resets local state. Move/delete actions are disabled while there
   are unsaved edits so the batch cannot be applied to a reordered list.
 - Every action writes `flows` or `flow_steps`; `flow_versions` is untouched.
-  Draft edits never reach live traffic until **Publish new version**.
+  Draft edits never reach live traffic until **Publish new version**. The
+  Tours page marks live published flows as **In Help launcher** and shows the
+  draft's short description in the editor and detail save action.
 - The editor and the project's Tours page make draft-vs-live explicit: the
   page compares the normalized draft steps and flow name with the live
   `FlowVersion.definition` and shows an amber "Unpublished changes" notice
@@ -352,28 +369,59 @@ customer product.
 - **Motion:** `prefers-reduced-motion` disables the pop/pulse/transition
   animations.
 
+### Help catalog and manual starts
+
+`GET /api/sdk/catalog?key=<publicKey>` is the launcher's read model. It uses
+the same environment-key lookup, exact-origin allow-list, CORS headers and
+`delivery-gate` entitlement/usage check as flow delivery. It returns only the
+published guides' summary fields (`flowId`, `title`, optional `description`,
+`version`, `stepCount`, unique step `routes`, `estimatedMinutes`,
+`publishedAt`) — never steps, selectors or target metadata. Drafts and
+unpublished versions are excluded, and publishing/unpublishing is reflected on
+the next read because there is no separate cache.
+
+`packages/runtime` exposes `handle.start(flowId, { source? })`. It refuses
+unknown or unpublished guides for the environment (`not_found`), paused
+delivery (`unavailable`), newer schema versions (`incompatible`), a different
+active guide (`busy` + `activeFlowId`), unsafe dynamic first routes
+(`wrong_route`) and preview tabs (`preview_mode`). Starting the same active
+guide resumes/reports `alreadyRunning`; a completed or dismissed guide creates
+a new run id and start event while preserving earlier analytics. The launcher
+calls `start` with `source: "launcher"`; explicit runtime callers default to
+`"manual"`; automatic route starts remain `"automatic"`. Automatic starts are
+suppressed while the launcher panel is open so a route change cannot draw a
+tour behind the help menu; closing it does not immediately replay on the same
+route.
+
 ## Event ingestion and analytics
 
 `startRuntime` queues every runtime event and sends batches to
 `POST <apiOrigin>/api/sdk/events?key=…` (ADR 0011):
 
 1. Events carry a client-generated `eventKey`, the client-generated `runId`,
-   flow id/version, optional step id, anonymous visitor id, route and time.
-   Nothing else — no DOM, no form values, no page copy, no IP.
+   flow id/version, optional step id, anonymous visitor id, route, optional
+   `source` (`automatic`, `manual`, `launcher`) and time. Launcher selections
+   also emit `guide_selected` on the run; launcher opens have no flow or run
+   and go to `POST /api/sdk/launcher-events` instead, stored in the separate
+   `launcher_events` table so an open never inflates a funnel. Nothing else —
+   no DOM, no form values, no page copy, no IP.
 2. The endpoint applies the same environment-key and exact-origin rules as
    delivery. It rejects events for snapshots the environment never published,
    draft flows, and foreign projects.
 3. `flow_runs` is upserted by `runId` (one row per visit; `status`,
-   `currentStepId`, `lastSeenAt`, `completedAt`). `flow_events` appends with a
-   unique `eventKey`, so retries and reloads are idempotent.
+   `startSource` defaulting to `automatic`, `currentStepId`, `lastSeenAt`,
+   `completedAt`). `flow_events` appends with a unique `eventKey`, so retries
+   and reloads are idempotent. Older SDKs that send no `source` remain valid
+   and are treated as automatic.
 4. The SDK flushes every 1.5 seconds, retries on network, 5xx and 429, keeps a
    bounded queue, and sends a `text/plain` beacon on `pagehide` so a page
    navigation does not need a preflight. A failed batch loses analytics, never
    the tour.
 5. The project page groups events and runs for the flow's active version:
-   started/completed/dismissed runs and per-step viewed/completed/skipped/
-   missing. It is labelled with the version because snapshots are different
-   journeys.
+   started/completed/dismissed runs split by auto/manual/Help start source and
+   per-step viewed/completed/skipped/missing. It is labelled with the version
+   because snapshots are different journeys. Launcher opens are counted
+   separately and idempotently by `eventKey`.
 
 `end_users.lastSeenAt` is touched for each anonymous visitor. No external
 identity is attached yet; `identify` is still a contract, not a call.
@@ -431,8 +479,10 @@ Milestone 4 schema (`apps/web/prisma/schema.prisma`):
   expiry, `consumedAt` for revocation; multiple steps while active
 - `Flow` → `activeVersionId` → one `FlowVersion` (what delivery serves)
 - `Environment` / `Project` / `Flow` → `FlowRun` (one row per visit, keyed by
-  the client run id) → `FlowEvent` (unique `eventKey`, step id, route,
-  timestamp)
+  the client run id, with `startSource`) → `FlowEvent` (unique `eventKey`,
+  step id, route, timestamp)
+- `Environment` / `Project` → `LauncherEvent` (launcher-opened telemetry with
+  no flow or run, unique `eventKey`)
 - `Organization` → `trialEndsAt` (the automatic cardless 7-day trial started
   at workspace creation), `BillingCustomer` (one Dodo customer) and
   `Subscription` (one row: status, price, trial end, period end);

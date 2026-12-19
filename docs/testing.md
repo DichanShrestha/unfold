@@ -182,6 +182,59 @@ A run whose stored step no longer exists in the active snapshot resumes at the
 first uncompleted step rather than restarting; this is the fallback when a flow
 is republished mid-run. True per-run version pinning is still deferred.
 
+## In-app Help launcher and manual start
+
+### Automated
+
+```bash
+npm run sdk:build                # verify:launcher imports the built SDK bundle
+npm run dev                      # Mavcue dashboard on :3000
+npm run verify:launcher
+# If Mavcue is on another port (for example because a customer app uses :3000):
+VERIFY_BASE_URL=http://localhost:3100 npm run verify:launcher
+```
+
+`verify:launcher` first exercises the catalog read model and HTTP contract
+against the real database and a running dashboard (`VERIFY_BASE_URL` defaults
+to `http://localhost:3000`): published-only summaries with no step bodies or
+selectors, deduplicated multi-route guides, route suggestions that keep
+unrelated guides, environment/project isolation, billing/usage gating,
+publish/unpublish freshness, CORS/origin/no-store rules and launcher-open
+deduplication. It then runs the bundled `@mavcue/sdk` inside `happy-dom`
+against mocked APIs to cover automatic start unchanged, manual `start(flowId)`
+results (`not_found`, `busy`, `unavailable`, `preview_mode`), replay after
+completion and dismissal, no auto-start while the panel is open, launcher
+enabled/disabled/config and keyboard/focus/SPA suggestion updates, plus
+analytics attribution (`automatic`, `manual`, `launcher`, `guide_selected` and
+separate launcher-open events). It seeds and removes its own accounts/flows.
+
+### In an external Next.js app
+
+The existing external Next.js customer app (Pageory) was checked against a
+local Mavcue instance using its development key and allowed origin
+`http://localhost:3000`:
+
+- A first visit auto-started the 5-step published Pageory guide and completed
+  all steps across `/dashboard`, `/editor`, `/dashboard/bookings` and
+  `/dashboard/knowledge` without missing-target flashes.
+- The floating Help button listed all published guides with description, step
+  count and estimated duration. Route suggestions changed on SPA navigation.
+- Selecting a guide while the auto tour was active was refused with the
+  "finish the guide already open" message; the active tour was not interrupted.
+- Selecting a cross-route guide from the launcher closed the panel and started
+  the real runtime on `/editor`; finishing and choosing it again created a
+  fresh replay run with a new `runId`.
+- `flow_runs.startSource` recorded `automatic` and `launcher`; events included
+  `guide_selected`, `flow_started`, step events and `flow_completed`;
+  `launcher_events` recorded the opens separately.
+- Reloading after completion auto-started nothing; existing onboarding stayed
+  intact.
+
+The integration run temporarily pointed the app's `MavcueTour` component at
+local Mavcue and restored its production origin/key afterwards. The built
+`@mavcue/sdk` 0.3.1 `dist` was copied into that app's local `node_modules` for
+the test; nothing was published to npm or deployed.
+
 ## Builder checks (Milestone 5)
 
 ### Automated

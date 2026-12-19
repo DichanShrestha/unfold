@@ -175,6 +175,7 @@ export async function publishFlow(formData: FormData) {
     select: {
       id: true,
       name: true,
+      description: true,
       activationEvent: true,
       steps: {
         orderBy: { position: "asc" },
@@ -219,6 +220,7 @@ export async function publishFlow(formData: FormData) {
   const built = buildPublishedDefinition({
     flowId: flow.id,
     name: flow.name,
+    description: flow.description,
     activationEvent: flow.activationEvent,
     version: (latest?.version ?? 0) + 1,
     publishedAt,

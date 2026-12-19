@@ -86,6 +86,7 @@ model Project {
   previewSessions PreviewSession[]
   flowRuns        FlowRun[]
   flowEvents      FlowEvent[]
+  launcherEvents  LauncherEvent[]
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
@@ -103,9 +104,10 @@ model Environment {
   project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   endUsers       EndUser[]
   pickerSessions PickerSession[]
-  flowRuns       FlowRun[]
-  flowEvents     FlowEvent[]
-  createdAt      DateTime        @default(now()) @map("created_at")
+  flowRuns        FlowRun[]
+  flowEvents      FlowEvent[]
+  launcherEvents  LauncherEvent[]
+  createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
 
   @@unique([projectId, kind])
@@ -222,6 +224,7 @@ model FlowRun {
   flowVersion   Int         @map("flow_version")
   anonymousId   String      @map("anonymous_id")
   status        String      @default("active")
+  startSource   String      @default("automatic") @map("start_source")
   currentStepId String?     @map("current_step_id")
   startedAt     DateTime    @map("started_at")
   lastSeenAt    DateTime    @map("last_seen_at")
@@ -268,6 +271,25 @@ model FlowEvent {
   // The plan's monthly active-user count reads this by workspace and month.
   @@index([projectId, receivedAt])
   @@map("flow_events")
+}
+
+// Opening the help launcher happens before any guide is chosen, so it has no
+// flow or run. Kept as its own tiny table so it never inflates the flow funnel.
+model LauncherEvent {
+  id            String      @id @default(cuid())
+  eventKey      String      @unique @map("event_key")
+  environmentId String      @map("environment_id")
+  projectId     String      @map("project_id")
+  name          String
+  route         String?
+  occurredAt    DateTime    @map("occurred_at")
+  receivedAt    DateTime    @default(now()) @map("received_at")
+  environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  project       Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([environmentId, name, receivedAt])
+  @@index([projectId, receivedAt])
+  @@map("launcher_events")
 }
 
 // A short-lived capability that lets the in-app picker append draft steps. The

@@ -22,9 +22,10 @@ beside them. See `docs/roadmap.md`.
 apps/web         Dashboard + delivery API (Next.js 16, Tailwind 4, shadcn/ui, Prisma 7)
 apps/demo        Acme Studio — a small SaaS used as the customer's app
 packages/schemas Shared Zod contracts for flows, events, identity, picker
-packages/runtime Framework-independent runtime SDK: fetch, route match, spotlight, run state
+packages/runtime Framework-independent runtime SDK: fetch, route match, spotlight, run state, manual start
+packages/launcher In-app Help launcher: floating button, guide catalog, route suggestions
 packages/picker  In-app element picker: overlay, capture, ranked selectors, no extension
-packages/sdk     Published `@mavcue/sdk`: bundles schemas, runtime and picker for customers
+packages/sdk     Published `@mavcue/sdk`: bundles schemas, runtime, launcher and picker for customers
 packages/ui      shadcn/ui primitives, dashboard only
 docs             Architecture, roadmap, risks, ADRs
 ```
@@ -71,6 +72,7 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
 | `npm run verify:delivery` | Delivery/CORS, active-version rollback, event ingestion, funnel math and run-state guards |
 | `npm run verify:builder` | Draft step ordering, delete compaction, cross-flow refusal, the completion-rule publish contract and the stale-save guard |
 | `npm run verify:preview` | Preview capability scope, origin, expiry, draft-vs-published content and HTTP contract |
+| `npm run verify:launcher` | Help catalog/suggestions, manual start/replay, attribution, launcher DOM/keyboard/SPA and catalog/launcher HTTP contract |
 | `npm run billing:setup` | Create (or verify) the Dodo product from `lib/pricing.ts`; prints the env lines |
 
 ## Verify the foundation
@@ -101,8 +103,11 @@ Prisma 7 does not read `.env` on its own; `prisma.config.ts` loads
   up/down, deletes one, and previews the draft in your allowed app origin. Every
   save is draft-only; publish to update the live tour.
 - Project rail → **Tours** → **Publish** — snapshots the draft into an immutable
-  `flow_versions` row and points live traffic at it. **Make live** on an older
-  version rolls back by moving that pointer; it never rewrites history. The
+  `flow_versions` row and points live traffic at it. Published guides appear in
+  the in-app Help launcher with their optional short description, step count
+  and estimated duration; the Tours page marks them **In Help launcher**.
+  **Make live** on an older version rolls back by moving that pointer; it
+  never rewrites history. The
   environment selector at the top of the rail scopes every surface, and
   **Delivery** edits the exact origins the runtime may load from.
 - The **Live funnel** on Tours shows started/completed/dismissed runs and

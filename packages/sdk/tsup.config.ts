@@ -21,7 +21,12 @@ export default defineConfig({
   // `@onboarding/runtime` to resolve. Rolling those types into this file keeps
   // `import { install } from "@mavcue/sdk"` typed out of the box.
   dts: {
-    resolve: ["@onboarding/runtime", "@onboarding/picker", "@onboarding/schemas"],
+    resolve: [
+      "@onboarding/runtime",
+      "@onboarding/picker",
+      "@onboarding/launcher",
+      "@onboarding/schemas",
+    ],
   },
   sourcemap: true,
   clean: true,

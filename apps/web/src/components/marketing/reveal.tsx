@@ -1,13 +1,13 @@
-"use client";
-
 import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
 
-/** Small entrance animation used by the marketing sections. */
+/**
+ * Layout wrapper for marketing sections.
+ *
+ * Content stays visible without JavaScript or before hydration; the only
+ * entrance motion on the page lives in the hero, where it is part of the idea.
+ */
 export function Reveal({
   children,
-  delay = 0,
-  y = 18,
   className,
 }: {
   children: ReactNode;
@@ -15,21 +15,5 @@ export function Reveal({
   y?: number;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
-
-  if (reduced) {
-    return <div className={className}>{children}</div>;
-  }
-
-  return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-70px" }}
-      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }

@@ -14,18 +14,30 @@ import {
   Start,
   Why,
 } from "@/components/marketing/sections";
+import { siteUrl } from "@/lib/site";
 import "@/components/marketing/marketing.css";
 
+const title = "Mavcue — onboarding that proves activation";
+const description =
+  "Mavcue turns your real product into a guided tour. Pick elements inside your app, complete steps on a click, app event or route, and publish versioned guides with an in-app Help launcher.";
+
 export const metadata: Metadata = {
-  title: "Mavcue — onboarding that proves activation",
-  description:
-    "Mavcue is the onboarding builder for product teams. Pick real elements inside your app, publish versioned tours, and end each step on a click, an app event or a route — never on a Next button.",
+  metadataBase: new URL(siteUrl),
+  title,
+  description,
   applicationName: "Mavcue",
+  alternates: { canonical: "/" },
   openGraph: {
-    title: "Mavcue — onboarding that proves activation",
-    description:
-      "Pick real elements inside your app, publish versioned tours, and end each step on a click, an app event or a route.",
+    title,
+    description,
+    url: "/",
+    siteName: "Mavcue",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
   },
 };
 

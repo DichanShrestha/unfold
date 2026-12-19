@@ -21,6 +21,7 @@
     "verify:delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-delivery.ts",
     "verify:builder": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-builder.ts",
     "verify:preview": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-preview.ts",
+    "verify:launcher": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-launcher.ts",
     "billing:setup": "tsx scripts/setup-dodo-product.ts"
   },
   "dependencies": {

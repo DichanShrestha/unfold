@@ -215,6 +215,11 @@ export const publishedFlowDefinitionSchema = z.object({
   flowId: z.string().min(1),
   version: z.number().int().positive(),
   name: z.string().min(1).max(120),
+  /**
+   * Optional one-line summary shown in the in-app help launcher. It is not
+   * required so every flow published before this field existed stays valid.
+   */
+  description: z.string().max(280).optional(),
   activationEvent: z.string().max(120).optional(),
   steps: z.array(flowStepSchema).min(1),
   publishedAt: z.iso.datetime(),

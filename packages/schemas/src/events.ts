@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { startSourceSchema } from "./catalog";
 import { publishedFlowDefinitionSchema } from "./flow";
 
 export const runtimeEventNameSchema = z.enum([
@@ -17,6 +18,7 @@ export const runtimeEventNameSchema = z.enum([
   "route_transition_failed",
   "flow_paused",
   "flow_resumed",
+  "guide_selected",
   "identity_created",
   "identity_identified",
   "identity_reset",
@@ -60,6 +62,11 @@ export const flowRunStateSchema = z.object({
   stepId: z.string().min(1),
   completedStepIds: z.array(z.string().min(1)).default([]),
   status: z.enum(["active", "paused", "completed"]).default("active"),
+  /**
+   * How this run was started, kept with the run state so attribution survives
+   * a full page load. Older stored states omit it and are treated as automatic.
+   */
+  startSource: startSourceSchema.optional(),
   pausedReason: z.enum(["browser_history", "user", "target_missing"]).optional(),
   pausedAt: z.iso.datetime().optional(),
   completedAt: z.iso.datetime().optional(),
@@ -124,6 +131,11 @@ export const runtimeAnalyticsEventSchema = z.object({
   stepId: z.string().min(1).max(200).optional(),
   anonymousId: z.string().min(8).max(200),
   route: z.string().max(2048).optional(),
+  /**
+   * How the run was started. Optional so older SDKs keep validating; absent
+   * means an automatic start, the only behaviour they had.
+   */
+  source: z.enum(["automatic", "manual", "launcher"]).optional(),
   occurredAt: z.iso.datetime(),
 });
 export type RuntimeAnalyticsEvent = z.infer<typeof runtimeAnalyticsEventSchema>;
@@ -143,4 +155,24 @@ export const ingestRuntimeEventsResultSchema = z.object({
 });
 export type IngestRuntimeEventsResult = z.infer<
   typeof ingestRuntimeEventsResultSchema
+>;
+
+/**
+ * A launcher open is not tied to a flow or a run. Kept separate from runtime
+ * analytics so it can never create or inflate a flow funnel row.
+ */
+export const launcherAnalyticsEventSchema = z.object({
+  eventKey: z.string().min(8).max(200),
+  name: z.enum(["launcher_opened"]),
+  route: z.string().max(2048).optional(),
+  occurredAt: z.iso.datetime(),
+});
+export type LauncherAnalyticsEvent = z.infer<typeof launcherAnalyticsEventSchema>;
+
+export const ingestLauncherEventsSchema = z.object({
+  projectKey: z.string().min(1).max(200),
+  events: z.array(launcherAnalyticsEventSchema).min(1).max(50),
+});
+export type IngestLauncherEventsRequest = z.infer<
+  typeof ingestLauncherEventsSchema
 >;

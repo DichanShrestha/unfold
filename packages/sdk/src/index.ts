@@ -14,7 +14,7 @@ import type {
  *
  * - `install` — one call that boots the right thing for this page load: the
  *   picker when a session was handed over, the draft when a preview token is
- *   present, otherwise the published tours.
+ *   present, otherwise the published tours and the floating Help launcher.
  * - `startRuntime` — the published-tour runtime on its own, if an app wants to
  *   own the lifecycle.
  * - `startPicker` — the visual element picker on its own.
@@ -46,10 +46,17 @@ export type {
   PickerOutcome,
 } from "./install";
 export type {
+  LauncherConfig,
+  LauncherEvent,
+  LauncherEventName,
+  LauncherPosition,
   PickerHandle,
   RuntimeEvent,
   RuntimeEventName,
   RuntimeHandle,
   RuntimeOptions,
   StartPickerOptions,
+  StartSource,
+  StartTourOptions,
+  StartTourResult,
 } from "./types";

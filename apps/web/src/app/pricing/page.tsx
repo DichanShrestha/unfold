@@ -10,12 +10,30 @@ import {
   pricing,
   trialLabel,
 } from "@/lib/pricing";
+import { siteUrl } from "@/lib/site";
 import "@/components/marketing/marketing.css";
 
+const title = "Pricing — Mavcue";
+const description = `One plan at ${monthlyPriceLabel}/month after a ${trialLabel}. Every Mavcue feature, ${activeUsersLabel} monthly active users, no card to start.`;
+
 export const metadata: Metadata = {
-  title: `Pricing — Mavcue`,
-  description: `One plan at ${monthlyPriceLabel}/month after a ${trialLabel}. Every Mavcue feature, ${activeUsersLabel} monthly active users, no card to start.`,
+  metadataBase: new URL(siteUrl),
+  title,
+  description,
   applicationName: "Mavcue",
+  alternates: { canonical: "/pricing" },
+  openGraph: {
+    title,
+    description,
+    url: "/pricing",
+    siteName: "Mavcue",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
 };
 
 const questions = [

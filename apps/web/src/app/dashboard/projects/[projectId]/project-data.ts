@@ -161,10 +161,13 @@ export function MavcueTour() {
     const tour = install({
       apiOrigin: "${apiOrigin}",
       projectKey: "${projectKey}",
+      // Published guides appear in the floating Help launcher by default.
+      // Use launcher: false to disable it, or { position, label, title } to style it.
       navigate: (path) => router.push(path),
       prefetch: (path) => router.prefetch(path),
     });
 
+    // You can also start a guide yourself: await tour.start(flowId);
     return () => tour.destroy();
   }, [router]);
 
@@ -175,7 +178,11 @@ export function MavcueTour() {
 const tour = install({
   apiOrigin: "${apiOrigin}",
   projectKey: "${projectKey}",
+  // Published guides appear in the floating Help launcher by default.
 });
+
+// Start a guide from your own UI if you prefer:
+// await tour.start(flowId);
 
 // When the app finishes a real action:
 window.dispatchEvent(

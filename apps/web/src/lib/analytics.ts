@@ -3,6 +3,7 @@ import "server-only";
 import {
   publishedFlowDefinitionSchema,
   type IngestRuntimeEventsResult,
+  type LauncherAnalyticsEvent,
   type RuntimeAnalyticsEvent,
 } from "@onboarding/schemas";
 import { getDb } from "@/lib/db";
@@ -161,6 +162,12 @@ export async function ingestRuntimeEvents(input: {
     const startedEvent = events.find((event) => event.name === "flow_started");
     const firstEvent = startedEvent ?? earliest(events);
     const lastEvent = latest(events) ?? firstEvent;
+    const sourceFromEvents =
+      startedEvent?.source ?? events.find((event) => event.source)?.source;
+    const startSource =
+      sourceFromEvents === "manual" || sourceFromEvents === "launcher"
+        ? sourceFromEvents
+        : "automatic";
     const status =
       statusEvent && STATUS_EVENTS.has(statusEvent.name)
         ? statusFor(statusEvent.name)
@@ -173,6 +180,7 @@ export async function ingestRuntimeEvents(input: {
     const update = {
       flowVersion: first.flowVersion,
       lastSeenAt: lastEvent.occurredAt,
+      ...(startedEvent?.source ? { startSource } : {}),
       ...(status ? { status } : {}),
       ...(stepEvent?.stepId ? { currentStepId: stepEvent.stepId } : {}),
       ...(completedAt ? { completedAt } : {}),
@@ -188,6 +196,7 @@ export async function ingestRuntimeEvents(input: {
         flowVersion: first.flowVersion,
         anonymousId: first.anonymousId,
         status: status ?? "active",
+        startSource,
         currentStepId: stepEvent?.stepId ?? null,
         startedAt: firstEvent.occurredAt,
         lastSeenAt: lastEvent.occurredAt,
@@ -250,6 +259,30 @@ export async function ingestRuntimeEvents(input: {
   };
 }
 
+/** Idempotent launcher-open counter. Never touches `flow_runs` or the funnel. */
+export async function ingestLauncherEvents(input: {
+  environment: DeliveryEnvironment;
+  events: LauncherAnalyticsEvent[];
+}): Promise<{ accepted: number; duplicates: number }> {
+  const db = getDb();
+  const created = await db.launcherEvent.createMany({
+    data: input.events.map((event) => ({
+      eventKey: event.eventKey,
+      environmentId: input.environment.id,
+      projectId: input.environment.projectId,
+      name: event.name,
+      route: event.route ?? null,
+      occurredAt: new Date(event.occurredAt),
+    })),
+    skipDuplicates: true,
+  });
+
+  return {
+    accepted: created.count,
+    duplicates: input.events.length - created.count,
+  };
+}
+
 export type FlowStepStats = {
   stepId: string;
   title: string;
@@ -264,6 +297,9 @@ export type FlowAnalytics = {
   flowName: string;
   version: number | null;
   runsStarted: number;
+  runsStartedAutomatic: number;
+  runsStartedManual: number;
+  runsStartedLauncher: number;
   runsCompleted: number;
   runsDismissed: number;
   steps: FlowStepStats[];
@@ -314,7 +350,7 @@ export async function getFlowAnalyticsForProject(
       : [],
     pairs.length > 0
       ? db.flowRun.groupBy({
-          by: ["flowId", "flowVersion", "status"],
+          by: ["flowId", "flowVersion", "status", "startSource"],
           where: { environmentId, OR: pairs },
           _count: { _all: true },
         })
@@ -322,12 +358,18 @@ export async function getFlowAnalyticsForProject(
   ]);
 
   const runCounts = new Map<string, number>();
+  const sourceCounts = new Map<string, number>();
 
   for (const group of runGroups) {
-    runCounts.set(
-      [group.flowId, group.flowVersion, group.status].join("|"),
-      group._count._all,
-    );
+    const count = group._count._all;
+    const key = [group.flowId, group.flowVersion, group.status].join("|");
+    runCounts.set(key, (runCounts.get(key) ?? 0) + count);
+    const sourceKey = [
+      group.flowId,
+      group.flowVersion,
+      group.startSource,
+    ].join("|");
+    sourceCounts.set(sourceKey, (sourceCounts.get(sourceKey) ?? 0) + count);
   }
 
   const runCount = (
@@ -335,6 +377,12 @@ export async function getFlowAnalyticsForProject(
     version: number,
     status: "active" | "paused" | "completed" | "dismissed",
   ) => runCounts.get([flowId, version, status].join("|")) ?? 0;
+
+  const sourceCount = (
+    flowId: string,
+    version: number,
+    source: "automatic" | "manual" | "launcher",
+  ) => sourceCounts.get([flowId, version, source].join("|")) ?? 0;
 
   const counts = new Map<string, number>();
 
@@ -388,6 +436,13 @@ export async function getFlowAnalyticsForProject(
       flowName: flow.name,
       version,
       runsStarted: started,
+      runsStartedAutomatic: version
+        ? sourceCount(flow.id, version, "automatic")
+        : 0,
+      runsStartedManual: version ? sourceCount(flow.id, version, "manual") : 0,
+      runsStartedLauncher: version
+        ? sourceCount(flow.id, version, "launcher")
+        : 0,
       runsCompleted: version ? runCount(flow.id, version, "completed") : 0,
       runsDismissed: version ? runCount(flow.id, version, "dismissed") : 0,
       steps,

@@ -257,8 +257,10 @@ async function Install({
                   Install <code>@mavcue/sdk</code> (<code>npm install @mavcue/sdk</code>),
                   paste the component from the code panel into your app, and
                   render <code>&lt;MavcueTour /&gt;</code> once in your root
-                  layout. It loads your published tours and lets the picker open
-                  inside your app.
+                  layout. It loads your published tours, adds the floating Help
+                  launcher for published guides, and lets the picker open inside
+                  your app. Give a tour a short description in the editor to
+                  explain it in the launcher.
                 </p>
                 <p className="dsh-hint">
                   The <b>{environmentMeta.label.toLowerCase()}</b> key is already

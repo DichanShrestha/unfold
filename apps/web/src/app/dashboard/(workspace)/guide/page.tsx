@@ -25,6 +25,7 @@ export const metadata = {
 const sections = [
   { id: "loop", label: "How it works" },
   { id: "install", label: "Install the SDK" },
+  { id: "launcher", label: "Help launcher" },
   { id: "rules", label: "Completion rules" },
   { id: "visit", label: "Visitor experience" },
   { id: "notes", label: "Notes" },
@@ -69,7 +70,7 @@ const faqs = [
   },
   {
     q: "Why is nothing showing in my app yet?",
-    a: "A tour appears after you publish it, the address your app runs on is allowed, and a visitor opens the page where the tour starts. Unpublished edits only appear in Preview.",
+    a: "A tour appears after you publish it, the address your app runs on is allowed, and a visitor opens the page where the tour starts. Once published it also appears in the floating Help launcher, so visitors can start it themselves from any page. Unpublished edits only appear in Preview.",
   },
   {
     q: "Where do the numbers come from?",
@@ -118,10 +119,13 @@ export function MavcueTour() {
     const tour = install({
       apiOrigin: "${apiOrigin}",
       projectKey: "${projectKey}",
+      // Published guides appear in the floating Help launcher by default.
+      // Use launcher: false to disable it, or { position, label, title } to style it.
       navigate: (path) => router.push(path),
       prefetch: (path) => router.prefetch(path),
     });
 
+    // Start a guide from your own UI too: await tour.start(flowId);
     return () => tour.destroy();
   }, [router]);
 
@@ -133,6 +137,7 @@ export function MavcueTour() {
 const tour = install({
   apiOrigin: "${apiOrigin}",
   projectKey: "${projectKey}",
+  // Published guides appear in the floating Help launcher by default.
 });
 
 // When your app finishes a real action:
@@ -372,6 +377,38 @@ window.dispatchEvent(
             </p>
           </section>
 
+          <section id="launcher" className="dsh-doc-section">
+            <h2>Help launcher</h2>
+            <p>
+              Every published guide appears automatically in a floating{" "}
+              <strong>Help</strong> button inside your app. Visitors open it to
+              browse published guides with their title, short description, step
+              count and estimated time. Guides for the current page are
+              suggested first while every other published guide stays available
+              below, and suggestions update as visitors navigate your app.
+            </p>
+            <p>
+              Add or edit a guide&apos;s short description beside its name in
+              the flow editor and publish to show it in the launcher. Drafts and
+              unpublished versions never appear. Pass{" "}
+              <code>launcher: false</code> to{" "}
+              <code>install()</code> to disable the button, or configure its
+              position and label. For your own buttons, call{" "}
+              <code>await tour.start(flowId)</code>.
+            </p>
+            <p className="dsh-hint" style={{ marginTop: 10 }}>
+              Only one tour runs at a time; choosing another guide while one is
+              active shows a message instead of interrupting it. A completed or
+              dismissed guide can be replayed explicitly as a fresh run. Preview
+              and picker tabs never show the launcher. See the{" "}
+              <Link href="/dashboard/docs#launcher" className="dsh-link">
+                SDK reference
+                <ArrowRight aria-hidden />
+              </Link>{" "}
+              for options and results.
+            </p>
+          </section>
+
           <section id="rules" className="dsh-doc-section">
             <h2>Completion rules</h2>
             <p>
@@ -430,8 +467,9 @@ window.dispatchEvent(
               <li className="dsh-timeline-item">
                 <h3>The right tour starts</h3>
                 <p>
-                  A tour begins on the page where its first step lives. A
-                  visitor who already finished or dismissed it won&apos;t see it
+                  A tour begins on the page where its first step lives, or when
+                  the visitor picks a guide from the Help button. A visitor who
+                  already finished or dismissed it won&apos;t see it auto-start
                   again.
                 </p>
               </li>
@@ -472,8 +510,9 @@ window.dispatchEvent(
               </li>
               <li>
                 <b>Publish to update.</b> Editing a draft never changes what
-                visitors see. Publishing saves a new version, and you can switch
-                back to an older one at any time.
+                visitors see. Publishing saves a new version, updates the Help
+                launcher catalog, and you can switch back to an older one at any
+                time.
               </li>
               <li>
                 <b>Numbers are a guide.</b> A blocked network request can miss a

@@ -10,6 +10,7 @@ export const metadata = {
 
 const sections = [
   { id: "runtime", label: "startRuntime" },
+  { id: "launcher", label: "Help launcher" },
   { id: "events", label: "Signals and rules" },
   { id: "delivery", label: "GET flows" },
   { id: "analytics", label: "POST events" },
@@ -39,7 +40,19 @@ const options = [
     name: "onEvent",
     type: "(event) => void",
     required: "no",
-    notes: "Diagnostic hook. Receives run events only, never page content.",
+    notes: "Diagnostic hook. Receives run events (including guide_selected and source), never page content.",
+  },
+  {
+    name: "launcher",
+    type: "boolean | { position, label, title }",
+    required: "no",
+    notes: "Floating Help launcher for published guides. Enabled in live mode by default; false injects nothing.",
+  },
+  {
+    name: "onLauncherEvent",
+    type: "(event) => void",
+    required: "no",
+    notes: "Diagnostic hook for launcher_opened and guide_selected; never receives page content.",
   },
   {
     name: "navigate",
@@ -61,12 +74,20 @@ const handle = [
     notes: "Signals an app event. Completes a step whose rule is that event.",
   },
   {
+    name: "start(flowId)",
+    notes: "Starts one published guide explicitly. A completed or dismissed guide replays as a fresh run; another active tour is never interrupted.",
+  },
+  {
     name: "resume()",
     notes: "Explicit resume after the visitor paused a run.",
   },
   {
+    name: "openLauncher() / closeLauncher()",
+    notes: "Opens or closes the injected Help launcher from your own UI.",
+  },
+  {
     name: "destroy()",
-    notes: "Removes overlay and listeners. Runs stay resumable for 7 days.",
+    notes: "Removes overlay, launcher and listeners. Runs stay resumable for 7 days.",
   },
 ];
 
@@ -263,6 +284,96 @@ export function MavcueTour() {
             </ul>
           </section>
 
+          <section id="launcher" className="dsh-doc-section">
+            <h2>Help launcher</h2>
+            <p>
+              <code>install()</code> adds a floating Help button to live pages
+              by default. Visitors open it to see published guides with a short
+              description, step count and estimated time. Guides match the
+              current page first, and all other published guides stay available
+              below. Selecting one closes the panel and starts the real tour in
+              your app.
+            </p>
+            <p className="dsh-hint" style={{ marginTop: 10 }}>
+              Preview and picker tabs never inject the launcher. Pass{" "}
+              <code>launcher: false</code> to disable it, or{" "}
+              <code>launcher: &#123; position, label, title &#125;</code> to
+              change the corner, button text or panel heading.
+            </p>
+
+            <CodePanel
+              heading="install + manual start"
+              tabs={[
+                {
+                  id: "react",
+                  label: "React / Next.js",
+                  filename: "mavcue-tour.tsx",
+                  code: `"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { install } from "@mavcue/sdk";
+
+export function MavcueTour() {
+  const router = useRouter();
+
+  useEffect(() => {
+    const tour = install({
+      apiOrigin: "https://app.example.com",
+      projectKey: "YOUR_PUBLIC_KEY",
+      navigate: (path) => router.push(path),
+      prefetch: (path) => router.prefetch(path),
+    });
+
+    // Optional: start a published guide from your own button.
+    // await tour.start(flowId);
+    return () => tour.destroy();
+  }, [router]);
+
+  return null;
+}`,
+                },
+                {
+                  id: "vanilla",
+                  label: "Any framework",
+                  filename: "tour.ts",
+                  code: `import { install } from "@mavcue/sdk";
+
+const tour = install({
+  apiOrigin: "https://app.example.com",
+  projectKey: "YOUR_PUBLIC_KEY",
+  launcher: { position: "bottom-left", label: "Help" },
+});
+
+// Explicit starts return a result instead of throwing:
+const result = await tour.start(flowId);
+if (!result.ok) console.debug("guide not started:", result.reason);
+// "not_found" | "unavailable" | "incompatible" | "busy" | "wrong_route" | "preview_mode"`,
+                },
+              ]}
+              footer={<span>Published guides only · one active tour at a time · never injected in preview or picker tabs</span>}
+            />
+
+            <ul className="dsh-facts" style={{ marginTop: 14 }}>
+              <li>
+                <b>One tour at a time.</b> Starting a different guide while a
+                tour is active returns <code>busy</code>; the running tour is
+                never silently interrupted.
+              </li>
+              <li>
+                <b>Replay is explicit.</b> A completed or dismissed guide never
+                restarts automatically. Choosing it again creates a fresh run
+                with its own events while preserving earlier analytics.
+              </li>
+              <li>
+                <b>Rendered in your page.</b> The launcher is real DOM, not an
+                iframe, with <code>mvl-</code>-isolated styles, keyboard
+                navigation and safe-area-aware positioning. Route suggestions
+                update as your app navigates.
+              </li>
+            </ul>
+          </section>
+
           <section id="events" className="dsh-doc-section">
             <h2>Signals and rules</h2>
             <p>
@@ -333,7 +444,12 @@ window.dispatchEvent(
             <p>
               The endpoint Mavcue loads when your app starts. It returns the
               published tours for the key&apos;s environment; drafts are never
-              served.
+              served. The Help launcher reads a separate lightweight catalog at{" "}
+              <code>GET /api/sdk/catalog?key=…</code> with the same key, exact
+              address and entitlement checks. It returns only guide summaries
+              (title, optional description, step count, suggested routes and
+              estimated duration), never step bodies, selectors or target
+              metadata, and reflects publish/unpublish on the next read.
             </p>
 
             <CodePanel
@@ -401,7 +517,13 @@ window.dispatchEvent(
             <h2>POST events</h2>
             <p>
               Mavcue batches anonymous events and retries safely. You never call
-              this yourself unless you are building your own client.
+              this yourself unless you are building your own client. Starts
+              carry <code>source</code> (<code>automatic</code>,{" "}
+              <code>manual</code> or <code>launcher</code>) so the dashboard can
+              separate automatic, manual and Help-launcher traffic. Launcher
+              opens are reported separately to{" "}
+              <code>POST /api/sdk/launcher-events</code> so opening Help never
+              inflates a tour funnel.
             </p>
 
             <CodePanel
@@ -423,6 +545,7 @@ window.dispatchEvent(
       "stepId": "step_1",
       "anonymousId": "anon_9f2",
       "route": "/projects/new",
+      "source": "automatic",
       "occurredAt": "2026-01-01T00:00:00.000Z"
     }
   ]
@@ -468,6 +591,11 @@ window.dispatchEvent(
               <li>
                 <b>Previews stay separate.</b> Draft previews never report
                 results, so testing cannot inflate your numbers.
+              </li>
+              <li>
+                <b>Launcher uses the catalog.</b> Only published guides appear
+                in Help, and its catalog response carries summary metadata only.
+                Unpublishing a guide removes it from the next catalog read.
               </li>
             </ul>
 

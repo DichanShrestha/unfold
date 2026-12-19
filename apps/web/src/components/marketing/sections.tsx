@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Reveal } from "./reveal";
 import { demoUrl } from "./config";
 import { monthlyPriceLabel, trialLabel } from "@/lib/pricing";
@@ -85,7 +86,7 @@ function BlockMock({ kind }: { kind: (typeof blocks)[number]["mock"] }) {
           >
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9 }}>
               <strong style={{ fontWeight: 500 }}>Welcome to Acme</strong>
-              <span style={{ color: "rgba(15,15,15,.4)" }}>×</span>
+              <span style={{ color: "var(--mk-soft)" }}>×</span>
             </div>
             <div className="mk-mock-line" style={{ marginTop: 8 }} />
             <div className="mk-mock-line is-short" />
@@ -132,7 +133,7 @@ function BlockMock({ kind }: { kind: (typeof blocks)[number]["mock"] }) {
       return (
         <div style={{ display: "grid", gap: 8, placeItems: "center", width: "100%" }}>
           <div className="mk-path-chip">/settings/integrations</div>
-          <div style={{ fontSize: 9.5, color: "rgba(15,15,15,.45)" }}>→ step 3 of 3</div>
+          <div style={{ fontSize: 9.5, color: "var(--mk-soft)" }}>→ step 3 of 3</div>
         </div>
       );
     case "multi":
@@ -142,7 +143,7 @@ function BlockMock({ kind }: { kind: (typeof blocks)[number]["mock"] }) {
             <div key={path} className="mk-mock-app" style={{ flex: 1, padding: 6 }}>
               <div className="mk-mock-line" style={{ height: 4 }} />
               <div className="mk-mock-line is-short" style={{ height: 4 }} />
-              <div style={{ fontSize: 7.5, color: "rgba(15,15,15,.4)", marginTop: 4 }}>{path}</div>
+              <div style={{ fontSize: 7.5, color: "var(--mk-soft)", marginTop: 4 }}>{path}</div>
               {i === 0 ? <div className="mk-mock-line" style={{ height: 4, marginTop: 4 }} /> : null}
             </div>
           ))}
@@ -166,7 +167,7 @@ function BlockMock({ kind }: { kind: (typeof blocks)[number]["mock"] }) {
           >
             <span aria-hidden>❚❚</span> Tour paused
           </div>
-          <div style={{ fontSize: 9.5, color: "rgba(15,15,15,.45)" }}>Resume when you are ready</div>
+          <div style={{ fontSize: 9.5, color: "var(--mk-soft)" }}>Resume when you are ready</div>
         </div>
       );
     case "rollback":
@@ -186,36 +187,16 @@ function BlockMock({ kind }: { kind: (typeof blocks)[number]["mock"] }) {
 }
 
 export function LogoStrip() {
-  const brands = [
-    { name: "Next.js", glyph: "▲" },
-    { name: "React", glyph: "⚛" },
-    { name: "Vue", glyph: "◇" },
-    { name: "Svelte", glyph: "§" },
-    { name: "Astro", glyph: "✦" },
-    { name: "Vanilla JS", glyph: "JS" },
-  ];
+  const stacks = ["Next.js", "React", "Vue", "Svelte", "Astro", "Plain HTML"];
 
   return (
     <div className="mk-logos">
       <div className="mk-wrap">
-        <p className="mk-logos-label">Works inside the stack you already have</p>
+        <p className="mk-logos-label">Works with the stack you already have</p>
         <div className="mk-logos-row">
-          {brands.map((b) => (
-            <span key={b.name} className="mk-logo-item">
-              <span
-                aria-hidden
-                style={{
-                  display: "grid",
-                  placeItems: "center",
-                  fontSize: 11,
-                  fontWeight: 600,
-                  width: 20,
-                  height: 20,
-                }}
-              >
-                {b.glyph}
-              </span>
-              {b.name}
+          {stacks.map((name) => (
+            <span key={name} className="mk-logo-item">
+              {name}
             </span>
           ))}
         </div>
@@ -336,8 +317,8 @@ export function How() {
               <span className="mk-dot" />
               <span className="mk-dot" />
               <span className="mk-dot" />
-              <span style={{ marginLeft: 10 }}>preview · draft · analytics off</span>
-              <span style={{ marginLeft: "auto" }}>localhost:3001</span>
+              <span>Preview</span>
+              <span style={{ marginLeft: "auto" }}>analytics off</span>
             </div>
             <div
               style={{
@@ -348,13 +329,13 @@ export function How() {
               }}
             >
               <div style={{ padding: 22, background: "#141414" }}>
-                <div className="mk-mono" style={{ color: "rgba(255,255,255,.45)" }}>
+                <div className="mk-mono" style={{ color: "rgba(255,255,255,.68)" }}>
                   Step 2 of 3
                 </div>
                 <div style={{ marginTop: 10, fontSize: 20, fontWeight: 500, letterSpacing: "-.02em" }}>
                   Create it for real
                 </div>
-                <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,.6)" }}>
+                <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,.74)" }}>
                   This step ends when the app dispatches project_created.
                 </div>
                 <div
@@ -371,20 +352,20 @@ export function How() {
                     background: "rgba(255,255,255,.05)",
                     fontFamily: "var(--mk-mono)",
                     fontSize: 10.5,
-                    color: "rgba(255,255,255,.5)",
+                    color: "rgba(255,255,255,.68)",
                   }}
                 >
                   ⌁ Waiting for the app event…
                 </div>
               </div>
               <div style={{ padding: 22, background: "#141414" }}>
-                <div className="mk-mono" style={{ color: "rgba(255,255,255,.45)" }}>
+                <div className="mk-mono" style={{ color: "rgba(255,255,255,.68)" }}>
                   Published
                 </div>
                 <div style={{ marginTop: 10, fontSize: 20, fontWeight: 500, letterSpacing: "-.02em" }}>
                   v2 is live
                 </div>
-                <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,.6)" }}>
+                <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,.74)" }}>
                   Environment scoped, origin bound, and cacheable for a minute.
                 </div>
                 <div
@@ -421,7 +402,8 @@ export function How() {
               </div>
             </div>
             <div className="mk-panel-strip">
-              1 started · 1 completed · 100% <span>— from the demo workspace, not a slide.</span>
+              Preview runs the real runtime against the draft. Analytics stay
+              off until you publish.
             </div>
           </div>
         </Reveal>
@@ -529,35 +511,38 @@ export function Case() {
       <div className="mk-wrap">
         <div className="mk-case">
           <div className="mk-case-left">
-            <Reveal>
-              <div>
-                <span className="mk-eyebrow">
-                  <span className="mk-eyebrow-dot" /> A tour in full
-                </span>
-                <blockquote className="mk-quote">
-                  “The tour ends when the project exists — not when someone
-                  clicks a button that says Next.”
-                </blockquote>
-                <div className="mk-case-meta">
-                  <div>
-                    <span>Flow</span>
-                    <strong>Activation demo</strong>
-                  </div>
-                  <div>
-                    <span>Steps</span>
-                    <strong>3</strong>
-                  </div>
-                  <div>
-                    <span>Funnel</span>
-                    <strong>100%</strong>
-                  </div>
+            <div>
+              <span className="mk-eyebrow">
+                <span className="mk-eyebrow-dot" /> Example flow
+              </span>
+              <h2 className="mk-h2">
+                One activation path,{" "}
+                <span className="mk-accent">three real rules.</span>
+              </h2>
+              <p className="mk-lead" style={{ marginTop: 16, maxWidth: 420 }}>
+                Here is one simple path through a product: a click on the real
+                overview action, an app event when the first project is saved,
+                and a route change when the visitor reaches integrations.
+              </p>
+              <div className="mk-case-meta">
+                <div>
+                  <span>Flow</span>
+                  <strong>Activation example</strong>
                 </div>
-                <p style={{ marginTop: 18, fontSize: 12.5, lineHeight: 1.6, color: "var(--mk-soft)" }}>
-                  Recorded in Mavcue&apos;s own demo workspace — Acme Studio — so
-                  the numbers come from a real run, not a mock.
-                </p>
+                <div>
+                  <span>Steps</span>
+                  <strong>3</strong>
+                </div>
+                <div>
+                  <span>Rules</span>
+                  <strong>click · event · route</strong>
+                </div>
               </div>
-            </Reveal>
+              <p style={{ marginTop: 18, fontSize: 12.5, lineHeight: 1.6, color: "var(--mk-muted)" }}>
+                The dashboard reports started, completed and skipped for every
+                step, scoped to the published version that served it.
+              </p>
+            </div>
           </div>
 
           <div className="mk-case-steps">
@@ -566,7 +551,7 @@ export function Case() {
                 <article className="mk-case-step">
                   <span className="mk-case-step-num">0{index + 1}</span>
                   <div>
-                    <h4>{step.title}</h4>
+                    <h3>{step.title}</h3>
                     <p>{step.text}</p>
                     <div
                       style={{
@@ -578,33 +563,12 @@ export function Case() {
                       }}
                     >
                       <code>{step.code}</code>
-                      <span style={{ fontSize: 11.5, color: "var(--mk-soft)" }}>{step.hint}</span>
+                      <span style={{ fontSize: 11.5, color: "var(--mk-muted)" }}>{step.hint}</span>
                     </div>
                   </div>
                 </article>
               </Reveal>
             ))}
-
-            <Reveal delay={0.2}>
-              <div className="mk-funnel">
-                <div className="mk-funnel-row">
-                  <span>Step</span>
-                  <span>Seen</span>
-                  <span>Done</span>
-                </div>
-                {[
-                  ["Start with a project", "1", "1"],
-                  ["Create it for real", "1", "1"],
-                  ["See your insight", "1", "1"],
-                ].map((row) => (
-                  <div key={row[0]} className="mk-funnel-row">
-                    <span>{row[0]}</span>
-                    <span>{row[1]}</span>
-                    <span>{row[2]}</span>
-                  </div>
-                ))}
-              </div>
-            </Reveal>
           </div>
         </div>
       </div>
@@ -635,7 +599,7 @@ const compareRows: Array<[string, "yes" | "no" | "dash", "yes" | "no" | "dash", 
   ["Preview the draft before publish", "yes", "no", "dash"],
   ["Roll back a bad publish", "yes", "no", "dash"],
   ["No extension to install", "yes", "yes", "yes"],
-  ["Where the data lives", "yes", "no", "no"],
+  ["Per-version completion funnels", "yes", "no", "no"],
 ];
 
 export function Compare() {
@@ -749,10 +713,8 @@ export function Start() {
                   <span className="mk-pill-tag">{env.tag}</span>
                 </div>
                 <div className="mk-env-key">
-                  <span>cmxo6q6fb••••••••</span>
-                  <span aria-hidden style={{ color: "var(--mk-soft)" }}>
-                    copy
-                  </span>
+                  <span>public key</span>
+                  <span aria-hidden>••••••••</span>
                 </div>
                 <p style={{ fontSize: 13.5, lineHeight: 1.6, color: "var(--mk-muted)" }}>
                   {env.description}
@@ -762,22 +724,20 @@ export function Start() {
                     <li key={perk}>{perk}</li>
                   ))}
                 </ul>
-                <div className="mk-env-cta">
-                  <a
-                    href="/login"
-                    className={`mk-btn mk-btn-sm ${env.live ? "mk-btn-dark" : "mk-btn-light"}`}
-                  >
-                    {env.live ? "Go live" : `Use ${env.name.toLowerCase()}`}
-                  </a>
-                </div>
               </article>
             </Reveal>
           ))}
         </div>
 
+        <div className="mk-env-cta-row">
+          <Link href="/login" className="mk-btn mk-btn-dark">
+            Start free <span aria-hidden>→</span>
+          </Link>
+        </div>
+
         <p className="mk-note">
-          {trialLabel}, no card required. Then {monthlyPriceLabel} a month, one
-          plan, no seat minimum.
+          All three environments come with every project. {trialLabel}, no card
+          required. Then {monthlyPriceLabel} a month, one plan, no seat minimum.
         </p>
       </div>
     </section>
@@ -810,6 +770,14 @@ const faqs = [
     a: "Not by default. Visitors are identified by an anonymous client-side id; identify() is opt-in if you want your own user id attached. No email, no traits, nothing automatic.",
   },
   {
+    q: "How do people start a tour?",
+    a: "Three ways: automatically when a matching published guide is eligible, explicitly with handle.start(flowId), or from the in-app Help launcher. The launcher suggests guides by the current route, and manual or Help starts are attributed separately in analytics.",
+  },
+  {
+    q: "Can someone replay a guide?",
+    a: "Yes. A completed or dismissed guide can be started again as a fresh run with fresh events. Manual start never interrupts another guide that is already on screen.",
+  },
+  {
     q: "Which frameworks does it work with?",
     a: "Any that render DOM: Next.js, React, Vue, Svelte, Astro, Rails, or plain HTML. The runtime has no React dependency and injects its own inline-styled nodes.",
   },
@@ -832,8 +800,8 @@ export function Faq() {
                 </span>
                 <h2 className="mk-h2">Questions, answered.</h2>
                 <p className="mk-lead" style={{ marginTop: 14, maxWidth: 320 }}>
-                  If something is still unclear, the architecture and risks docs
-                  in the repo are the long version.
+                  The SDK reference inside the dashboard covers every option and
+                  endpoint.
                 </p>
               </div>
             </Reveal>
@@ -867,18 +835,37 @@ export function FinalCta() {
             tour that can tell the difference.
           </p>
           <div className="mk-hero-cta">
-            <a href="/login" className="mk-btn mk-btn-dark">
+            <Link href="/login" className="mk-btn mk-btn-dark">
               Start free <span aria-hidden>→</span>
-            </a>
-            <a href="#how" className="mk-btn mk-btn-light">
+            </Link>
+            <Link href="/#how" className="mk-btn mk-btn-light">
               See how it works
-            </a>
+            </Link>
           </div>
         </Reveal>
       </div>
     </section>
   );
 }
+
+const docLinks = [
+  {
+    label: "SDK reference",
+    href: "https://github.com/DichanShrestha/unfold/blob/main/packages/sdk/README.md",
+  },
+  {
+    label: "Architecture",
+    href: "https://github.com/DichanShrestha/unfold/blob/main/docs/architecture.md",
+  },
+  {
+    label: "Testing",
+    href: "https://github.com/DichanShrestha/unfold/blob/main/docs/testing.md",
+  },
+  {
+    label: "Risks & decisions",
+    href: "https://github.com/DichanShrestha/unfold/blob/main/docs/risks.md",
+  },
+];
 
 export function Footer() {
   return (
@@ -895,30 +882,30 @@ export function Footer() {
             </p>
           </div>
           <div>
-            <h4>Product</h4>
+            <h3>Product</h3>
             <ul>
               <li>
-                <a href="#blocks">Building blocks</a>
+                <Link href="/#blocks">Building blocks</Link>
               </li>
               <li>
-                <a href="#how">How it works</a>
+                <Link href="/#how">How it works</Link>
               </li>
               <li>
-                <a href="#start">Environments</a>
+                <Link href="/#start">Environments</Link>
               </li>
               <li>
-                <a href="/pricing">Pricing</a>
+                <Link href="/pricing">Pricing</Link>
               </li>
               <li>
-                <a href="#faq">FAQ</a>
+                <Link href="/#faq">FAQ</Link>
               </li>
             </ul>
           </div>
           <div>
-            <h4>Developers</h4>
+            <h3>Developers</h3>
             <ul>
               <li>
-                <a href="/login">Dashboard</a>
+                <Link href="/login">Dashboard</Link>
               </li>
               {demoUrl ? (
                 <li>
@@ -927,14 +914,27 @@ export function Footer() {
                   </a>
                 </li>
               ) : null}
+              <li>
+                <a
+                  href="https://github.com/DichanShrestha/unfold"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  GitHub
+                </a>
+              </li>
             </ul>
           </div>
           <div>
-            <h4>Docs</h4>
+            <h3>Docs</h3>
             <ul>
-              <li>docs/architecture.md</li>
-              <li>docs/testing.md</li>
-              <li>docs/risks.md</li>
+              {docLinks.map((link) => (
+                <li key={link.label}>
+                  <a href={link.href} target="_blank" rel="noreferrer">
+                    {link.label}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
         </div>

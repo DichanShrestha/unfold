@@ -24,12 +24,14 @@
     "verify:delivery": "npm run verify:delivery --workspace @onboarding/web",
     "verify:builder": "npm run verify:builder --workspace @onboarding/web",
     "verify:preview": "npm run verify:preview --workspace @onboarding/web",
+    "verify:launcher": "npm run verify:launcher --workspace @onboarding/web",
     "sdk:build": "npm run build --workspace @mavcue/sdk",
     "sdk:pack": "npm pack --workspace @mavcue/sdk"
   },
   "devDependencies": {
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "happy-dom": "^20.0.11",
     "typescript": "^5"
   },
   "dependencies": {

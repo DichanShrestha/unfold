@@ -28,4 +28,7 @@ export {
   type RuntimeEvent,
   type RuntimeHandle,
   type RuntimeOptions,
+  type StartSource,
+  type StartTourOptions,
+  type StartTourResult,
 } from "./sdk";

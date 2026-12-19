@@ -68,6 +68,8 @@ why migrations work today over the session pooler.
   `20261217190000_m8_auto_trial`, which backfills existing workspaces from
   their creation date).
 - `projects` → `flows` → `flow_steps` (draft) / `flow_versions` (snapshots).
+  `flows.description` holds the optional 280-character summary edited in the
+  flow editor and copied into snapshots for the Help launcher catalog.
   A step carries its copy, placement, target, navigation and completion rule
   (`completion_type`, `completion_event`, `completion_route`).
 - `environments` → `end_users` (anonymous id, optional external id, traits)
@@ -86,10 +88,18 @@ why migrations work today over the session pooler.
   environment's flows (edited from the project page).
 - `flow_runs` → one row per visit, keyed by the client-generated run id, with
   environment/project/flow/version, anonymous id, status, current step,
-  `started_at`, `last_seen_at`, `completed_at`.
+  `start_source` (`automatic` default, `manual`, `launcher` from migration
+  `20261219090000_m10_run_start_source`), `started_at`, `last_seen_at`,
+  `completed_at`.
 - `flow_events` → the event stream. `event_key` is unique, so retries are
   idempotent; each row carries flow/version, optional step, route, name,
-  anonymous id, and `occurred_at`/`received_at`.
+  anonymous id, and `occurred_at`/`received_at`. Launcher selections appear as
+  `guide_selected` on the run; runtime events may carry a source in metadata.
+- `launcher_events` → launcher-open telemetry from
+  `POST /api/sdk/launcher-events`: environment/project, name, optional route,
+  `occurred_at`, `received_at`, unique `event_key` (migration
+  `20261219100000_m11_launcher_events`). No flow or run id, so opens never
+  inflate the flow funnel.
 - `billing_customers` → one Dodo customer per organization, unique on both
   `organization_id` and `dodo_customer_id` (migration
   `20261216072613_m8_billing`).

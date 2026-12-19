@@ -193,7 +193,7 @@ async function Tours({
               ? "empty"
               : `${stepCount} step${stepCount === 1 ? "" : "s"}`
           }
-          aside={`${environmentMeta.label} · drafts stay private until published`}
+          aside={`${environmentMeta.label} · published tours appear in the in-app Help launcher`}
         />
 
         {flows.length === 0 || stepCount === 0 ? (
@@ -246,6 +246,14 @@ async function Tours({
                       ) : (
                         <span className="dsh-chip">Draft</span>
                       )}
+                      {live ? (
+                        <span
+                          className="dsh-chip is-quiet"
+                          title="Published guides appear in the in-app Help launcher for this environment."
+                        >
+                          In Help launcher
+                        </span>
+                      ) : null}
                       {flow.hasDraftChanges ? (
                         <span className="dsh-chip is-amber">
                           Unpublished changes
@@ -443,6 +451,9 @@ async function Tours({
                           {stats.runsDismissed > 0
                             ? ` · ${stats.runsDismissed} dismissed`
                             : ""}
+                          {started > 0
+                            ? ` · ${stats.runsStartedAutomatic} auto · ${stats.runsStartedManual} manual · ${stats.runsStartedLauncher} Help`
+                            : ""}
                         </span>
                       </div>
 
@@ -477,8 +488,10 @@ async function Tours({
                             </tbody>
                           </table>
                           <p className="dsh-analytics-note">
-                            Counted once per visitor for each step. A blocked
-                            network request can miss a result.
+                            Counted once per visitor for each step. Starts are
+                            split by route match (auto), explicit{" "}
+                            <code>start()</code> (manual), and the Help launcher.
+                            A blocked network request can miss a result.
                           </p>
                         </>
                       )}

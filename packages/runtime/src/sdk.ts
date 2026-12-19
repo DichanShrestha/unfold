@@ -57,9 +57,12 @@ export type RuntimeOptions = {
   prefetch?: (path: string) => void;
 };
 
+export type StartSource = "automatic" | "manual" | "launcher";
+
 export type RuntimeEvent = {
   name:
     | "flow_started"
+    | "guide_selected"
     | "step_viewed"
     | "step_completed"
     | "step_skipped"
@@ -71,7 +74,43 @@ export type RuntimeEvent = {
   flowId: string;
   stepId?: string;
   route: string;
+  /** Present on `flow_started` (and carried by its run's events when known). */
+  source?: StartSource;
 };
+
+export type StartTourOptions = {
+  /**
+   * Attribution for the run. Public callers normally omit it (`"manual"`);
+   * the in-app help launcher passes `"launcher"`.
+   */
+  source?: "manual" | "launcher";
+};
+
+export type StartTourResult =
+  | {
+      ok: true;
+      flowId: string;
+      /** A fresh run created after the guide was completed or dismissed. */
+      replayed: boolean;
+      /** An existing in-progress run for this guide was resumed. */
+      resumed: boolean;
+      /** This guide was already on screen; nothing changed. */
+      alreadyRunning: boolean;
+    }
+  | {
+      ok: false;
+      reason:
+        | "not_ready"
+        | "not_found"
+        | "unavailable"
+        | "incompatible"
+        | "busy"
+        | "wrong_route"
+        | "preview_mode"
+        | "destroyed";
+      /** The guide currently holding the screen when `reason` is `busy`. */
+      activeFlowId?: string;
+    };
 
 export type RuntimeHandle = {
   /** Explicit resume, same as the paused pill's button. */
@@ -82,6 +121,20 @@ export type RuntimeHandle = {
    * can dispatch `new CustomEvent("onboarding:event", { detail: { name } })`.
    */
   track: (name: string) => void;
+  /**
+   * Starts one published guide by id. Resolves after the catalog for this
+   * environment has loaded, so callers can show a result instead of guessing.
+   * Never interrupts a different active run.
+   */
+  start: (
+    flowId: string,
+    startOptions?: StartTourOptions,
+  ) => Promise<StartTourResult>;
+  /**
+   * Internal: the launcher pauses automatic starts while its panel is open so
+   * a route change cannot pop a tour behind the help menu.
+   */
+  setAutoStartEnabled?: (enabled: boolean) => void;
   destroy: () => void;
 };
 
@@ -98,6 +151,7 @@ const MISSING_TARGET_RETRY_MS = 160;
 const MISSING_TARGET_WAIT_MS = 5000;
 const ONE_SHOT_EVENTS = new Set<RuntimeEvent["name"]>([
   "flow_started",
+  "guide_selected",
   "step_viewed",
   "step_completed",
   "step_skipped",
@@ -200,13 +254,15 @@ function releaseRuntimeStyles() {
 type ActiveRun = {
   flow: PublishedFlowDefinition;
   state: FlowRunState;
+  /** Known for runs started in this page load; absent for rehydrated runs. */
+  source?: StartSource;
 };
 
 type StoredState = FlowRunState;
 
 export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    return { resume() {}, track() {}, destroy() {} };
+    return { resume() {}, track() {}, start: async () => ({ ok: false, reason: "not_ready" }), destroy() {} };
   }
 
   // The app can be rendered inside an iframe (previews, embeds) that shares
@@ -215,17 +271,17 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   // the step's route, so only the top window runs the tour.
   try {
     if (window.self !== window.top) {
-      return { resume() {}, track() {}, destroy() {} };
+      return { resume() {}, track() {}, start: async () => ({ ok: false, reason: "not_ready" }), destroy() {} };
     }
   } catch {
-    return { resume() {}, track() {}, destroy() {} };
+    return { resume() {}, track() {}, start: async () => ({ ok: false, reason: "not_ready" }), destroy() {} };
   }
 
   const previewToken = options.preview?.token ?? null;
 
   if (!previewToken && !options.projectKey) {
     console.warn("[onboarding] a project key or preview token is required");
-    return { resume() {}, track() {}, destroy() {} };
+    return { resume() {}, track() {}, start: async () => ({ ok: false, reason: "not_ready" }), destroy() {} };
   }
 
   ensureRuntimeStyles();
@@ -239,6 +295,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   let pausedPill: HTMLDivElement | null = null;
   let trackedElement: Element | null = null;
   let watchedPath = normalizePath(window.location.pathname);
+  let autoStartEnabled = true;
   let frame = 0;
   let routeFrame = 0;
   let interval = 0;
@@ -249,6 +306,9 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   const queuedKeys = new Set<string>();
   let flushTimer = 0;
   let flushing = false;
+  let deliveryPaused: "billing" | "usage" | null = null;
+  let loadFailed = false;
+  let ready: Promise<void>;
 
   const runKey = (flowId: string) =>
     previewToken
@@ -301,6 +361,8 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
     if (queuedKeys.has(eventKey)) return;
 
+    const source = active.source ?? state.startSource;
+
     queuedKeys.add(eventKey);
     queue.push({
       eventKey,
@@ -311,6 +373,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       stepId,
       anonymousId: state.userId,
       route: normalizePath(window.location.pathname),
+      ...(source ? { source } : {}),
       occurredAt: new Date().toISOString(),
     });
 
@@ -734,7 +797,11 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     }
   }
 
-  function createState(flow: PublishedFlowDefinition, now = Date.now()): FlowRunState {
+  function createState(
+    flow: PublishedFlowDefinition,
+    startSource: StartSource,
+    now = Date.now(),
+  ): FlowRunState {
     const iso = new Date(now).toISOString();
     const first = flow.steps[0];
 
@@ -750,6 +817,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       stepId: first?.id ?? "step-1",
       completedStepIds: [],
       status: "active",
+      startSource,
       startedAt: iso,
       updatedAt: iso,
       lastRoute: normalizePath(window.location.pathname),
@@ -862,16 +930,20 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       return;
     }
 
+    if (!autoStartEnabled) {
+      return;
+    }
+
     const flow = eligibleFlowForRoute();
 
     if (!flow) {
       return;
     }
 
-    const state = createState(flow);
+    const state = createState(flow, "automatic");
     saveState(state);
-    active = { flow, state };
-    emit({ name: "flow_started", flowId: flow.flowId });
+    active = { flow, state, source: "automatic" };
+    emit({ name: "flow_started", flowId: flow.flowId, source: "automatic" });
     renderStep();
   }
 
@@ -1306,10 +1378,19 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     pausedPill = pill;
   }
 
+  function navigablePattern(pattern: string | undefined): pattern is string {
+    return Boolean(
+      pattern &&
+        pattern.startsWith("/") &&
+        !pattern.includes("*") &&
+        !pattern.includes(":"),
+    );
+  }
+
   function navigateToStep(step: FlowStep): boolean {
     const pattern = step.target?.route.pattern;
 
-    if (!pattern || !pattern.startsWith("/") || pattern.includes("*")) {
+    if (!navigablePattern(pattern)) {
       return false;
     }
 
@@ -1650,6 +1731,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       });
 
       if (!response.ok) {
+        loadFailed = true;
         console.warn(
           `[onboarding] delivery returned ${response.status}; no flows shown`,
         );
@@ -1661,9 +1743,13 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       );
 
       if (!parsed.success) {
+        loadFailed = true;
         console.warn("[onboarding] ignoring an invalid delivery response");
         return;
       }
+
+      loadFailed = false;
+      deliveryPaused = parsed.data.paused ?? null;
 
       if (parsed.data.paused === "billing") {
         console.warn(
@@ -1678,8 +1764,165 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       flows = parsed.data.flows;
       cacheFlows(parsed.data);
     } catch (error) {
+      loadFailed = true;
       console.warn("[onboarding] could not load flows", error);
     }
+  }
+
+  /**
+   * Explicit, user-initiated start of one published guide. The guide must be
+   * part of the flows this environment delivered, so a forged id from another
+   * project or an unpublished draft resolves to `not_found`. An active or
+   * stored run for another guide is never interrupted; a completed/dismissed
+   * guide is replayed as a fresh run with its own `runId`.
+   */
+  async function startTour(
+    flowId: string,
+    startOptions?: StartTourOptions,
+  ): Promise<StartTourResult> {
+    if (destroyed) {
+      return { ok: false, reason: "destroyed" };
+    }
+
+    if (previewToken) {
+      return { ok: false, reason: "preview_mode" };
+    }
+
+    if (!flowId) {
+      return { ok: false, reason: "not_found" };
+    }
+
+    await ready;
+
+    if (destroyed) {
+      return { ok: false, reason: "destroyed" };
+    }
+
+    let flow = flows.find((item) => item.flowId === flowId);
+
+    if (!flow) {
+      // The launcher may have opened after the runtime loaded, so refresh once
+      // before treating the id as missing. This also picks up a fresh publish.
+      await load();
+
+      if (destroyed) {
+        return { ok: false, reason: "destroyed" };
+      }
+
+      flow = flows.find((item) => item.flowId === flowId);
+    }
+
+    if (!flow) {
+      if (deliveryPaused) {
+        return { ok: false, reason: "unavailable" };
+      }
+
+      if (loadFailed && flows.length === 0) {
+        return { ok: false, reason: "not_ready" };
+      }
+
+      return { ok: false, reason: "not_found" };
+    }
+
+    if (flow.schemaVersion !== 1 || flow.steps.length === 0) {
+      return { ok: false, reason: "incompatible" };
+    }
+
+    const source: "manual" | "launcher" = startOptions?.source ?? "manual";
+
+    if (active && active.state.status !== "completed") {
+      if (active.flow.flowId !== flow.flowId) {
+        return {
+          ok: false,
+          reason: "busy",
+          activeFlowId: active.flow.flowId,
+        };
+      }
+
+      if (active.state.status === "paused") {
+        resumeActive();
+        return {
+          ok: true,
+          flowId: flow.flowId,
+          replayed: false,
+          resumed: true,
+          alreadyRunning: false,
+        };
+      }
+
+      return {
+        ok: true,
+        flowId: flow.flowId,
+        replayed: false,
+        resumed: false,
+        alreadyRunning: true,
+      };
+    }
+
+    const existing = findExistingRun();
+
+    if (existing) {
+      if (existing.flow.flowId !== flow.flowId) {
+        return {
+          ok: false,
+          reason: "busy",
+          activeFlowId: existing.flow.flowId,
+        };
+      }
+
+      active = existing;
+      active.source = source;
+      resumeActive();
+      return {
+        ok: true,
+        flowId: flow.flowId,
+        replayed: false,
+        resumed: true,
+        alreadyRunning: false,
+      };
+    }
+
+    const first = flow.steps[0];
+
+    if (first?.target && !stepRouteMatches(first) && !navigablePattern(first.target.route.pattern)) {
+      // A dynamic pattern cannot be navigated to reliably, so do not pretend
+      // the guide started on the wrong page.
+      return { ok: false, reason: "wrong_route" };
+    }
+
+    const stored = readState(flow.flowId);
+    const replayed =
+      stored?.completedAt != null || stored?.status === "completed";
+    const state = createState(flow, source);
+
+    saveState(state);
+    active = { flow, state, source };
+
+    if (source === "launcher") {
+      emit({ name: "guide_selected", flowId: flow.flowId, source });
+    }
+
+    emit({ name: "flow_started", flowId: flow.flowId, source });
+
+    if (first?.target && !stepRouteMatches(first)) {
+      navigateToStep(first);
+      return {
+        ok: true,
+        flowId: flow.flowId,
+        replayed,
+        resumed: false,
+        alreadyRunning: false,
+      };
+    }
+
+    renderStep();
+    return {
+      ok: true,
+      flowId: flow.flowId,
+      replayed,
+      resumed: false,
+      alreadyRunning: false,
+    };
   }
 
   window.addEventListener("scroll", onScrollOrResize, true);
@@ -1713,13 +1956,14 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     // session cache immediately, then refresh it in the background.
     flows = cachedFlows;
     evaluate();
-    void load().then(() => {
+    ready = load().then(() => {
       if (!destroyed && !active) {
         evaluate();
       }
     });
+    void ready;
   } else {
-    void load().then(() => {
+    ready = load().then(() => {
       if (!destroyed) {
         evaluate();
       }
@@ -1727,6 +1971,9 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   }
 
   return {
+    start(flowId, startOptions) {
+      return startTour(flowId, startOptions);
+    },
     resume() {
       if (!flows.length) {
         pendingResume = true;
@@ -1737,6 +1984,9 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     },
     track(name) {
       trackHostEvent(name);
+    },
+    setAutoStartEnabled(enabled: boolean) {
+      autoStartEnabled = enabled;
     },
     destroy() {
       if (destroyed) return;

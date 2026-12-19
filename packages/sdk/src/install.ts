@@ -1,9 +1,12 @@
-import { startRuntime } from "@onboarding/runtime";
+import { startRuntime, type RuntimeHandle as RuntimeHandleInternal } from "@onboarding/runtime";
 import { startPicker } from "@onboarding/picker";
+import { startLauncher } from "@onboarding/launcher";
 import type {
+  LauncherConfig,
+  LauncherEvent,
   PickerHandle,
   RuntimeEvent,
-  RuntimeHandle,
+  StartTourResult,
 } from "./types";
 
 /**
@@ -63,12 +66,30 @@ export type InstallOptions = {
    * (`"closed"`), so an app can update its own UI.
    */
   onPicker?: (outcome: PickerOutcome) => void;
+  /**
+   * Floating in-app help launcher. Enabled by default when a `projectKey` is
+   * present; pass `false` to inject nothing, or an object to change the
+   * position, button label or panel heading.
+   */
+  launcher?: boolean | LauncherConfig;
+  /** Diagnostic hook for launcher interactions; never receives page content. */
+  onLauncherEvent?: (event: LauncherEvent) => void;
 };
 
 export type InstallHandle = {
   mode: InstallMode;
   /** The preview capability this tab adopted, if any. */
   previewToken: string | null;
+  /**
+   * Starts one published guide by id. Same behaviour as `startRuntime`: a
+   * completed or dismissed guide is replayed as a fresh run and another active
+   * guide is never interrupted.
+   */
+  start: (flowId: string) => Promise<StartTourResult>;
+  /** Opens the help launcher if it is enabled for this page. */
+  openLauncher: () => void;
+  /** Closes the help launcher. */
+  closeLauncher: () => void;
   /** Removes every injected node and listener. Safe to call twice. */
   destroy: () => void;
 };
@@ -228,7 +249,21 @@ function stripHandoffFromUrl(): void {
 let active: InstallHandle | null = null;
 
 function idle(): InstallHandle {
-  return { mode: "idle", previewToken: null, destroy() {} };
+  return {
+    mode: "idle",
+    previewToken: null,
+    start: async () => ({ ok: false, reason: "not_ready" }),
+    openLauncher() {},
+    closeLauncher() {},
+    destroy() {},
+  };
+}
+
+function unavailableStart(previewToken: string | null) {
+  return async (): Promise<StartTourResult> => ({
+    ok: false,
+    reason: previewToken ? "preview_mode" : "not_ready",
+  });
 }
 
 /**
@@ -286,6 +321,9 @@ export function install(options: InstallOptions): InstallHandle {
       const handle: InstallHandle = {
         mode: "picker",
         previewToken,
+        start: unavailableStart(previewToken),
+        openLauncher() {},
+        closeLauncher() {},
         destroy: () => {
           picker?.destroy();
           if (active === handle) {
@@ -305,7 +343,7 @@ export function install(options: InstallOptions): InstallHandle {
     return idle();
   }
 
-  let runtime: RuntimeHandle | null = null;
+  let runtime: RuntimeHandleInternal | null = null;
 
   try {
     runtime = startRuntime({
@@ -321,10 +359,52 @@ export function install(options: InstallOptions): InstallHandle {
     console.error("[mavcue] could not start the runtime", error);
   }
 
+  let launcher: { destroy: () => void; open: () => void; close: () => void } | null = null;
+
+  if (
+    runtime &&
+    !previewToken &&
+    options.projectKey &&
+    options.launcher !== false
+  ) {
+    const config: LauncherConfig =
+      typeof options.launcher === "object" ? options.launcher : {};
+
+    try {
+      launcher = startLauncher({
+        apiOrigin: options.apiOrigin,
+        projectKey: options.projectKey,
+        startGuide: (flowId) => runtime.start(flowId, { source: "launcher" }),
+        onOpenChange: (open) => {
+          runtime.setAutoStartEnabled?.(!open);
+        },
+        ...(config.position ? { position: config.position } : {}),
+        ...(config.label ? { label: config.label } : {}),
+        ...(config.title ? { title: config.title } : {}),
+        ...(options.onLauncherEvent
+          ? { onEvent: options.onLauncherEvent }
+          : {}),
+      });
+    } catch (error) {
+      console.error("[mavcue] could not start the help launcher", error);
+    }
+  }
+
   const handle: InstallHandle = {
     mode: previewToken ? "preview" : "runtime",
     previewToken,
+    start: runtime
+      ? (flowId: string) => runtime.start(flowId)
+      : unavailableStart(previewToken),
+    openLauncher: () => {
+      launcher?.open();
+    },
+    closeLauncher: () => {
+      launcher?.close();
+    },
     destroy: () => {
+      launcher?.destroy();
+      launcher = null;
       runtime?.destroy();
       if (active === handle) {
         active = null;

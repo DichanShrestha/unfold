@@ -1,7 +1,14 @@
 import type {
+  LauncherConfig as InternalLauncherConfig,
+  LauncherEvent as InternalLauncherEvent,
+} from "@onboarding/launcher";
+import type {
   RuntimeEvent as InternalRuntimeEvent,
   RuntimeHandle as InternalRuntimeHandle,
   RuntimeOptions as InternalRuntimeOptions,
+  StartSource as InternalStartSource,
+  StartTourOptions as InternalStartTourOptions,
+  StartTourResult as InternalStartTourResult,
 } from "@onboarding/runtime";
 import type {
   PickerHandle as InternalPickerHandle,
@@ -19,8 +26,11 @@ import type {
  * if the two ever disagree about what is required.
  */
 
+export type StartSource = "automatic" | "manual" | "launcher";
+
 export type RuntimeEventName =
   | "flow_started"
+  | "guide_selected"
   | "step_viewed"
   | "step_completed"
   | "step_skipped"
@@ -35,6 +45,8 @@ export type RuntimeEvent = {
   flowId: string;
   stepId?: string;
   route: string;
+  /** Present on `flow_started` and carried by the run's events when known. */
+  source?: StartSource;
 };
 
 export type RuntimeOptions = {
@@ -55,11 +67,50 @@ export type RuntimeOptions = {
   prefetch?: (path: string) => void;
 };
 
+export type StartTourOptions = {
+  /** Attribution for the run. Public callers normally omit it. */
+  source?: "manual" | "launcher";
+};
+
+export type StartTourResult =
+  | {
+      ok: true;
+      flowId: string;
+      /** A fresh run was created after the guide was completed or dismissed. */
+      replayed: boolean;
+      /** An existing in-progress run for this guide was resumed. */
+      resumed: boolean;
+      /** This guide was already on screen; nothing changed. */
+      alreadyRunning: boolean;
+    }
+  | {
+      ok: false;
+      reason:
+        | "not_ready"
+        | "not_found"
+        | "unavailable"
+        | "incompatible"
+        | "busy"
+        | "wrong_route"
+        | "preview_mode"
+        | "destroyed";
+      /** The guide currently holding the screen when `reason` is `busy`. */
+      activeFlowId?: string;
+    };
+
 export type RuntimeHandle = {
   /** Continue a tour that was paused by browser back/forward. */
   resume: () => void;
   /** Signals a host-app event; a step waiting for that name completes. */
   track: (name: string) => void;
+  /**
+   * Starts one published guide by id. A completed or dismissed guide is
+   * replayed as a fresh run; another active guide is never interrupted.
+   */
+  start: (
+    flowId: string,
+    startOptions?: StartTourOptions,
+  ) => Promise<StartTourResult>;
   /** Removes every injected node and listener. */
   destroy: () => void;
 };
@@ -78,6 +129,33 @@ export type StartPickerOptions = {
   /** Called when the user closes the overlay. */
   onClose?: () => void;
 };
+
+export type LauncherPosition =
+  | "bottom-right"
+  | "bottom-left"
+  | "top-right"
+  | "top-left";
+
+export type LauncherConfig = {
+  /** Corner for the floating Help button. Default `"bottom-right"`. */
+  position?: LauncherPosition;
+  /** Button text. Default `"Help"`. */
+  label?: string;
+  /** Panel heading. Default `"What would you like help with?"`. */
+  title?: string;
+};
+
+export type LauncherEventName = "launcher_opened" | "guide_selected";
+
+export type LauncherEvent =
+  | { name: "launcher_opened"; route: string }
+  | {
+      name: "guide_selected";
+      flowId: string;
+      route: string;
+      suggested: boolean;
+      stepCount: number;
+    };
 
 /* --------------------------------------------------- contract assertions */
 
@@ -104,6 +182,18 @@ type _RuntimeHandleInSync = [
   Assert<RuntimeHandle extends InternalRuntimeHandle ? true : false>,
   Assert<InternalRuntimeHandle extends RuntimeHandle ? true : false>,
 ];
+type _StartSourceInSync = [
+  Assert<StartSource extends InternalStartSource ? true : false>,
+  Assert<InternalStartSource extends StartSource ? true : false>,
+];
+type _StartTourOptionsInSync = [
+  Assert<StartTourOptions extends InternalStartTourOptions ? true : false>,
+  Assert<InternalStartTourOptions extends StartTourOptions ? true : false>,
+];
+type _StartTourResultInSync = [
+  Assert<StartTourResult extends InternalStartTourResult ? true : false>,
+  Assert<InternalStartTourResult extends StartTourResult ? true : false>,
+];
 type _PickerOptionsInSync = [
   Assert<StartPickerOptions extends InternalStartPickerOptions ? true : false>,
   Assert<InternalStartPickerOptions extends StartPickerOptions ? true : false>,
@@ -111,4 +201,12 @@ type _PickerOptionsInSync = [
 type _PickerHandleInSync = [
   Assert<PickerHandle extends InternalPickerHandle ? true : false>,
   Assert<InternalPickerHandle extends PickerHandle ? true : false>,
+];
+type _LauncherConfigInSync = [
+  Assert<LauncherConfig extends InternalLauncherConfig ? true : false>,
+  Assert<InternalLauncherConfig extends LauncherConfig ? true : false>,
+];
+type _LauncherEventInSync = [
+  Assert<LauncherEvent extends InternalLauncherEvent ? true : false>,
+  Assert<InternalLauncherEvent extends LauncherEvent ? true : false>,
 ];

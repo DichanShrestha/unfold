@@ -26,6 +26,10 @@ export const pricing = {
       detail: "Click the real element in your app — no browser extension.",
     },
     {
+      name: "In-app Help launcher",
+      detail: "Published guides appear in a floating Help button, suggested by the current route.",
+    },
+    {
       name: "Smart step completion",
       detail: "Steps advance on a click, an app event, or a page change.",
     },
@@ -39,7 +43,7 @@ export const pricing = {
     },
     {
       name: "Step-by-step results",
-      detail: "See where visitors view, finish, or skip each step.",
+      detail: "See who started, finished, or skipped each step, split by automatic, manual and Help-launcher starts.",
     },
   ],
 } as const;

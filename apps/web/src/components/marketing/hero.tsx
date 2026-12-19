@@ -27,7 +27,7 @@ const SENTENCE: Token[] = [
   { kind: "slot", index: 0 },
   { kind: "word", text: "Guide" },
   { kind: "word", text: "users" },
-  { kind: "word", text: "beyond" },
+  { kind: "word", text: "past" },
   { kind: "word", text: "signup." },
   { kind: "slot", index: 1 },
   { kind: "word", text: "Help" },
@@ -35,7 +35,8 @@ const SENTENCE: Token[] = [
   { kind: "word", text: "discover" },
   { kind: "word", text: "features," },
   { kind: "slot", index: 2 },
-  { kind: "word", text: "complete" },
+  { kind: "word", text: "finish" },
+  { kind: "word", text: "real" },
   { kind: "word", text: "workflows," },
   { kind: "slot", index: 3 },
   { kind: "word", text: "and" },
@@ -56,7 +57,7 @@ const CARD_ITEMS = [
   {
     variant: "indigo",
     name: "Spotlight",
-    role: "Placed where it fits",
+    role: "Placed on the real element",
   },
   {
     variant: "emerald",
@@ -66,7 +67,7 @@ const CARD_ITEMS = [
   {
     variant: "amber",
     name: "Event",
-    role: "Waits for your app",
+    role: "Waits for what your app knows",
   },
   {
     variant: "rose",
@@ -76,7 +77,7 @@ const CARD_ITEMS = [
   {
     variant: "slate",
     name: "Version",
-    role: "Publishes a snapshot",
+    role: "Publish or roll it back",
   },
 ] as const;
 
@@ -402,16 +403,16 @@ export function Hero() {
             style={isStatic ? undefined : { opacity: introOpacity, y: introY }}
           >
             <div className="mk-pills">
-              <a href="#blocks" className="mk-pill">
+              <a href="#how" className="mk-pill">
                 <span className="mk-pill-tag">New</span>
-                Draft preview runs the real runtime
+                In-app Help launcher
                 <span className="mk-pill-arrow" aria-hidden>
                   →
                 </span>
               </a>
               <a href="#why" className="mk-pill">
-                <span className="mk-pill-tag">Best</span>
-                Onboarding that proves activation, not clicks
+                <span className="mk-pill-tag">SDK-only</span>
+                No browser extension
               </a>
             </div>
 
@@ -433,10 +434,10 @@ export function Hero() {
             </h1>
 
             <p className="mk-hero-sub">
-              Mavcue picks real elements inside your app, attaches steps, and
-              publishes tours that complete on a click, an app event or a route
-              — never on a Next button. One SDK, no extension, no screenshots
-              to maintain.
+              Mavcue turns your real product into a guided tour. Pick any
+              element in your app, choose what finishing looks like — a click, an
+              app event, or a route — and publish versioned guides your users can
+              run automatically or from an in-app Help button.
             </p>
 
             <div className="mk-hero-tags">
@@ -444,13 +445,19 @@ export function Hero() {
                 <span className="mk-tag-ico" aria-hidden>
                   ◉
                 </span>
-                SDK-only picker, no extension
+                One lightweight SDK
               </span>
               <span className="mk-tag">
                 <span className="mk-tag-ico" aria-hidden>
                   ⌁
                 </span>
-                Completes on clicks, events, routes
+                Click, event or route completion
+              </span>
+              <span className="mk-tag">
+                <span className="mk-tag-ico" aria-hidden>
+                  ⌘
+                </span>
+                Help launcher + route suggestions
               </span>
               <span className="mk-tag">
                 <span className="mk-tag-ico" aria-hidden>
@@ -461,10 +468,10 @@ export function Hero() {
             </div>
 
             <div className="mk-hero-cta">
-              <a href="/login" className="mk-btn mk-btn-dark">
+              <Link href="/login" className="mk-btn mk-btn-dark">
                 Start free
                 <span aria-hidden>→</span>
-              </a>
+              </Link>
               {demoUrl ? (
                 <a
                   href={demoUrl}
@@ -472,11 +479,11 @@ export function Hero() {
                   rel="noreferrer"
                   className="mk-btn mk-btn-light"
                 >
-                  See a live tour
+                  Try the live demo
                 </a>
               ) : null}
               <a href="#how" className="mk-btn mk-btn-ghost">
-                How it works
+                See how it works
               </a>
             </div>
           </motion.div>
@@ -484,7 +491,7 @@ export function Hero() {
           <motion.p
             className="mk-sentence"
             style={isStatic ? undefined : { opacity: sentenceOpacity }}
-            aria-label="Guide users beyond signup. Help them discover features, complete workflows, and get more value from your product, right inside your app."
+            aria-label="Guide users past signup. Help them discover features, finish real workflows, and get more value from your product, right inside your app."
           >
             {SENTENCE.map((token, index) =>
               token.kind === "word" ? (
@@ -545,9 +552,9 @@ export function Hero() {
             <span className="mk-dark-icon" aria-hidden>
               <MavcueMark />
             </span>
-            <span>What goes into every step.</span>
+            <span>One pick gives you five moves.</span>
             <span className="mk-dark-pill">
-              <i />5 layers
+              <i />5 moves
             </span>
           </div>
 
@@ -572,7 +579,7 @@ export function Hero() {
           </div>
 
           <div className="mk-dark-bar">
-            ✦ Every step carries all five, from one pick.
+            Pick once. Choose one rule per step. Ship every change as a version.
           </div>
         </div>
       </div>
@@ -585,6 +592,7 @@ export function Hero() {
 /** Sticky nav that gains a surface once the page has moved. */
 export function MarketingNav() {
   const [scrolled, setScrolled] = useState(false);
+  const menuRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -596,39 +604,51 @@ export function MarketingNav() {
   return (
     <header className={`mk-nav${scrolled ? " is-scrolled" : ""}`}>
       <div className="mk-wrap mk-nav-inner">
-        <Link href="/" aria-label="Mavcue home">
+        <Link href="/" aria-label="Mavcue home" className="mk-nav-brand">
           <span className="mk-brand">
             <MavcueMark className="mk-brand-mark" />
             <span>Mavcue</span>
           </span>
         </Link>
 
-        <div className="mk-nav-pill">
-          <details className="mk-nav-menu">
-            <summary>
+        <nav className="mk-nav-links" aria-label="Primary">
+          <Link href="/#blocks">Features</Link>
+          <Link href="/#how">How it works</Link>
+          <Link href="/#why">Why Mavcue</Link>
+          <Link href="/pricing">Pricing</Link>
+          <Link href="/login" className="mk-nav-login">
+            Log in
+          </Link>
+          <Link href="/login" className="mk-nav-cta">
+            Start free
+          </Link>
+        </nav>
+
+        <div className="mk-nav-mobile">
+          <Link href="/login" className="mk-nav-cta">
+            Start free
+          </Link>
+          <details className="mk-nav-menu" ref={menuRef}>
+            <summary aria-label="Open menu">
               <span aria-hidden>☰</span> Menu
             </summary>
-            <nav className="mk-nav-menu-panel" aria-label="Sections">
+            <nav
+              className="mk-nav-menu-panel"
+              aria-label="Sections"
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest("a")) {
+                  menuRef.current?.removeAttribute("open");
+                }
+              }}
+            >
+              <Link href="/#blocks">Features</Link>
+              <Link href="/#how">How it works</Link>
+              <Link href="/#why">Why Mavcue</Link>
               <Link href="/pricing">Pricing</Link>
-              <a href="#blocks">Building blocks</a>
-              <a href="#how">How it works</a>
-              <a href="#why">Why Mavcue</a>
-              <a href="#case">A tour in full</a>
-              <a href="#start">Environments</a>
-              <a href="#faq">FAQ</a>
+              <Link href="/login">Log in</Link>
             </nav>
           </details>
-          <a href="/login" className="mk-nav-cta">
-            Start free
-          </a>
         </div>
-
-        <nav className="mk-nav-links" aria-label="Primary">
-          <a href="#how">How it works</a>
-          <a href="#blocks">Blocks</a>
-          <Link href="/pricing">Pricing</Link>
-          <Link href="/login">Log in</Link>
-        </nav>
       </div>
     </header>
   );

@@ -37,6 +37,7 @@ type DraftStep = {
 export type BuildDefinitionInput = {
   flowId: string;
   name: string;
+  description?: string | null;
   activationEvent: string | null;
   version: number;
   publishedAt: Date;
@@ -151,6 +152,7 @@ export function buildPublishedDefinition(input: BuildDefinitionInput): BuildResu
       flowId: input.flowId,
       version: input.version,
       name: input.name,
+      description: input.description?.trim() || undefined,
       activationEvent: input.activationEvent ?? undefined,
       steps: input.steps.map((step, index) => toFlowStep(step, index)),
       publishedAt: input.publishedAt.toISOString(),

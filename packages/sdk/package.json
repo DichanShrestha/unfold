@@ -1,7 +1,7 @@
 {
   "name": "@mavcue/sdk",
   "version": "0.3.1",
-  "description": "Mavcue browser SDK: run published product tours and launch the visual element picker inside any web app.",
+  "description": "Mavcue browser SDK: run published product tours, open the in-app Help launcher and launch the visual element picker inside any web app.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

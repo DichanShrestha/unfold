@@ -82,12 +82,17 @@ async function stepForUser(input: {
   });
 }
 
-export async function renameFlow(formData: FormData) {
+export async function saveFlowDetails(formData: FormData) {
   const user = await requireUser();
   const projectId = String(formData.get("projectId") ?? "");
   const flowId = String(formData.get("flowId") ?? "");
   const name = String(formData.get("name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
   const expectedName = String(formData.get("expectedName") ?? "");
+  const hasExpectedDescription = formData.has("expectedDescription");
+  const expectedDescription = String(
+    formData.get("expectedDescription") ?? "",
+  ).trim();
 
   if (!projectId || !flowId) {
     redirect("/dashboard");
@@ -97,19 +102,32 @@ export async function renameFlow(formData: FormData) {
     redirect(flowPath(projectId, flowId, "error=Name+must+be+1-80+characters"));
   }
 
+  if (description.length > 280) {
+    redirect(
+      flowPath(
+        projectId,
+        flowId,
+        "error=Description+must+be+280+characters+or+fewer",
+      ),
+    );
+  }
+
   const updated = await getDb().flow.updateMany({
     where: {
       id: flowId,
       projectId,
-      // Renaming is guarded by the name the editor rendered, not by
+      // Renaming is guarded by the values the editor rendered, not by
       // `updatedAt`: publishing also touches the flow row and must not make
-      // an unrelated rename look stale.
+      // an unrelated save look stale.
       ...(expectedName ? { name: expectedName } : {}),
+      ...(hasExpectedDescription
+        ? { description: expectedDescription || null }
+        : {}),
       project: {
         organization: { memberships: { some: { userId: user.id } } },
       },
     },
-    data: { name },
+    data: { name, description: description || null },
   });
 
   if (updated.count === 0) {
@@ -117,13 +135,13 @@ export async function renameFlow(formData: FormData) {
       flowPath(
         projectId,
         flowId,
-        "error=This+flow+changed+in+another+tab.+Reload+and+rename+it+again.",
+        "error=This+flow+changed+in+another+tab.+Reload+and+edit+it+again.",
       ),
     );
   }
 
   revalidate(projectId, flowId);
-  redirect(flowPath(projectId, flowId, "saved=name"));
+  redirect(flowPath(projectId, flowId, "saved=details"));
 }
 
 /**

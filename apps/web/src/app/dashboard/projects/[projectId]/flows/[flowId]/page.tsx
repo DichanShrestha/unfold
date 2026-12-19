@@ -20,7 +20,7 @@ import {
   requireWorkspace,
 } from "@/lib/workspace";
 import { publishFlow, startPickerSession } from "../../actions";
-import { renameFlow } from "./actions";
+import { saveFlowDetails } from "./actions";
 import { FlowStepsEditor, type EditorStep } from "./flow-steps-editor";
 import { PreviewButton } from "./preview-button";
 
@@ -53,6 +53,7 @@ function readShowProgress(value: unknown): boolean {
 
 const SAVED_MESSAGES: Record<string, string> = {
   name: "Flow name saved.",
+  details: "Tour details saved. Publish a new version to update the live tour.",
   order: "Step order saved.",
   deleted: "Step deleted. Publish a new version to update the live tour.",
   all: "All changes saved. Publish a new version to update the live tour.",
@@ -267,10 +268,15 @@ async function FlowContent({
         />
       ) : null}
 
-      <form action={renameFlow} className="dsh-rename">
+      <form action={saveFlowDetails} className="dsh-rename">
         <input type="hidden" name="projectId" value={project.id} />
         <input type="hidden" name="flowId" value={flow.id} />
         <input type="hidden" name="expectedName" value={flow.name} />
+        <input
+          type="hidden"
+          name="expectedDescription"
+          value={flow.description ?? ""}
+        />
         <label className="dsh-field">
           <span className="dsh-label">Tour name</span>
           <input
@@ -281,12 +287,22 @@ async function FlowContent({
             className="dsh-input"
           />
         </label>
+        <label className="dsh-field">
+          <span className="dsh-label">Short description</span>
+          <input
+            name="description"
+            defaultValue={flow.description ?? ""}
+            maxLength={280}
+            placeholder="What will this tour help someone do?"
+            className="dsh-input"
+          />
+        </label>
         <SubmitButton
           className="dsh-btn dsh-btn-light"
           icon={<Save aria-hidden />}
           pendingLabel="Saving…"
         >
-          Save name
+          Save details
         </SubmitButton>
       </form>
 

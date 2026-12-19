@@ -150,6 +150,7 @@ export type FlowVersionSummary = {
 export type DraftFlowSummary = {
   id: string;
   name: string;
+  description: string | null;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   activeVersion: FlowVersionSummary | null;
   /** Newest 20 snapshots; older history is not shown yet. */
@@ -200,10 +201,12 @@ function normalizedPresentation(value: unknown) {
 
 function publishedDraftSignature(flow: {
   name: string;
+  description: string | null;
   steps: DraftStepSummary[];
 }) {
   return JSON.stringify({
     name: flow.name,
+    description: flow.description ?? null,
     steps: flow.steps.map((step, index) => {
       const completionType =
         step.completionType === "event" ||
@@ -241,12 +244,13 @@ function publishedDraftSignature(flow: {
 function liveSnapshotSignature(definition: unknown, flowName: string) {
   const snapshot =
     definition && typeof definition === "object"
-      ? (definition as { name?: string; steps?: PublishedSnapshotStep[] })
+      ? (definition as { name?: string; description?: string; steps?: PublishedSnapshotStep[] })
       : {};
   const steps = Array.isArray(snapshot.steps) ? snapshot.steps : [];
 
   return JSON.stringify({
     name: snapshot.name ?? flowName,
+    description: snapshot.description ?? null,
     steps: steps.map((step) => ({
       id: step.id,
       title: step.title,
@@ -286,6 +290,7 @@ export async function listDraftFlowsForProject(
     select: {
       id: true,
       name: true,
+      description: true,
       status: true,
       activeVersion: {
         select: { version: true, publishedAt: true, definition: true },
