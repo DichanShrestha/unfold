@@ -74,6 +74,8 @@ export type InstallOptions = {
   launcher?: boolean | LauncherConfig;
   /** Diagnostic hook for launcher interactions; never receives page content. */
   onLauncherEvent?: (event: LauncherEvent) => void;
+  /** Allow the runtime to run inside an iframe (for embedded previews). */
+  allowInFrame?: boolean;
 };
 
 export type InstallHandle = {
@@ -354,6 +356,7 @@ export function install(options: InstallOptions): InstallHandle {
       ...(options.onEvent ? { onEvent: options.onEvent } : {}),
       ...(options.navigate ? { navigate: options.navigate } : {}),
       ...(options.prefetch ? { prefetch: options.prefetch } : {}),
+      ...(options.allowInFrame ? { allowInFrame: true } : {}),
     });
   } catch (error) {
     console.error("[mavcue] could not start the runtime", error);

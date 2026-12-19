@@ -11,7 +11,6 @@ import {
   type MotionValue,
 } from "motion/react";
 import { SpotlightMascot, MavcueMark } from "./brand";
-import { demoUrl } from "./config";
 
 /* ------------------------------------------------------------------ copy */
 
@@ -403,14 +402,14 @@ export function Hero() {
             style={isStatic ? undefined : { opacity: introOpacity, y: introY }}
           >
             <div className="mk-pills">
-              <a href="#how" className="mk-pill">
+              <a href="#demo" className="mk-pill">
                 <span className="mk-pill-tag">New</span>
                 In-app Help launcher
                 <span className="mk-pill-arrow" aria-hidden>
                   →
                 </span>
               </a>
-              <a href="#why" className="mk-pill">
+              <a href="#compare" className="mk-pill">
                 <span className="mk-pill-tag">SDK-only</span>
                 No browser extension
               </a>
@@ -472,18 +471,8 @@ export function Hero() {
                 Start free
                 <span aria-hidden>→</span>
               </Link>
-              {demoUrl ? (
-                <a
-                  href={demoUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mk-btn mk-btn-light"
-                >
-                  Try the live demo
-                </a>
-              ) : null}
-              <a href="#how" className="mk-btn mk-btn-ghost">
-                See how it works
+              <a href="#demo" className="mk-btn mk-btn-light">
+                Try the live demo
               </a>
             </div>
           </motion.div>
@@ -612,9 +601,8 @@ export function MarketingNav() {
         </Link>
 
         <nav className="mk-nav-links" aria-label="Primary">
-          <Link href="/#blocks">Features</Link>
-          <Link href="/#how">How it works</Link>
-          <Link href="/#why">Why Mavcue</Link>
+          <Link href="/#features">Features</Link>
+          <Link href="/#demo">Live demo</Link>
           <Link href="/pricing">Pricing</Link>
           <Link href="/login" className="mk-nav-login">
             Log in
@@ -641,9 +629,8 @@ export function MarketingNav() {
                 }
               }}
             >
-              <Link href="/#blocks">Features</Link>
-              <Link href="/#how">How it works</Link>
-              <Link href="/#why">Why Mavcue</Link>
+              <Link href="/#features">Features</Link>
+              <Link href="/#demo">Live demo</Link>
               <Link href="/pricing">Pricing</Link>
               <Link href="/login">Log in</Link>
             </nav>

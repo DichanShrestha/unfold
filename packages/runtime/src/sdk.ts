@@ -55,6 +55,13 @@ export type RuntimeOptions = {
    * `router.prefetch`. Called while the user reads the current step.
    */
   prefetch?: (path: string) => void;
+  /**
+   * Opt in to running inside an iframe. By default the runtime refuses to
+   * start when `window.self !== window.top`, because a same-origin frame
+   * shares storage with the top window and must not interfere with a tour
+   * already running there. Embedded previews set this explicitly.
+   */
+  allowInFrame?: boolean;
 };
 
 export type StartSource = "automatic" | "manual" | "launcher";
@@ -270,11 +277,13 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   // read the top window's run and pause it because the frame's path is not
   // the step's route, so only the top window runs the tour.
   try {
-    if (window.self !== window.top) {
+    if (!options.allowInFrame && window.self !== window.top) {
       return { resume() {}, track() {}, start: async () => ({ ok: false, reason: "not_ready" }), destroy() {} };
     }
   } catch {
-    return { resume() {}, track() {}, start: async () => ({ ok: false, reason: "not_ready" }), destroy() {} };
+    if (!options.allowInFrame) {
+      return { resume() {}, track() {}, start: async () => ({ ok: false, reason: "not_ready" }), destroy() {} };
+    }
   }
 
   const previewToken = options.preview?.token ?? null;

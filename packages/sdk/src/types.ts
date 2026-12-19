@@ -65,6 +65,8 @@ export type RuntimeOptions = {
   navigate?: (path: string) => void | Promise<void>;
   /** Optional preload hook for the next cross-route step (e.g. `router.prefetch`). */
   prefetch?: (path: string) => void;
+  /** Allow the runtime to run inside an iframe (for embedded previews). */
+  allowInFrame?: boolean;
 };
 
 export type StartTourOptions = {

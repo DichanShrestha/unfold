@@ -24,9 +24,11 @@ export function getDb(): PrismaClient {
   const adapter = new PrismaPg({ connectionString });
   const client = new PrismaClient({ adapter });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.prisma = client;
-  }
+  // Reuse one pooled client per server instance in every environment. In
+  // production each delivery request asks for several models; creating a new
+  // client per call leaks connection pools until the database refuses new
+  // sessions. Keeping it on globalThis also survives dev hot reloads.
+  globalForPrisma.prisma = client;
 
   return client;
 }

@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
 import { MarketingTopbar } from "@/components/marketing/chrome";
+import { DemoPreview } from "@/components/marketing/demo-preview";
 import { marketingFontClass } from "@/components/marketing/fonts";
 import { Hero, MarketingNav } from "@/components/marketing/hero";
 import {
-  Blocks,
-  Case,
   Compare,
   Faq,
   FinalCta,
   Footer,
-  How,
   LogoStrip,
-  Start,
-  Why,
+  Proof,
+  Stories,
 } from "@/components/marketing/sections";
 import { siteUrl } from "@/lib/site";
 import "@/components/marketing/marketing.css";
@@ -42,6 +40,8 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
+  const demoHost = new URL(siteUrl).host;
+
   return (
     <div className={`mk ${marketingFontClass}`}>
       <MarketingTopbar />
@@ -49,13 +49,11 @@ export default function Home() {
 
       <main>
         <Hero />
+        <DemoPreview host={demoHost} />
         <LogoStrip />
-        <Blocks />
-        <How />
+        <Stories />
         <Compare />
-        <Why />
-        <Case />
-        <Start />
+        <Proof />
         <Faq />
         <FinalCta />
       </main>
