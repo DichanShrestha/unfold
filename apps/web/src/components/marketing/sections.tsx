@@ -349,9 +349,13 @@ export function Proof() {
             </blockquote>
 
             <div className="mk-founder">
-              <span className="mk-founder-avatar" aria-hidden>
-                DS
-              </span>
+              <Image
+                src="/me.jpg"
+                alt="Dichan Shrestha"
+                width={38}
+                height={38}
+                className="mk-founder-avatar"
+              />
               <span className="mk-founder-meta">
                 <b>Dichan Shrestha</b>
                 <span>Founder, Mavcue</span>
