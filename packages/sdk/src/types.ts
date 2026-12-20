@@ -49,6 +49,17 @@ export type RuntimeEvent = {
   source?: StartSource;
 };
 
+export type RouteRule = {
+  pattern: string;
+  match: "exact" | "prefix" | "glob";
+};
+
+/**
+ * A route to keep Mavcue off: a plain string (glob-matched against the
+ * pathname) or an explicit route rule.
+ */
+export type RouteExclusion = string | RouteRule;
+
 export type RuntimeOptions = {
   /** Public environment key. Not a secret; safe in the browser. */
   projectKey?: string;
@@ -67,6 +78,13 @@ export type RuntimeOptions = {
   prefetch?: (path: string) => void;
   /** Allow the runtime to run inside an iframe (for embedded previews). */
   allowInFrame?: boolean;
+  /**
+   * Routes where the runtime must stay completely inactive: no flow fetch,
+   * no automatic or manual start, and no injected UI. Plain strings are
+   * glob-matched (`"/"`, `"/login"`, `"/blog/**"`); rule objects can use
+   * `exact`, `prefix` or `glob`.
+   */
+  excludeRoutes?: readonly RouteExclusion[];
 };
 
 export type StartTourOptions = {
@@ -94,6 +112,7 @@ export type StartTourResult =
         | "incompatible"
         | "busy"
         | "wrong_route"
+        | "excluded_route"
         | "preview_mode"
         | "destroyed";
       /** The guide currently holding the screen when `reason` is `busy`. */

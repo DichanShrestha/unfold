@@ -318,8 +318,46 @@ to validate and are treated as automatic.
 | `prefetch`  | `(path: string) => void`            | no       | Preload hook (for example Next.js `router.prefetch`). Called for the next cross-route step while the current step is open. |
 | `onPreview` | `(token: string \| null) => void`   | no       | Called once with the preview token, so you can render a "draft preview" banner. |
 | `onPicker`  | `(outcome: "saved" \| "closed") => void` | no  | Called after each saved step (`"saved"`) and when the picker is closed (`"closed"`). |
+| `excludeRoutes` | `Array<string \| { pattern: string; match: "exact" \| "prefix" \| "glob" }>` | no | Routes where Mavcue stays completely absent. Strings are glob-matched against the pathname (`"/"`, `"/login"`, `"/blog/**"`); rule objects use the same `exact` / `prefix` / `glob` matching as route targets. |
 
 \* `projectKey` may be omitted when the page carries a preview token.
+
+### Keeping Mavcue off public routes
+
+Most apps only want guides and the Help launcher in their signed-in product, not
+on marketing, login or legal pages. Pass `excludeRoutes` to keep Mavcue
+completely absent there:
+
+```ts
+install({
+  apiOrigin: "https://app.mavcue.com",
+  projectKey: "pk_live_…",
+  excludeRoutes: [
+    "/",
+    "/login",
+    "/blog/**",
+    { pattern: "/legal", match: "prefix" },
+  ],
+});
+```
+
+While the current pathname matches an exclusion:
+
+- the runtime does not fetch `/api/sdk/flows` and cannot start guides
+  automatically or through `start(flowId)` (which returns
+  `{ ok: false, reason: "excluded_route" }`);
+- the Help launcher is not mounted, does not fetch `/api/sdk/catalog` and
+  `openLauncher()` does nothing;
+- any active tour step or paused pill is removed. If a tour was active when the
+  user entered an excluded route, it is paused and can be resumed after leaving
+  it.
+
+The SDK watches client-side navigation (DOM mutations, the Navigation API,
+`popstate` and a light polling fallback) while excluded, so entering an allowed
+route restores the runtime and launcher, and routing back to an excluded page
+hides them again. No fetches are made for excluded routes; flow/catalog loading
+starts only after landing on an allowed route. Pass the same `excludeRoutes`
+array to `startRuntime` when you drive the runtime directly.
 
 `install` returns a handle:
 
@@ -412,9 +450,10 @@ polling fallback), so client-side navigation is picked up, but a step will not
 appear on a page it was not published for.
 
 **No Help button appears.** The launcher is enabled by default only for a live
-`install` with a `projectKey`; check that `launcher: false` was not passed and
-that the integration runs in `"runtime"` mode (preview and picker tabs never
-inject it). If the button appears but the panel is empty, check
+`install` with a `projectKey`; check that `launcher: false` was not passed,
+that the current pathname is not matched by `excludeRoutes`, and that the
+integration runs in `"runtime"` mode (preview and picker tabs never inject
+it). If the button appears but the panel is empty, check
 `/api/sdk/catalog` in the network tab: a `403` means the exact origin is not in
 the environment allow-list, and an empty catalog may mean nothing is published
 or delivery is paused for billing/usage.

@@ -9,7 +9,7 @@ import {
   type SelectorCandidate,
   type StepTarget,
 } from "@onboarding/schemas";
-import { matchRoute, normalizePath } from "./route";
+import { isRouteExcluded, matchRoute, normalizePath, type RouteExclusion } from "./route";
 import { canStartFlow, completeRun, pauseRun, resumeRun } from "./run-state";
 import { resolveTarget } from "./selector";
 
@@ -62,6 +62,13 @@ export type RuntimeOptions = {
    * already running there. Embedded previews set this explicitly.
    */
   allowInFrame?: boolean;
+  /**
+   * Routes where the runtime must stay completely inactive: no flow fetch,
+   * no automatic or manual start, and no injected UI. Plain strings are
+   * glob-matched against the pathname (`"/"`, `"/login"`, `"/blog/**"`); an
+   * object uses the full route rule (`exact`, `prefix`, `glob`).
+   */
+  excludeRoutes?: readonly RouteExclusion[];
 };
 
 export type StartSource = "automatic" | "manual" | "launcher";
@@ -113,6 +120,7 @@ export type StartTourResult =
         | "incompatible"
         | "busy"
         | "wrong_route"
+        | "excluded_route"
         | "preview_mode"
         | "destroyed";
       /** The guide currently holding the screen when `reason` is `busy`. */
@@ -293,8 +301,8 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
     return { resume() {}, track() {}, start: async () => ({ ok: false, reason: "not_ready" }), destroy() {} };
   }
 
-  ensureRuntimeStyles();
-
+  const excludeRoutes = options.excludeRoutes ?? [];
+  let stylesActive = false;
   let destroyed = false;
   let flows: PublishedFlowDefinition[] = [];
   let active: ActiveRun | null = null;
@@ -317,7 +325,19 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   let flushing = false;
   let deliveryPaused: "billing" | "usage" | null = null;
   let loadFailed = false;
-  let ready: Promise<void>;
+  let ready: Promise<void> = Promise.resolve();
+  let flowsInitialized = false;
+
+  function currentRouteExcluded(): boolean {
+    return isRouteExcluded(window.location.pathname, excludeRoutes);
+  }
+
+  function activateRuntimeStyles() {
+    if (stylesActive) return;
+
+    ensureRuntimeStyles();
+    stylesActive = true;
+  }
 
   const runKey = (flowId: string) =>
     previewToken
@@ -875,7 +895,9 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   }
 
   function evaluate() {
-    if (destroyed) return;
+    if (destroyed || currentRouteExcluded()) return;
+
+    activateRuntimeStyles();
 
     if (active && active.state.status === "completed") {
       active = null;
@@ -957,7 +979,9 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   }
 
   function renderStep() {
-    if (!active || destroyed) return;
+    if (!active || destroyed || currentRouteExcluded()) return;
+
+    activateRuntimeStyles();
 
     const index = stepIndex(active.flow, active.state);
     const step = active.flow.steps[index];
@@ -1360,9 +1384,11 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   }
 
   function renderPausedPill() {
-    if (!active || pausedPill || destroyed) return;
+    if (!active || pausedPill || destroyed || currentRouteExcluded()) return;
 
     if (!active.flow.steps[stepIndex(active.flow, active.state)]) return;
+
+    activateRuntimeStyles();
 
     const pill = document.createElement("div");
     pill.className = "mvc-pill";
@@ -1432,7 +1458,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   }
 
   function resumeActive() {
-    if (destroyed) return;
+    if (destroyed || currentRouteExcluded()) return;
 
     if (!active) {
       active = findExistingRun();
@@ -1657,6 +1683,30 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
     watchedPath = current;
 
+    if (isRouteExcluded(current, excludeRoutes)) {
+      pendingNavigation = null;
+
+      if (active && active.state.status === "active") {
+        active.state = pauseRun(
+          active.state,
+          "browser_history",
+          new Date().toISOString(),
+        );
+        saveState(active.state);
+        emit({ name: "flow_paused", flowId: active.flow.flowId });
+      }
+
+      clearMissingRetry();
+      clearStepUi();
+      clearPill();
+      return;
+    }
+
+    if (!flowsInitialized) {
+      void initializeFlows();
+      return;
+    }
+
     if (active && active.state.status === "active") {
       const step = active.flow.steps[stepIndex(active.flow, active.state)];
       const tourNavigation =
@@ -1694,9 +1744,39 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
       return;
     }
 
-    if (!active) {
+    if (!active || active.state.status === "paused") {
       evaluate();
     }
+  }
+
+  function initializeFlows(): Promise<void> {
+    if (flowsInitialized) return ready;
+    if (currentRouteExcluded()) return Promise.resolve();
+
+    flowsInitialized = true;
+    const cachedFlows = readCachedFlows();
+
+    if (cachedFlows) {
+      // A full page load between tour routes should not wait on the network for
+      // the same published flows we just fetched in this tab. Render from the
+      // session cache immediately, then refresh it in the background.
+      flows = cachedFlows;
+      evaluate();
+      ready = load().then(() => {
+        if (!destroyed && !active && !currentRouteExcluded()) {
+          evaluate();
+        }
+      });
+      void ready;
+    } else {
+      ready = load().then(() => {
+        if (!destroyed && !currentRouteExcluded()) {
+          evaluate();
+        }
+      });
+    }
+
+    return ready;
   }
 
   async function load() {
@@ -1791,6 +1871,10 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   ): Promise<StartTourResult> {
     if (destroyed) {
       return { ok: false, reason: "destroyed" };
+    }
+
+    if (currentRouteExcluded()) {
+      return { ok: false, reason: "excluded_route" };
     }
 
     if (previewToken) {
@@ -1957,27 +2041,7 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
   navigation?.addEventListener("currententrychange", schedulePathCheck);
   interval = window.setInterval(watchPath, 500);
 
-  const cachedFlows = readCachedFlows();
-
-  if (cachedFlows) {
-    // A full page load between tour routes should not wait on the network for
-    // the same published flows we just fetched in this tab. Render from the
-    // session cache immediately, then refresh it in the background.
-    flows = cachedFlows;
-    evaluate();
-    ready = load().then(() => {
-      if (!destroyed && !active) {
-        evaluate();
-      }
-    });
-    void ready;
-  } else {
-    ready = load().then(() => {
-      if (!destroyed) {
-        evaluate();
-      }
-    });
-  }
+  void initializeFlows();
 
   return {
     start(flowId, startOptions) {
@@ -2028,7 +2092,10 @@ export function startRuntime(options: RuntimeOptions): RuntimeHandle {
 
       clearAll();
       clearMissingRetry();
-      releaseRuntimeStyles();
+      if (stylesActive) {
+        releaseRuntimeStyles();
+        stylesActive = false;
+      }
     },
   };
 }

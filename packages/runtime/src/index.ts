@@ -6,7 +6,8 @@
  * Milestone 3: `startRuntime`, the DOM-only SDK that fetches published flows
  * from the delivery API and renders spotlight tooltips inside a customer app.
  */
-export { matchRoute, normalizePath } from "./route";
+export { isRouteExcluded, matchRoute, normalizePath } from "./route";
+export type { RouteExclusion } from "./route";
 export {
   rankCandidates,
   resolveTarget,

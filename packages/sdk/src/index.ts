@@ -51,6 +51,8 @@ export type {
   LauncherEventName,
   LauncherPosition,
   PickerHandle,
+  RouteExclusion,
+  RouteRule,
   RuntimeEvent,
   RuntimeEventName,
   RuntimeHandle,

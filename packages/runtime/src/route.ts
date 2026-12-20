@@ -1,5 +1,8 @@
 import type { RouteRule } from "@onboarding/schemas";
 
+/** A string is glob-matched against the normalized pathname; an object picks its own match rule. */
+export type RouteExclusion = string | RouteRule;
+
 /**
  * Route matching is a runtime concern, not a routing-framework concern. The
  * runtime only ever compares `location.pathname`, which keeps it usable in
@@ -34,6 +37,31 @@ export function normalizePath(pathname: string): string {
   }
 
   return withLeadingSlash;
+}
+
+/**
+ * Resolves the optional `excludeRoutes` option. Plain strings use the same
+ * small glob grammar as route targets (`*` within a segment, `**` across
+ * segments), so `"/"`, `"/login"` and `"/blog/**"` behave as expected.
+ */
+export function routeExclusionRule(rule: RouteExclusion): RouteRule {
+  if (typeof rule === "string") {
+    return { pattern: normalizePath(rule), match: "glob" };
+  }
+
+  return rule;
+}
+
+export function isRouteExcluded(
+  pathname: string,
+  excludeRoutes?: readonly RouteExclusion[],
+): boolean {
+  if (!excludeRoutes || excludeRoutes.length === 0) {
+    return false;
+  }
+
+  const path = normalizePath(pathname);
+  return excludeRoutes.some((rule) => matchRoute(path, routeExclusionRule(rule)));
 }
 
 function matchesPrefix(path: string, prefix: string): boolean {

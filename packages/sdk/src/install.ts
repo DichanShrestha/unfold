@@ -5,6 +5,7 @@ import type {
   LauncherConfig,
   LauncherEvent,
   PickerHandle,
+  RouteExclusion,
   RuntimeEvent,
   StartTourResult,
 } from "./types";
@@ -76,6 +77,13 @@ export type InstallOptions = {
   onLauncherEvent?: (event: LauncherEvent) => void;
   /** Allow the runtime to run inside an iframe (for embedded previews). */
   allowInFrame?: boolean;
+  /**
+   * Routes where Mavcue stays completely absent: the tour runtime does not
+   * fetch or start, and the Help launcher is not mounted, fetched or shown.
+   * Plain strings are glob-matched against the pathname (`"/"`, `"/login"`,
+   * `"/blog/**"`); rule objects can choose `exact`, `prefix` or `glob`.
+   */
+  excludeRoutes?: readonly RouteExclusion[];
 };
 
 export type InstallHandle = {
@@ -357,6 +365,9 @@ export function install(options: InstallOptions): InstallHandle {
       ...(options.navigate ? { navigate: options.navigate } : {}),
       ...(options.prefetch ? { prefetch: options.prefetch } : {}),
       ...(options.allowInFrame ? { allowInFrame: true } : {}),
+      ...(options.excludeRoutes?.length
+        ? { excludeRoutes: options.excludeRoutes }
+        : {}),
     });
   } catch (error) {
     console.error("[mavcue] could not start the runtime", error);
@@ -381,6 +392,9 @@ export function install(options: InstallOptions): InstallHandle {
         onOpenChange: (open) => {
           runtime.setAutoStartEnabled?.(!open);
         },
+        ...(options.excludeRoutes?.length
+          ? { excludeRoutes: options.excludeRoutes }
+          : {}),
         ...(config.position ? { position: config.position } : {}),
         ...(config.label ? { label: config.label } : {}),
         ...(config.title ? { title: config.title } : {}),

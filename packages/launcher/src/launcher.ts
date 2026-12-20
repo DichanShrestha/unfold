@@ -1,4 +1,8 @@
-import { normalizePath } from "@onboarding/runtime";
+import {
+  isRouteExcluded,
+  normalizePath,
+  type RouteExclusion,
+} from "@onboarding/runtime";
 import type { GuideSummary } from "@onboarding/schemas";
 import type { StartTourResult } from "@onboarding/runtime";
 import { fetchGuideCatalog, type GuideCatalogState } from "./catalog";
@@ -50,6 +54,11 @@ export type LauncherOptions = LauncherConfig & {
     context: { suggested: boolean },
   ) => Promise<StartTourResult>;
   onEvent?: (event: LauncherEvent) => void;
+  /**
+   * Routes where the launcher is not mounted and its catalog is not fetched.
+   * Matches the runtime's `excludeRoutes` semantics.
+   */
+  excludeRoutes?: readonly RouteExclusion[];
   /**
    * Called when the panel opens or closes. The SDK uses it to pause automatic
    * tour starts while the help menu is open.
@@ -139,6 +148,8 @@ function startFailureMessage(
       return "This guide starts on another page that can't be opened from here.";
     case "preview_mode":
       return "Guides can't be started from a preview.";
+    case "excluded_route":
+      return "Guides aren't available on this page.";
     case "not_ready":
       return "Guides are still loading. Try again in a moment.";
     case "destroyed":
@@ -169,10 +180,7 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
   // or a second install must not stack two floating buttons.
   activeLauncher?.destroy();
 
-  ensureLauncherStyles();
-
   if (!document.body) {
-    releaseLauncherStyles();
     return {
       open() {},
       close() {},
@@ -182,6 +190,8 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
       destroy() {},
     };
   }
+
+  const excludeRoutes = options.excludeRoutes ?? [];
 
   const position: LauncherPosition =
     options.position && POSITIONS.has(options.position)
@@ -197,11 +207,13 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
   let catalogError = "";
   let paused: "billing" | "usage" | null = null;
   let fetchedAt = 0;
-  let loadController: AbortController | null = null;
   let startingFlowId: string | null = null;
   let startError: string | null = null;
   let watchedPath = currentRoute();
   let routeInterval = 0;
+  let mounted = false;
+  let stylesHeld = false;
+  let loadController: AbortController | null = null;
 
   const panelId = `mvl-panel-${segment()}`;
   const titleId = `mvl-title-${segment()}`;
@@ -261,12 +273,42 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
   announcement.setAttribute("aria-live", "polite");
   root.appendChild(announcement);
 
-  document.body.appendChild(root);
-
   const pathObserver = new MutationObserver(onRouteMaybeChanged);
   const navigation = (
     window as unknown as { navigation?: EventTarget }
   ).navigation;
+
+  function routeAllowed(): boolean {
+    return !isRouteExcluded(currentRoute(), excludeRoutes);
+  }
+
+  function mountLauncher() {
+    if (destroyed || mounted || !routeAllowed() || !document.body) return;
+
+    ensureLauncherStyles();
+    stylesHeld = true;
+    document.body.appendChild(root);
+    mounted = true;
+  }
+
+  function unmountLauncher() {
+    if (open) {
+      closePanel(false);
+    }
+
+    if (mounted) {
+      root.remove();
+      mounted = false;
+    }
+
+    if (stylesHeld) {
+      releaseLauncherStyles();
+      stylesHeld = false;
+    }
+
+    loadController?.abort();
+    loadController = null;
+  }
 
   function announce(message: string) {
     announcement.textContent = "";
@@ -502,11 +544,23 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
   }
 
   function onRouteMaybeChanged() {
-    if (destroyed || !open) {
+    if (destroyed) {
       return;
     }
 
     const route = currentRoute();
+    const allowed = !isRouteExcluded(route, excludeRoutes);
+
+    if (allowed && !mounted) {
+      mountLauncher();
+    } else if (!allowed && (mounted || stylesHeld)) {
+      unmountLauncher();
+    }
+
+    if (!open) {
+      watchedPath = route;
+      return;
+    }
 
     if (route === watchedPath) {
       return;
@@ -542,7 +596,7 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
   }
 
   async function refreshCatalog(force = true) {
-    if (destroyed) {
+    if (destroyed || !routeAllowed()) {
       return;
     }
 
@@ -619,7 +673,7 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
   }
 
   function showPanel(countAsOpen: boolean) {
-    if (destroyed || open) {
+    if (destroyed || open || !mounted || !routeAllowed()) {
       return;
     }
 
@@ -628,7 +682,6 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
     panel.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     notifyOpenChange(true);
-    startRouteWatch();
     renderBody();
     focusPanel();
 
@@ -652,10 +705,9 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
     open = false;
     panel.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
-    stopRouteWatch();
     notifyOpenChange(false);
 
-    if (returnFocus && !destroyed) {
+    if (returnFocus && !destroyed && mounted) {
       trigger.focus({ preventScroll: true });
     }
   }
@@ -771,6 +823,10 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
   document.addEventListener("keydown", onDocumentKeyDown, true);
   document.addEventListener("pointerdown", onDocumentPointerDown, true);
   window.addEventListener("popstate", onWindowPopState);
+  startRouteWatch();
+  if (routeAllowed()) {
+    mountLauncher();
+  }
 
   const handle: LauncherHandle = {
     open: () => {
@@ -809,8 +865,14 @@ export function startLauncher(options: LauncherOptions): LauncherHandle {
       document.removeEventListener("keydown", onDocumentKeyDown, true);
       document.removeEventListener("pointerdown", onDocumentPointerDown, true);
       window.removeEventListener("popstate", onWindowPopState);
-      root.remove();
-      releaseLauncherStyles();
+      if (mounted) {
+        root.remove();
+        mounted = false;
+      }
+      if (stylesHeld) {
+        releaseLauncherStyles();
+        stylesHeld = false;
+      }
 
       if (activeLauncher === handle) {
         activeLauncher = null;

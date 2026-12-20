@@ -1697,6 +1697,138 @@ async function checkDom() {
       pausedDom.close();
     }
   }
+
+  // Scenario 5: excluded routes stay completely inert (no fetches, launcher,
+  // styles or tour), and SPA navigation restores the runtime and launcher on
+  // allowed routes and hides them again when returning to an excluded route.
+  {
+    const dom = makeDom("/", {
+      flows: [flowA, flowB],
+      guides,
+    });
+    const { win, record } = dom;
+    const doc = win.document as unknown as Document;
+    hitTarget(win, "start");
+    hitTarget(win, "next");
+    hitTarget(win, "pay");
+    const handle = install({
+      apiOrigin,
+      projectKey,
+      preview: false,
+      picker: false,
+      excludeRoutes: ["/", "/blog/**", { pattern: "/pricing", match: "prefix" }],
+    });
+
+    try {
+      await settle(120);
+      check(
+        "an excluded route skips flows, catalog, launcher, styles and tours",
+        record.flows.length === 0 &&
+          record.catalog.length === 0 &&
+          doc.querySelector(".mvl-root") === null &&
+          doc.querySelector(".mvc-card") === null &&
+          doc.getElementById("mavcue-launcher-styles") === null &&
+          doc.getElementById("mavcue-runtime-styles") === null,
+        { flows: record.flows.length, catalog: record.catalog.length },
+      );
+
+      const blocked = await handle.start(flowA.flowId);
+      check(
+        "manual start on an excluded route refuses with excluded_route",
+        blocked.ok === false && blocked.reason === "excluded_route",
+        blocked,
+      );
+
+      handle.openLauncher();
+      check(
+        "openLauncher on an excluded route injects nothing",
+        doc.querySelector(".mvl-root") === null &&
+          doc.querySelector(".mvl-panel") === null,
+      );
+
+      win.history.pushState({}, "", "/dashboard");
+      doc.body.appendChild(doc.createElement("span"));
+      await waitFor(
+        () => record.flows.length >= 1 && doc.querySelector(".mvc-card") !== null,
+        2500,
+        "runtime after leaving excluded route",
+      );
+      await waitFor(
+        () => doc.querySelector(".mvl-root") !== null,
+        1500,
+        "launcher after leaving excluded route",
+      );
+      check(
+        "leaving an excluded route restores flows, launcher and automatic tour",
+        doc.getElementById("mavcue-launcher-styles") !== null &&
+          doc.getElementById("mavcue-runtime-styles") !== null &&
+          doc
+            .querySelector(".mvc-card .mvc-flow-name")
+            ?.textContent === "Guide A",
+      );
+
+      const flowsBeforeExcluded = record.flows.length;
+      win.history.pushState({}, "", "/pricing/plans");
+      doc.body.appendChild(doc.createElement("span"));
+      await waitFor(
+        () =>
+          doc.querySelector(".mvl-root") === null &&
+          doc.querySelector(".mvc-card") === null,
+        1500,
+        "hide on prefix-excluded route",
+      );
+      check(
+        "navigating into a rule-excluded route removes the launcher and active tour",
+        doc.querySelector(".mvc-pill") === null &&
+          doc.getElementById("mavcue-launcher-styles") === null &&
+          record.flows.length === flowsBeforeExcluded,
+        {
+          pill: doc.querySelector(".mvc-pill")?.textContent,
+          launcherStyles: doc.getElementById("mavcue-launcher-styles") !== null,
+        },
+      );
+
+      win.history.pushState({}, "", "/blog/post-1");
+      doc.body.appendChild(doc.createElement("span"));
+      await settle(120);
+      check(
+        "a glob-excluded route keeps the launcher and tour absent without fetching",
+        doc.querySelector(".mvl-root") === null &&
+          doc.querySelector(".mvc-card") === null &&
+          record.flows.length === flowsBeforeExcluded,
+      );
+
+      win.history.pushState({}, "", "/billing");
+      doc.body.appendChild(doc.createElement("span"));
+      await waitFor(
+        () => doc.querySelector(".mvl-root") !== null,
+        1500,
+        "launcher restored on allowed route",
+      );
+      check(
+        "an allowed route with no matching tour still mounts the launcher",
+        doc.querySelector(".mvc-card") === null &&
+          doc.getElementById("mavcue-launcher-styles") !== null,
+      );
+
+      doc.querySelector<HTMLButtonElement>(".mvl-trigger")?.click();
+      await waitFor(
+        () =>
+          record.catalog.length >= 1 &&
+          doc.querySelectorAll(".mvl-guide").length === 2,
+        1500,
+        "catalog after returning to allowed route",
+      );
+      check(
+        "the launcher catalog loads only after returning to an allowed route",
+        record.catalog.length === 1,
+        record.catalog,
+      );
+    } finally {
+      handle.destroy();
+      dom.close();
+    }
+  }
 }
 
 async function main() {
